@@ -9,7 +9,7 @@ description: Plan and execute constrained, incremental Altium design work throug
 
 Read `references/workflow.md` before routing and `references/two-machine.md` before
 native work. Invoke `eda-ai-agent ... capabilities` or MCP `eda_capabilities` first.
-Treat command availability and native qualification as separate facts.
+Read the registry entry for the command's schema IDs, effect, preconditions, implementation state and native validation state. Deferred families report unsupported.
 
 Use the existing host AI for planning; do not require a separate model API.
 Use CLI or MCP as alternate interfaces to one service. Do not mix independent
@@ -54,6 +54,20 @@ or locked copper to make a task easier without new operator authority. Never
 route a differential pair as two ordinary signals when coupled routing is
 unsupported. Never treat a shared net label as proof of physical connection.
 
+## Construct a routing task
+
+Use board/task/patch v2 and ConstraintSet v1. Copy the board's units exactly.
+Use integer dimensions, layer IDs in `route_layers`, and ordered endpoint pairs
+in `via_spans`. An empty span list forbids vias. Check copper on every traversed
+layer. Exclude a rule only if its kind is unknown and its explicit net list
+omits the task net or is absent. Record the rule name and reason.
+Use array values for protected nets and deletion IDs.
+
+Bind patches to both fingerprints. Inspect expected old values, the mutation
+cap and the expected change to connected pad pairs. Arc additions and updates
+can be represented, and currently produce a solver refusal. Read check reports
+by individual status and source revision. UNKNOWN and NOT_RUN prevent a PASS.
+
 ## Use the implemented offline interface
 
 After the operator initializes a fixture workspace, use:
@@ -76,8 +90,7 @@ Use `eda_checkpoint_create` and `eda_checkpoint_restore` only with the current
 fingerprint. Interpret an idempotent old receipt as a record of the old operation,
 not proof its effects are still present after restoration.
 
-The fixture store is not Altium. Its native DRC remains NOT_RUN. Report modeled
-success as `PASS_SUPPORTED_SUBSET`, not native or manufacturing acceptance.
+A fixture receipt carries `backend=fixture` and lifecycle `APPLIED_UNVERIFIED`. Report each modeled check with its source revision. Native DRC remains NOT_RUN.
 
 ## Handle native probes separately
 

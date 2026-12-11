@@ -9,7 +9,7 @@ def test_apply_verify_and_idempotency(service, task):
     patch = service.propose(task)["candidate"]
     first = service.apply(patch)
     second = service.apply(patch)
-    assert first["status"] == "APPLIED_FIXTURE_ONLY" and second["replayed"]
+    assert first["status"] == "APPLIED_UNVERIFIED" and second["replayed"]
     assert service.snapshot()["board"]["revision"] == 1
     report = service.verify()
     assert report["unconnected_pad_pairs"] == []
@@ -53,7 +53,7 @@ def test_restore_stale(service):
 
 def test_collision_rejection_is_nonmutating(service, task):
     p = service.propose(task)["candidate"]
-    p["add_tracks"] = [{"id":"bad", "net":"SIGNAL", "layer":"Top", "a":[1000,4000], "b":[11000,4000], "width_um":250}]
+    p["add_tracks"] = [{"id":"bad", "net":"SIGNAL", "layer":"Top", "a":[1000,4000], "b":[11000,4000], "width":250}]
     old = service.snapshot()["fingerprint"]
     with pytest.raises(EdaError) as e: service.apply(p)
     assert e.value.code == "GEOMETRY_REJECTED"
@@ -62,14 +62,14 @@ def test_collision_rejection_is_nonmutating(service, task):
 
 def test_foreign_net_and_width_and_corridor(service, task):
     original = service.propose(task)["candidate"]
-    for key, value in [("net","OTHER"),("width_um",1),("layer","Bottom")]:
+    for key, value in [("net","OTHER"),("width",1),("layer","Bottom")]:
         p = copy.deepcopy(original); p["add_tracks"][0][key]=value
         with pytest.raises(EdaError): service.apply(p)
 
 
 def test_stray_copper_refused(service, task):
     p = service.propose(task)["candidate"]
-    p["add_tracks"].append({"id":"stray","net":"SIGNAL","layer":"Top","a":[1000,1000],"b":[2000,1000],"width_um":250})
+    p["add_tracks"].append({"id":"stray","net":"SIGNAL","layer":"Top","a":[1000,1000],"b":[2000,1000],"width":250})
     with pytest.raises(EdaError) as e: service.apply(p)
     assert e.value.code == "STRAY_COPPER"
 
@@ -93,7 +93,7 @@ def test_replay_bundle(service, task, tmp_path):
     bundle=service.export_bundle(p)
     other=Service(tmp_path/"machine-b-fixture")
     result=other.run_bundle(bundle)
-    assert result["status"]=="APPLIED_FIXTURE_ONLY"
+    assert result["status"]=="APPLIED_UNVERIFIED"
     assert other.run_bundle(bundle)["replayed"]
     bundle["payload"]["patch"]["task"]["decision_summary"]="tampered"
     with pytest.raises(EdaError) as e: other.run_bundle(bundle)

@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eda-ai-agent.invalid/schemas/bundle.v1.json",
+  "type": "object",
+  "properties": {
+    "schema": {"const": "eda-ai-agent.bundle.v1"},
+    "payload": {
+      "type": "object",
+      "properties": {
+        "backend": {"const": "fixture"},
+        "version": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "board": {"$ref": "board.v2.json"},
+        "patch": {"$ref": "patch.v2.json"}
+      },
+      "required": ["backend", "version", "board", "patch"],
+      "additionalProperties": false
+    },
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64}
+  },
+  "required": ["schema", "payload", "sha256"],
+  "additionalProperties": false
+}

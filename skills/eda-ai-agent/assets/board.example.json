@@ -1,21 +1,179 @@
 {
-  "schema": "eda-ai-agent.board.v1",
+  "schema": "eda-ai-agent.board.v2",
   "board_id": "ordinary-signal-demo",
   "revision": 0,
-  "units": "um",
+  "units": {
+    "name": "um"
+  },
   "y_axis": "up",
-  "outline": [0, 0, 12000, 8000],
-  "layers": ["Top", "Bottom"],
-  "model_complete": true,
-  "unsupported_constraints": [],
+  "outline": {
+    "vertices": [
+      {
+        "kind": "line",
+        "at": [
+          0,
+          0
+        ]
+      },
+      {
+        "kind": "line",
+        "at": [
+          12000,
+          0
+        ]
+      },
+      {
+        "kind": "line",
+        "at": [
+          12000,
+          8000
+        ]
+      },
+      {
+        "kind": "line",
+        "at": [
+          0,
+          8000
+        ]
+      },
+      {
+        "kind": "line",
+        "at": [
+          0,
+          0
+        ]
+      }
+    ],
+    "cutouts": []
+  },
+  "layers": [
+    {
+      "id": "Top",
+      "name": "Top",
+      "kind": "signal",
+      "order": 0
+    },
+    {
+      "id": "Bottom",
+      "name": "Bottom",
+      "kind": "signal",
+      "order": 1
+    }
+  ],
+  "constraints": {
+    "schema": "eda-ai-agent.constraints.v1",
+    "units": {
+      "name": "um"
+    },
+    "rules": [
+      {
+        "name": "clearance",
+        "kind": "clearance",
+        "values": {
+          "clearance": 200
+        },
+        "priority": 0,
+        "enabled": true,
+        "scope1": "All",
+        "scope2": "All",
+        "mandatory": true,
+        "origin": "project_hard",
+        "source_revision": "aa2c1e6b3cd8cf96062c4327bc5dd944f5cb74bf6c2fb02c50dbb39ebb74fdeb"
+      },
+      {
+        "name": "width",
+        "kind": "width",
+        "values": {
+          "min": 200
+        },
+        "priority": 1,
+        "enabled": true,
+        "scope1": "All",
+        "scope2": "All",
+        "mandatory": true,
+        "origin": "project_hard",
+        "source_revision": "aa2c1e6b3cd8cf96062c4327bc5dd944f5cb74bf6c2fb02c50dbb39ebb74fdeb"
+      },
+      {
+        "name": "edge_clearance",
+        "kind": "edge_clearance",
+        "values": {
+          "clearance": 250
+        },
+        "priority": 2,
+        "enabled": true,
+        "scope1": "All",
+        "scope2": "All",
+        "mandatory": true,
+        "origin": "project_hard",
+        "source_revision": "aa2c1e6b3cd8cf96062c4327bc5dd944f5cb74bf6c2fb02c50dbb39ebb74fdeb"
+      }
+    ]
+  },
   "protected_nets": [],
-  "net_constraints": {},
-  "rules": {"clearance_um": 200, "min_width_um": 200, "edge_clearance_um": 250},
+  "coverage": {
+    "unknown": [],
+    "unsupported": []
+  },
+  "arcs": [],
+  "regions": [],
+  "fills": [],
+  "polygons": [],
   "pads": [
-    {"id": "U1.1", "net": "SIGNAL", "at": [1000, 4000], "radius_um": 300, "layers": ["Top"]},
-    {"id": "J1.1", "net": "SIGNAL", "at": [11000, 4000], "radius_um": 300, "layers": ["Top"]}
+    {
+      "id": "U1.1",
+      "net": "SIGNAL",
+      "at": [
+        1000,
+        4000
+      ],
+      "layers": [
+        "Top"
+      ],
+      "shape": "round",
+      "size_x": 600,
+      "size_y": 600,
+      "rotation": 0
+    },
+    {
+      "id": "J1.1",
+      "net": "SIGNAL",
+      "at": [
+        11000,
+        4000
+      ],
+      "layers": [
+        "Top"
+      ],
+      "shape": "round",
+      "size_x": 600,
+      "size_y": 600,
+      "rotation": 0
+    }
   ],
   "tracks": [],
   "vias": [],
-  "keepouts": [{"id": "KEEP1", "rect": [4500, 2500, 6500, 5500], "layers": ["Top", "Bottom"]}]
+  "keepouts": [
+    {
+      "id": "KEEP1",
+      "rect": [
+        4500,
+        2500,
+        6500,
+        5500
+      ],
+      "layers": [
+        "Top",
+        "Bottom"
+      ],
+      "restrictions": [
+        "track",
+        "arc",
+        "via",
+        "copper",
+        "smd_pad",
+        "th_pad"
+      ]
+    }
+  ]
 }

@@ -1,0 +1,181 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eda-ai-agent.invalid/schemas/constraints.v1.json",
+  "type": "object",
+  "properties": {
+    "schema": {"const": "eda-ai-agent.constraints.v1"},
+    "units": {"$ref": "common.json#/$defs/units"},
+    "rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string", "minLength": 1, "pattern": "\\S"},
+          "scope1": {"type": "string"},
+          "scope2": {"type": "string"},
+          "priority": {"type": "integer", "minimum": 0},
+          "enabled": {"type": "boolean"},
+          "mandatory": {"type": "boolean"},
+          "origin": {"enum": ["native_rule", "project_hard", "recommendation", "preference"]},
+          "source_revision": {"type": "string", "minLength": 1, "pattern": "\\S"},
+          "kind": {"type": "string", "minLength": 1, "pattern": "\\S"},
+          "values": {"type": "object", "additionalProperties": true},
+          "supported": {"type": "boolean"},
+          "nets": {
+            "type": "array",
+            "items": {"type": "string", "minLength": 1, "pattern": "\\S"},
+            "minItems": 1,
+            "uniqueItems": true
+          }
+        },
+        "required": [
+          "name",
+          "scope1",
+          "scope2",
+          "priority",
+          "enabled",
+          "mandatory",
+          "origin",
+          "source_revision",
+          "kind",
+          "values"
+        ],
+        "additionalProperties": false,
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "kind": {"const": "clearance"},
+              "values": {
+                "type": "object",
+                "properties": {"clearance": {"type": "integer", "minimum": 0}},
+                "required": ["clearance"],
+                "additionalProperties": false
+              }
+            },
+            "required": [],
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {"const": "width"},
+              "values": {
+                "type": "object",
+                "properties": {
+                  "min": {"type": "integer", "minimum": 1},
+                  "max": {"type": "integer", "minimum": 1},
+                  "preferred": {"type": "integer", "minimum": 1}
+                },
+                "required": ["min"],
+                "additionalProperties": false
+              }
+            },
+            "required": [],
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {"const": "edge_clearance"},
+              "values": {
+                "type": "object",
+                "properties": {"clearance": {"type": "integer", "minimum": 0}},
+                "required": ["clearance"],
+                "additionalProperties": false
+              }
+            },
+            "required": [],
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {"const": "via_style"},
+              "values": {
+                "type": "object",
+                "properties": {
+                  "diameter": {"type": "integer", "minimum": 1},
+                  "drill": {"type": "integer", "minimum": 1}
+                },
+                "required": ["diameter", "drill"],
+                "additionalProperties": false
+              }
+            },
+            "required": [],
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {"const": "routing_layers"},
+              "values": {
+                "type": "object",
+                "properties": {
+                  "layers": {
+                    "type": "array",
+                    "items": {"type": "string", "minLength": 1, "pattern": "\\S"},
+                    "minItems": 1,
+                    "uniqueItems": true
+                  }
+                },
+                "required": ["layers"],
+                "additionalProperties": false
+              }
+            },
+            "required": [],
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {
+                "type": "string",
+                "minLength": 1,
+                "pattern": "\\S",
+                "not": {"enum": ["clearance", "width", "edge_clearance", "via_style", "routing_layers"]}
+              },
+              "values": {
+                "type": "object",
+                "additionalProperties": {
+                  "oneOf": [
+                    {"type": "integer"},
+                    {"type": "string"},
+                    {"type": "boolean"},
+                    {"type": "array", "items": {"type": "integer"}},
+                    {
+                      "type": "array",
+                      "items": {"type": "string", "minLength": 1, "pattern": "\\S"},
+                      "minItems": 1
+                    }
+                  ]
+                }
+              },
+              "supported": {"const": false}
+            },
+            "required": [],
+            "additionalProperties": true
+          }
+        ],
+        "allOf": [
+          {
+            "if": {
+              "type": "object",
+              "properties": {"origin": {"enum": ["native_rule", "project_hard"]}},
+              "required": [],
+              "additionalProperties": true
+            },
+            "then": {
+              "type": "object",
+              "properties": {"mandatory": {"const": true}},
+              "required": [],
+              "additionalProperties": true
+            }
+          }
+        ]
+      }
+    }
+  },
+  "required": ["schema", "units", "rules"],
+  "additionalProperties": false
+}

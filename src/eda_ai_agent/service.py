@@ -5,15 +5,17 @@ pretend those guarantees automatically hold inside Altium.
 """
 from __future__ import annotations
 import copy
-import re
 import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from . import __version__
-from .errors import require, EdaError
-from .geometry import (capsule, collisions, connected_pad_pairs, copper, distance,
-                       occupied_layers, octilinear, overlap_length, segment_distance)
-from .model import validate_board, validate_task
+from .errors import require
+from .geometry import (capsule, collisions, connected_pad_pairs, copper,
+                       occupied_layers, octilinear, overlap_length, same_net, segment_distance)
+from .model import GROUPS, validate_board, validate_patch, with_copper_edits
+from .contracts import Lifecycle, check_report, structure, validate_receipt
+from .support import check_patch_support, editable_copper, kernel_board
+from .capabilities import registry
 from .routing import propose
 from .storage import atomic_json, digest, exclusive, read_json
 
@@ -24,60 +26,63 @@ def now():
 
 def inspect_patch(board: dict, patch: dict) -> tuple[dict, dict]:
     validate_board(board)
-    require(isinstance(patch, dict) and patch.get("schema") == "eda-ai-agent.patch.v1", "INVALID_SCHEMA", "Unknown patch schema")
-    require(set(patch) <= {"schema", "operation_id", "base_fingerprint", "board_id", "task", "delete_ids", "add_tracks", "add_vias", "evidence"}, "UNSUPPORTED_PATCH_FIELD", "Unknown mutation fields are not ignored")
-    require(patch.get("board_id") == board["board_id"], "WRONG_BOARD", "Patch targets another board")
-    require(patch.get("base_fingerprint") == digest(board), "STALE_SNAPSHOT", "Re-read before replanning")
-    require(isinstance(patch.get("operation_id"), str) and re.fullmatch(r"[a-zA-Z0-9_-]{1,80}", patch["operation_id"]),
-            "INVALID_SCHEMA", "Invalid operation ID")
-    task = validate_task(board, patch.get("task", {}))
-    for key in ("add_tracks", "add_vias", "delete_ids"):
-        require(isinstance(patch.get(key), list), "INVALID_SCHEMA", f"{key} required")
-    require(len(patch["add_tracks"]) + len(patch["add_vias"]) <= 256 and len(patch["delete_ids"]) <= 32,
-            "EDIT_BUDGET_EXCEEDED", "Bounded patches only (256 additions, 32 deletions)")
-    require(patch["add_tracks"] or patch["add_vias"], "EMPTY_PATCH", "A route patch must create copper")
-    require(len(set(patch["delete_ids"])) == len(patch["delete_ids"]), "INVALID_SCHEMA", "Duplicate deletions")
-    require(set(patch["delete_ids"]) <= set(task.get("allow_delete_ids", [])), "OUT_OF_SCOPE", "Deletion not authorized by task")
-    require(task["net"] not in board.get("protected_nets", []), "PROTECTED_OBJECT", "Task net is protected")
-    deletable = {t["id"]: t for t in board["tracks"] + board["vias"]}
-    for identity in patch["delete_ids"]:
-        require(identity in deletable, "NOT_FOUND", "Unknown copper deletion", object_id=identity)
-        item = deletable[identity]
-        require(not item.get("locked") and item["net"] == task["net"], "PROTECTED_OBJECT", "Protected or foreign copper")
-    after = copy.deepcopy(board)
-    for kind in ("tracks", "vias"):
-        after[kind] = [t for t in after[kind] if t["id"] not in patch["delete_ids"]] + copy.deepcopy(patch["add_" + kind])
-    validate_board(after)
-    ids_before = {t["id"] for t in copper(board)} | {k["id"] for k in board["keepouts"]}
+    validate_patch(board, patch)
+    require(patch["board_id"] == board["board_id"], "WRONG_BOARD", "Patch targets another board")
+    require(patch["base_fingerprint"] == digest(board), "STALE_SNAPSHOT", "Re-read before replanning")
+    require(patch["constraint_fingerprint"] == digest(board["constraints"]), "STALE_CONSTRAINTS", "Rule set changed")
+    check_patch_support(patch)
+    task = patch["task"]
+    before = kernel_board(board, task)
+    deleted = {d["id"] for d in patch["deletions"]}
+    require(deleted <= set(task["allow_delete_ids"]), "OUT_OF_SCOPE", "Deletion not authorized by task")
     additions = patch["add_tracks"] + patch["add_vias"]
-    require(not ids_before & {t["id"] for t in additions}, "ID_REUSE", "New objects require new IDs")
+    require(additions, "EMPTY_PATCH", "A route patch must create copper")
+    existing = {item["id"]: item for group in GROUPS for item in board[group]}
+    require(all(item["id"] not in existing for item in additions), "ID_REUSE", "New objects require new IDs")
+    after = copy.deepcopy(with_copper_edits(board, deleted, patch["add_tracks"], patch["add_vias"]))
+    for deletion in patch["deletions"]:
+        item = existing.get(deletion["id"])
+        require(item is not None and item in board[deletion["kind"]+"s"], "NOT_FOUND", "Wrong deletion ID or kind")
+        require(editable_copper(item, task["net"]),
+                "PROTECTED_OBJECT", "Protected or foreign copper")
+        require(all(k in item and item[k] == v for k,v in deletion["old"].items()),
+                "STALE_OBJECT", "Deletion guard failed", object_id=item["id"])
+    validate_board(after)
+    modeled = kernel_board(after, task)
+    changed = {x["id"] for x in additions}
     c = task["corridor"]
     for item in additions:
-        require(item["net"] == task["net"] and not item.get("locked"), "OUT_OF_SCOPE", "New copper must belong to task net")
-        require(set(occupied_layers(item)) <= set(task["allowed_layers"]), "OUT_OF_SCOPE", "Layer not authorized")
+        require(item["net"] == task["net"] and not any(item.get(k) for k in ("locked","owner","native","parent_polygon")),
+                "OUT_OF_SCOPE", "New copper must be free and belong to the task net")
+    for item in [t for t in copper(modeled) if t["id"] in changed] + [t for t in copper(before) if t["id"] in deleted]:
         a, b, radius = capsule(item)
-        require(all(c[0] + radius <= p[0] <= c[2] - radius and c[1] + radius <= p[1] <= c[3] - radius for p in (a, b)),
-                "OUT_OF_SCOPE", "Entire copper capsule must stay inside corridor")
+        require(all(c[0]+radius <= p[0] <= c[2]-radius and c[1]+radius <= p[1] <= c[3]-radius for p in (a,b)),
+                "OUT_OF_SCOPE", "Entire changed copper must stay inside corridor")
     for track in patch["add_tracks"]:
-        require(track["width_um"] == task["width_um"] and octilinear(track["a"], track["b"]),
+        require(track["layer"] in task["route_layers"], "OUT_OF_SCOPE", "Track layer not authorized")
+        require(track["width"] == task["width"] and octilinear(track["a"], track["b"]),
                 "INVALID_ROUTE_GEOMETRY", "Width/angle not permitted by task")
         for other in after["tracks"]:
             if other["id"] != track["id"] and other["net"] == track["net"] and other["layer"] == track["layer"]:
                 require(overlap_length(track, other) < 1e-7, "OVERLAPPING_COPPER", "Delete/replace old copper; do not stack duplicate segments")
     require(len(patch["add_vias"]) <= task["max_vias"], "VIA_BUDGET_EXCEEDED", "Too many vias")
     for via in patch["add_vias"]:
-        require(via["radius_um"] * 2 == task.get("via_diameter_um") and via["drill_um"] == task.get("via_drill_um")
-                and via["layers"] == board["layers"], "UNSUPPORTED_VIA", "Only task-sized through vias supported")
+        require(via["diameter"] == task.get("via_diameter") and via["drill"] == task.get("via_drill")
+                and via["span"] in task["via_spans"], "UNSUPPORTED_VIA", "Via span or dimensions not authorized")
     # Alpha intentionally requires a clean modeled board rather than hiding old violations.
-    violations = collisions(after)
+    violations = collisions(modeled)
     require(not violations, "GEOMETRY_REJECTED", "Modeled clearance checks failed", violations=violations[:32])
-    before_pairs, after_pairs = connected_pad_pairs(board), connected_pad_pairs(after)
+    before_pairs, after_pairs = connected_pad_pairs(before), connected_pad_pairs(modeled)
     target = tuple(sorted((task["source"], task["target"])))
     require(target in after_pairs, "NOT_CONNECTED", "Candidate does not physically connect target pads")
     require(before_pairs <= after_pairs, "CONNECTIVITY_REGRESSION", "Previously connected pad pairs were broken",
             lost=sorted(before_pairs - after_pairs))
+    delta = patch["expected_connectivity_delta"]
+    expected = {tuple(sorted(pair)) for pair in delta["connect"]}
+    require(not delta["disconnect"] and after_pairs - before_pairs == expected,
+            "CONNECTIVITY_DELTA_MISMATCH", "Observed pad-pair delta differs from the patch")
     # Every added object must be in the source pad's connected component.
-    items = {x["id"]: x for x in copper(after) if x["net"] == task["net"]}
+    items = {x["id"]: x for x in copper(modeled) if x["net"] == task["net"]}
     reachable, queue = {task["source"]}, [task["source"]]
     while queue:
         item = items[queue.pop()]; a, b, ra = capsule(item)
@@ -88,9 +93,9 @@ def inspect_patch(board: dict, patch: dict) -> tuple[dict, dict]:
             if segment_distance(a, b, d, e) <= ra + rb + 1e-7:
                 reachable.add(identity); queue.append(identity)
     require({x["id"] for x in additions} <= reachable, "STRAY_COPPER", "Candidate includes disconnected extra copper")
-    report = {"geometry": "PASS_SUPPORTED_SUBSET", "target_connectivity": "PASS",
-              "existing_connectivity": "PRESERVED", "native_drc": "NOT_RUN",
-              "production_acceptance": "INCOMPLETE"}
+    after["revision"] = board["revision"] + 1
+    report = check_report({"geometry":"PASS", "target_connectivity":"PASS",
+                           "existing_connectivity":"PASS", "native_drc":"NOT_RUN"}, digest(after))
     return after, report
 
 
@@ -101,7 +106,10 @@ class Service:
 
     def _state(self):
         require(self.file.exists(), "NOT_INITIALIZED", "Run init with a supported snapshot")
-        return read_json(self.file)
+        state = read_json(self.file)
+        require(state["board"].get("schema") == "eda-ai-agent.board.v2", "MIGRATION_REQUIRED",
+                "Upgrade the v1 snapshot explicitly and initialize a new workspace")
+        return state
 
     def init(self, board: dict):
         validate_board(board)
@@ -111,14 +119,7 @@ class Service:
         return {"ok": True, "backend": "fixture", "fingerprint": digest(board)}
 
     def capabilities(self):
-        return {"project": "eda-ai-agent", "version": __version__, "backend": "fixture",
-                "policy": "agent_only", "native_altium_validated": False,
-                "supported": ["snapshot", "decision_log", "local_astar", "local_dijkstra", "patch_preview",
-                              "patch_apply", "checkpoint", "restore", "replay_bundle", "verify_subset"],
-                "not_supported": ["whole_board_autoroute", "push_and_shove", "native_snapshot_normalization",
-                                  "native_patch_transaction", "differential_pair", "length_tuning",
-                                  "polygon_connectivity", "schematic_mutations", "library_mutations", "manufacturing_export"],
-                "note": "Native bridge capture/probe commands are separate experimental operator tools."}
+        return registry()
 
     def snapshot(self):
         board = self._state()["board"]
@@ -146,6 +147,7 @@ class Service:
     def apply(self, patch: dict):
         with exclusive(self.root):
             state = self._state()
+            require(isinstance(patch, dict), "INVALID_SCHEMA", "Expected a patch object")
             identity = patch.get("operation_id")
             require(isinstance(identity, str), "INVALID_SCHEMA", "operation_id required")
             payload = digest(patch)
@@ -157,11 +159,12 @@ class Service:
             after, report = inspect_patch(state["board"], patch)
             checkpoint_id = uuid.uuid4().hex
             state["checkpoints"][checkpoint_id] = copy.deepcopy(state["board"])
-            after["revision"] = state["board"]["revision"] + 1
-            receipt = {"ok": True, "status": "APPLIED_FIXTURE_ONLY", "operation_id": identity,
+            receipt = {"schema": "eda-ai-agent.receipt.v1", "backend": "fixture",
+                       "ok": True, "status": Lifecycle.APPLIED_UNVERIFIED.value, "operation_id": identity,
                        "payload_fingerprint": payload, "before_fingerprint": digest(state["board"]),
                        "after_fingerprint": digest(after), "checkpoint_id": checkpoint_id,
                        "checks": report, "replayed": False, "effect_current": True}
+            validate_receipt(receipt)
             state["board"] = after
             state["receipts"][identity] = receipt
             state["events"].append({"kind": "apply", "time": now(), "receipt": receipt,
@@ -173,10 +176,14 @@ class Service:
     def verify(self):
         board = self._state()["board"]
         validate_board(board)
-        violations, connected = collisions(board), connected_pad_pairs(board)
+        modeled = kernel_board(board)
+        violations, connected = collisions(modeled), connected_pad_pairs(modeled)
         needed = {tuple(sorted((a["id"], b["id"]))) for i, a in enumerate(board["pads"])
-                  for b in board["pads"][i + 1:] if a["net"] == b["net"]}
+                  for b in board["pads"][i + 1:] if same_net(a["net"], b["net"])}
         return {"ok": True, "backend": "fixture", "fingerprint": digest(board),
+                "checks": check_report({"geometry": "FAIL" if violations else "PASS",
+                                        "connectivity": "FAIL" if needed - connected else "PASS",
+                                        "native_drc": "NOT_RUN"}, digest(board)),
                 "geometry": "FAIL" if violations else "PASS_SUPPORTED_SUBSET", "violations": violations,
                 "unconnected_pad_pairs": sorted(needed - connected), "native_drc": "NOT_RUN",
                 "signal_integrity": "NOT_RUN", "manufacturability": "NOT_RUN",
@@ -205,18 +212,17 @@ class Service:
         return {"ok": True, "events": self._state()["events"]}
 
     def export_bundle(self, patch: dict):
-        self.preview(patch)
-        payload = {"schema": "eda-ai-agent.bundle.v1", "backend": "fixture", "version": __version__,
-                   "board": self._state()["board"], "patch": patch}
-        return {"payload": payload, "sha256": digest(payload)}
+        board = self._state()["board"]
+        inspect_patch(board, patch)
+        payload = {"backend": "fixture", "version": __version__, "board": board, "patch": patch}
+        return {"schema": "eda-ai-agent.bundle.v1", "payload": payload, "sha256": digest(payload)}
 
     def run_bundle(self, bundle: dict):
-        require(isinstance(bundle, dict) and isinstance(bundle.get("payload"), dict), "INVALID_BUNDLE", "Invalid bundle")
+        structure("bundle.v1", bundle)
         payload = bundle["payload"]
-        require(bundle.get("sha256") == digest(payload), "INTEGRITY_FAILURE", "Bundle changed in transit")
-        require(payload.get("schema") == "eda-ai-agent.bundle.v1" and payload.get("backend") == "fixture",
-                "INVALID_BUNDLE", "Only fixture replay bundles implemented")
-        require(payload.get("version") == __version__, "VERSION_MISMATCH", "Use the same runtime release")
+        require(bundle["sha256"] == digest(payload), "INTEGRITY_FAILURE", "Bundle changed in transit")
+        require(payload["version"] == __version__, "VERSION_MISMATCH", "Use the same runtime release")
+        inspect_patch(payload["board"], payload["patch"])
         if not self.file.exists():
             self.init(payload["board"])
         return self.apply(payload["patch"])

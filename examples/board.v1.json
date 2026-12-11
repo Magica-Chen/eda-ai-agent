@@ -1,0 +1,21 @@
+{
+  "schema": "eda-ai-agent.board.v1",
+  "board_id": "ordinary-signal-demo",
+  "revision": 0,
+  "units": "um",
+  "y_axis": "up",
+  "outline": [0, 0, 12000, 8000],
+  "layers": ["Top", "Bottom"],
+  "model_complete": true,
+  "unsupported_constraints": [],
+  "protected_nets": [],
+  "net_constraints": {},
+  "rules": {"clearance_um": 200, "min_width_um": 200, "edge_clearance_um": 250},
+  "pads": [
+    {"id": "U1.1", "net": "SIGNAL", "at": [1000, 4000], "radius_um": 300, "layers": ["Top"]},
+    {"id": "J1.1", "net": "SIGNAL", "at": [11000, 4000], "radius_um": 300, "layers": ["Top"]}
+  ],
+  "tracks": [],
+  "vias": [],
+  "keepouts": [{"id": "KEEP1", "rect": [4500, 2500, 6500, 5500], "layers": ["Top", "Bottom"]}]
+}

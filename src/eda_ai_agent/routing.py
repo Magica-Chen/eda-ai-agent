@@ -8,12 +8,12 @@ import copy
 import heapq
 import itertools
 import math
-import uuid
 from collections import Counter
 from .errors import require, EdaError
-from .geometry import check_capsule, distance
-from .model import find_pad, validate_board, validate_task
+from .geometry import check_capsule, connected_pad_pairs, connectivity_delta, distance
+from .model import find_pad, validate_board, validate_patch, validate_task, with_copper_edits
 from .storage import digest
+from .support import editable_copper, kernel_board
 
 DIRECTIONS = ((1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1))
 
@@ -23,21 +23,21 @@ def propose(board: dict, task: dict, algorithm: str = "astar", max_expansions: i
     require(algorithm in ("astar", "dijkstra"), "UNSUPPORTED_ALGORITHM", "Use astar or dijkstra")
     require(type(max_expansions) is int and 1 <= max_expansions <= 200000,
             "BUDGET_EXCEEDED", "Invalid search budget")
+    work = kernel_board(board, task)
+    before_pairs = connected_pad_pairs(work)
     source, target = find_pad(board, task["source"]), find_pad(board, task["target"])
-    step = task["grid_um"]
+    step = task["grid"]
     require(all(v % step == 0 for p in (source, target) for v in p["at"]),
             "UNSUPPORTED_PAD_ACCESS", "This alpha requires grid-aligned pad centers; reduce grid or supply an explicit candidate")
     # Never erase arbitrary copper to make search easier.
-    work = copy.deepcopy(board)
     deletable = {t["id"]: t for t in work["tracks"] + work["vias"]}
     for identity in task.get("allow_delete_ids", []):
-        require(identity in deletable and not deletable[identity].get("locked") and deletable[identity]["net"] == task["net"],
+        require(identity in deletable and editable_copper(deletable[identity], task["net"]),
                 "PROTECTED_OBJECT", "Deletion must name unlocked copper on the task net", object_id=identity)
     delete = set(task.get("allow_delete_ids", []))
-    work["tracks"] = [t for t in work["tracks"] if t["id"] not in delete]
-    work["vias"] = [t for t in work["vias"] if t["id"] not in delete]
-    layers, bounds = task["allowed_layers"], task["corridor"]
-    width, radius = task["width_um"], task["width_um"] / 2
+    work = with_copper_edits(work, delete, [], [])
+    layers, bounds = task["route_layers"], task["corridor"]
+    width, radius = task["width"], task["width"] / 2
     goal_layers = set(target["layers"]) & set(layers)
     # State includes entry direction AND remaining via resource.
     # Two arrivals at the same xy/layer need not be equivalent.
@@ -75,8 +75,8 @@ def propose(board: dict, task: dict, algorithm: str = "astar", max_expansions: i
                 blockers.update(failures); continue
             bend = step * 0.2 if heading not in (-1, direction) else 0.0
             moves.append(((*end, layer, direction, used), distance((x, y), end) + bend))
-        if used < task["max_vias"]:
-            vr = task["via_diameter_um"] / 2
+        if task["via_spans"] and used < task["max_vias"]:
+            vr = task["via_diameter"] / 2
             if bounds[0] + vr <= x <= bounds[2] - vr and bounds[1] + vr <= y <= bounds[3] - vr:
                 failures = [b for lev in work["layers"]
                             for b in check_capsule(work, (x, y), (x, y), vr, task["net"], lev)]
@@ -97,16 +97,16 @@ def propose(board: dict, task: dict, algorithm: str = "astar", max_expansions: i
     while cursor in previous:
         cursor = previous[cursor]; path.append(cursor)
     path.reverse()
-    op = uuid.uuid4().hex
+    op = digest([digest(board), task, algorithm])
     tracks, vias = [], []
     for before, after in zip(path, path[1:]):
         if before[2] != after[2]:
             vias.append({"id": f"{op}-v{len(vias)}", "net": task["net"], "at": list(before[:2]),
-                         "radius_um": task["via_diameter_um"] // 2, "drill_um": task["via_drill_um"],
-                         "layers": list(work["layers"]), "locked": False})
+                         "diameter": task["via_diameter"], "drill": task["via_drill"],
+                         "span": [work["layers"][0], work["layers"][-1]], "locked": False})
             continue
         segment = {"id": f"{op}-t{len(tracks)}", "net": task["net"], "layer": before[2],
-                   "a": list(before[:2]), "b": list(after[:2]), "width_um": width, "locked": False}
+                   "a": list(before[:2]), "b": list(after[:2]), "width": width, "locked": False}
         if tracks and tracks[-1]["layer"] == segment["layer"] and tracks[-1]["b"] == segment["a"]:
             old = tracks[-1]
             u = (old["b"][0] - old["a"][0], old["b"][1] - old["a"][1])
@@ -114,10 +114,21 @@ def propose(board: dict, task: dict, algorithm: str = "astar", max_expansions: i
             if u[0] * v[1] == u[1] * v[0] and u[0] * v[0] + u[1] * v[1] > 0:
                 old["b"] = segment["b"]; continue
         tracks.append(segment)
-    return {"schema": "eda-ai-agent.patch.v1", "operation_id": op, "base_fingerprint": digest(board),
-            "board_id": board["board_id"], "task": copy.deepcopy(task), "delete_ids": sorted(delete),
-            "add_tracks": tracks, "add_vias": vias,
-            "evidence": {"algorithm": algorithm, "expansions": expansions,
-                         "length_um": sum(distance(t["a"], t["b"]) for t in tracks),
-                         "via_count": len(vias), "search_cost": costs[final],
+    lengths = {"axial": 0, "diagonal": 0}
+    for track in tracks:
+        dx, dy = (abs(a-b) for a,b in zip(track["a"], track["b"]))
+        lengths["diagonal" if dx and dy else "axial"] += max(dx, dy)
+    deletions = [{"id": item["id"], "kind": kind, "old": {k:v for k,v in item.items() if k != "id"}}
+                 for kind in ("track", "via") for item in board[kind + "s"] if item["id"] in delete]
+    after = with_copper_edits(board, delete, tracks, vias)
+    after_pairs = connected_pad_pairs(kernel_board(after, task))
+    patch = {"schema": "eda-ai-agent.patch.v2", "operation_id": op, "units": dict(board["units"]),
+            "base_fingerprint": digest(board), "constraint_fingerprint": digest(board["constraints"]),
+            "board_id": board["board_id"], "task": copy.deepcopy(task), "deletions": deletions, "updates": [],
+            "max_mutations": task.get("max_mutations", 288),
+            "expected_connectivity_delta": connectivity_delta(before_pairs, after_pairs),
+            "add_tracks": tracks, "add_arcs": [], "add_vias": vias,
+            "evidence": {"algorithm": algorithm, "expansions": expansions, "length": lengths,
+                         "via_count": len(vias), "search_cost": costs[final] / step,
                          "native_drc": "NOT_RUN", "optimality_scope": "represented bounded search graph only"}}
+    return validate_patch(board, patch)

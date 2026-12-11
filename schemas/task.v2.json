@@ -1,0 +1,62 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eda-ai-agent.invalid/schemas/task.v2.json",
+  "type": "object",
+  "properties": {
+    "schema": {"const": "eda-ai-agent.task.v2"},
+    "task_id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "mode": {"const": "agent_only"},
+    "units": {"$ref": "common.json#/$defs/units"},
+    "net": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "source": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "target": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "route_layers": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1, "pattern": "\\S"},
+      "minItems": 1,
+      "uniqueItems": true
+    },
+    "via_spans": {"type": "array", "items": {"$ref": "common.json#/$defs/span"}, "uniqueItems": true},
+    "width": {"type": "integer", "minimum": 1},
+    "grid": {"type": "integer", "minimum": 1},
+    "max_vias": {"type": "integer", "minimum": 0},
+    "corridor": {"$ref": "common.json#/$defs/rect"},
+    "allow_delete_ids": {"type": "array", "items": {"type": "string", "minLength": 1, "pattern": "\\S"}, "uniqueItems": true},
+    "decision_summary": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "via_diameter": {"type": "integer", "minimum": 1},
+    "via_drill": {"type": "integer", "minimum": 1},
+    "constraint_sources": {"type": "array", "items": {"type": "string", "minLength": 1, "pattern": "\\S"}},
+    "excluded_rules": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string", "minLength": 1, "pattern": "\\S"},
+          "reason": {"type": "string", "minLength": 1, "pattern": "\\S"}
+        },
+        "required": ["name", "reason"],
+        "additionalProperties": false
+      }
+    },
+    "protected_nets": {"type": "array", "items": {"type": "string", "minLength": 1, "pattern": "\\S"}, "uniqueItems": true},
+    "max_mutations": {"type": "integer", "minimum": 1, "maximum": 288}
+  },
+  "required": [
+    "schema",
+    "task_id",
+    "mode",
+    "units",
+    "net",
+    "source",
+    "target",
+    "route_layers",
+    "via_spans",
+    "width",
+    "grid",
+    "max_vias",
+    "corridor",
+    "allow_delete_ids",
+    "decision_summary"
+  ],
+  "additionalProperties": false
+}

@@ -1,3 +1,4 @@
+from eda_ai_agent.support import kernel_board
 import copy
 import pytest
 from eda_ai_agent.errors import EdaError
@@ -7,7 +8,7 @@ from eda_ai_agent.storage import digest
 
 
 def test_same_net_name_is_not_connection(board):
-    assert connected_pad_pairs(board)==set()
+    assert connected_pad_pairs(kernel_board(board))==set()
 
 
 def test_explicit_delete_and_replace_preserves_connection(service,task):
@@ -19,7 +20,7 @@ def test_explicit_delete_and_replace_preserves_connection(service,task):
     service.apply(second)
     current=service.snapshot()["board"]
     assert not set(task["allow_delete_ids"]) & {t["id"] for t in current["tracks"]}
-    assert connected_pad_pairs(current)=={("J1.1","U1.1")}
+    assert connected_pad_pairs(kernel_board(current))=={("J1.1","U1.1")}
 
 
 def test_lock_enforced_on_apply_not_just_proposal(service,task):
@@ -32,7 +33,8 @@ def test_lock_enforced_on_apply_not_just_proposal(service,task):
     p["base_fingerprint"]=digest(state["board"])
     p["operation_id"]="second"
     p["task"]["allow_delete_ids"]=[t["id"] for t in state["board"]["tracks"]]
-    p["delete_ids"]=p["task"]["allow_delete_ids"]
+    p["deletions"]=[{"id":i, "kind":"track", "old":{"net":"SIGNAL"}} for i in p["task"]["allow_delete_ids"]]
+    for t in p["add_tracks"]: t["id"] += "-replacement"
     with pytest.raises(EdaError) as e: service.apply(p)
     assert e.value.code=="PROTECTED_OBJECT"
 
@@ -49,7 +51,7 @@ def test_freeze_net_enforced(service,task):
 
 def test_rule_change_invalidates_patch(service,task):
     p=service.propose(task)["candidate"]
-    state=service._state(); state["board"]["rules"]["clearance_um"]+=50
+    state=service._state(); state["board"]["constraints"]["rules"][0]["values"]["clearance"]+=50
     from eda_ai_agent.storage import atomic_json
     atomic_json(service.file,state)
     with pytest.raises(EdaError) as e: service.apply(p)
@@ -58,9 +60,9 @@ def test_rule_change_invalidates_patch(service,task):
 
 def test_breaking_third_pad_connection_is_rejected(board,task,tmp_path):
     board["keepouts"]=[]
-    board["pads"].append({"id":"TP1.1","net":"SIGNAL","at":[3000,6000],"radius_um":300,"layers":["Top"]})
-    board["tracks"]=[{"id":"trunk","net":"SIGNAL","layer":"Top","a":[1000,4000],"b":[11000,4000],"width_um":250},
-                     {"id":"branch","net":"SIGNAL","layer":"Top","a":[3000,4000],"b":[3000,6000],"width_um":250}]
+    board["pads"].append({"id":"TP1.1","net":"SIGNAL","at":[3000,6000],"shape":"round","size_x":600,"size_y":600,"rotation":0,"layers":["Top"]})
+    board["tracks"]=[{"id":"trunk","net":"SIGNAL","layer":"Top","a":[1000,4000],"b":[11000,4000],"width":250},
+                     {"id":"branch","net":"SIGNAL","layer":"Top","a":[3000,4000],"b":[3000,6000],"width":250}]
     s=Service(tmp_path/"branched"); s.init(board)
     task["allow_delete_ids"]=["trunk","branch"]
     with pytest.raises(EdaError) as e: s.propose(task)
@@ -68,10 +70,10 @@ def test_breaking_third_pad_connection_is_rejected(board,task,tmp_path):
 
 
 def test_empty_board_constraints_cannot_mean_missing_rules(board):
-    board["rules"]["impedance_ohm"]=50
+    board["constraints"]["rules"][0]["values"]["impedance_ohm"]=50
     from eda_ai_agent.model import validate_board
     with pytest.raises(EdaError) as e: validate_board(board)
-    assert e.value.code=="UNSUPPORTED_CONSTRAINT"
+    assert e.value.code=="INVALID_SCHEMA"
 
 
 def test_extra_task_requirement_cannot_be_ignored(service,task):

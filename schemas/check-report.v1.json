@@ -1,0 +1,147 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eda-ai-agent.invalid/schemas/check-report.v1.json",
+  "type": "object",
+  "properties": {
+    "schema": {"const": "eda-ai-agent.check-report.v1"},
+    "checks": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "name": {"type": "string", "minLength": 1, "pattern": "\\S"},
+          "status": {"$ref": "common.json#/$defs/status"},
+          "source_revision": {"type": "string", "minLength": 1, "pattern": "\\S"}
+        },
+        "required": ["name", "status", "source_revision"],
+        "additionalProperties": false
+      },
+      "minItems": 1
+    },
+    "status": {"$ref": "common.json#/$defs/status"}
+  },
+  "required": ["schema", "checks", "status"],
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "type": "object",
+        "properties": {"status": {"const": "FAIL"}},
+        "required": ["status"],
+        "additionalProperties": true
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"status": {"enum": ["FAIL", "UNKNOWN", "NOT_RUN", "PASS"]}},
+              "required": ["status"],
+              "additionalProperties": true
+            },
+            "contains": {
+              "type": "object",
+              "properties": {"status": {"const": "FAIL"}},
+              "required": ["status"],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": ["checks"],
+        "additionalProperties": true
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "properties": {"status": {"const": "UNKNOWN"}},
+        "required": ["status"],
+        "additionalProperties": true
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"status": {"enum": ["UNKNOWN", "NOT_RUN", "PASS"]}},
+              "required": ["status"],
+              "additionalProperties": true
+            },
+            "contains": {
+              "type": "object",
+              "properties": {"status": {"const": "UNKNOWN"}},
+              "required": ["status"],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": ["checks"],
+        "additionalProperties": true
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "properties": {"status": {"const": "NOT_RUN"}},
+        "required": ["status"],
+        "additionalProperties": true
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"status": {"enum": ["NOT_RUN", "PASS"]}},
+              "required": ["status"],
+              "additionalProperties": true
+            },
+            "contains": {
+              "type": "object",
+              "properties": {"status": {"const": "NOT_RUN"}},
+              "required": ["status"],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": ["checks"],
+        "additionalProperties": true
+      }
+    },
+    {
+      "if": {
+        "type": "object",
+        "properties": {"status": {"const": "PASS"}},
+        "required": ["status"],
+        "additionalProperties": true
+      },
+      "then": {
+        "type": "object",
+        "properties": {
+          "checks": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {"status": {"enum": ["PASS"]}},
+              "required": ["status"],
+              "additionalProperties": true
+            },
+            "contains": {
+              "type": "object",
+              "properties": {"status": {"const": "PASS"}},
+              "required": ["status"],
+              "additionalProperties": true
+            }
+          }
+        },
+        "required": ["checks"],
+        "additionalProperties": true
+      }
+    }
+  ]
+}

@@ -1,0 +1,283 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eda-ai-agent.invalid/schemas/commands.v1.json",
+  "$defs": {
+    "empty.v1": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+    "capabilities.v1": {
+      "type": "object",
+      "properties": {
+        "project": {"type": "string", "minLength": 1},
+        "version": {"type": "string", "minLength": 1},
+        "backend": {"enum": ["fixture"]},
+        "policy": {"enum": ["agent_only"]},
+        "native_altium_validated": {"enum": [false]},
+        "commands": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string", "minLength": 1},
+              "family": {"type": "string", "minLength": 1},
+              "input_schema": {"type": "string", "minLength": 1},
+              "output_schema": {"type": "string", "minLength": 1},
+              "effect_class": {"enum": ["read", "plan", "fixture_write", "native_write"]},
+              "preconditions": {"type": "array", "items": {"type": "string", "minLength": 1}},
+              "implementation_state": {"enum": ["implemented", "partial", "planned", "unsupported"]},
+              "interfaces": {"type": "array", "uniqueItems": true, "items": {"enum": ["cli", "service", "mcp"]}},
+              "native_validation_state": {"enum": ["NOT_RUN"]}
+            },
+            "required": [
+              "name",
+              "family",
+              "input_schema",
+              "output_schema",
+              "effect_class",
+              "preconditions",
+              "implementation_state",
+              "interfaces",
+              "native_validation_state"
+            ],
+            "additionalProperties": false
+          }
+        },
+        "supported": {"type": "array", "items": {"type": "string", "minLength": 1}},
+        "not_supported": {"type": "array", "items": {"type": "string", "minLength": 1}}
+      },
+      "required": [
+        "project",
+        "version",
+        "backend",
+        "policy",
+        "native_altium_validated",
+        "commands",
+        "supported",
+        "not_supported"
+      ],
+      "additionalProperties": false
+    },
+    "initialized.v1": {
+      "type": "object",
+      "properties": {
+        "ok": {"enum": [true]},
+        "backend": {"enum": ["fixture"]},
+        "fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64}
+      },
+      "required": ["ok", "backend", "fingerprint"],
+      "additionalProperties": false
+    },
+    "legacy-input.v1": {
+      "type": "object",
+      "properties": {
+        "input": {"type": "string", "minLength": 1},
+        "board": {"type": "string", "minLength": 1},
+        "out": {"type": "string", "minLength": 1}
+      },
+      "required": ["input", "out"],
+      "additionalProperties": false
+    },
+    "upgraded-document.v1": {"oneOf": [{"$ref": "board.v2.json"}, {"$ref": "task.v2.json"}, {"$ref": "patch.v2.json"}]},
+    "decision.v1": {
+      "type": "object",
+      "properties": {"summary": {"type": "string", "minLength": 1}, "task_id": {"type": "string"}},
+      "required": ["summary"],
+      "additionalProperties": false
+    },
+    "event.v1": {
+      "type": "object",
+      "properties": {
+        "kind": {"enum": ["decision"]},
+        "time": {"type": "string", "minLength": 1},
+        "task_id": {"type": "string"},
+        "summary": {"type": "string", "minLength": 1},
+        "board_fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64}
+      },
+      "required": ["kind", "time", "task_id", "summary", "board_fingerprint"],
+      "additionalProperties": false
+    },
+    "checkpoint.v1": {
+      "type": "object",
+      "properties": {"ok": {"enum": [true]}, "checkpoint_id": {"type": "string", "minLength": 1}},
+      "required": ["ok", "checkpoint_id"],
+      "additionalProperties": false
+    },
+    "restore.v1": {
+      "type": "object",
+      "properties": {
+        "checkpoint_id": {"type": "string", "minLength": 1},
+        "expected_fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64}
+      },
+      "required": ["checkpoint_id", "expected_fingerprint"],
+      "additionalProperties": false
+    },
+    "history.v1": {
+      "type": "object",
+      "properties": {
+        "ok": {"enum": [true]},
+        "events": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {"enum": ["decision"]},
+                  "time": {"type": "string", "minLength": 1},
+                  "task_id": {"type": "string"},
+                  "summary": {"type": "string", "minLength": 1},
+                  "board_fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64}
+                },
+                "required": ["kind", "time", "task_id", "summary", "board_fingerprint"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {"enum": ["apply"]},
+                  "time": {"type": "string", "minLength": 1},
+                  "receipt": {"$ref": "receipt.v1.json"},
+                  "decision_summary": {"type": "string", "minLength": 1}
+                },
+                "required": ["kind", "time", "receipt", "decision_summary"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {"enum": ["restore"]},
+                  "time": {"type": "string", "minLength": 1},
+                  "checkpoint_id": {"type": "string", "minLength": 1}
+                },
+                "required": ["kind", "time", "checkpoint_id"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        }
+      },
+      "required": ["ok", "events"],
+      "additionalProperties": false
+    },
+    "capture-request.v1": {
+      "type": "object",
+      "properties": {
+        "board_path": {"type": "string", "minLength": 1},
+        "upstream_checkout": {"type": "string", "minLength": 1}
+      },
+      "required": ["board_path", "upstream_checkout"],
+      "additionalProperties": false
+    },
+    "native-capture.v1": {
+      "type": "object",
+      "properties": {
+        "board_path": {"type": "string", "minLength": 1},
+        "raw_geometry": {"type": "object", "additionalProperties": true},
+        "geometry_fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
+        "units": {"enum": ["upstream_mil"]},
+        "native_drc": {"enum": ["NOT_RUN"]},
+        "rule_fingerprint": {"enum": ["NOT_IMPLEMENTED"]},
+        "source_commit": {"type": "string", "minLength": 1}
+      },
+      "required": [
+        "board_path",
+        "raw_geometry",
+        "geometry_fingerprint",
+        "units",
+        "native_drc",
+        "rule_fingerprint",
+        "source_commit"
+      ],
+      "additionalProperties": false
+    },
+    "native-waypoints.v1": {
+      "type": "object",
+      "properties": {
+        "schema": {"enum": ["eda-ai-agent.native-waypoints.v1"]},
+        "mode": {"enum": ["agent_only"]},
+        "operation_id": {"type": "string", "minLength": 1},
+        "units": {"enum": ["um"]},
+        "board_path": {"type": "string", "minLength": 1},
+        "base_geometry_fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
+        "net": {"type": "string", "minLength": 1},
+        "start": {
+          "type": "object",
+          "properties": {"x": {"type": "integer"}, "y": {"type": "integer"}, "layer": {"type": "string", "minLength": 1}},
+          "required": ["x", "y", "layer"],
+          "additionalProperties": false
+        },
+        "waypoints": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {"x": {"type": "integer"}, "y": {"type": "integer"}, "layer": {"type": "string", "minLength": 1}},
+            "required": ["x", "y", "layer"],
+            "additionalProperties": false
+          },
+          "minItems": 1,
+          "maxItems": 16
+        },
+        "width_um": {"type": "integer", "minimum": 1},
+        "clearance_um": {"type": "integer", "minimum": 1},
+        "decision_summary": {"type": "string", "minLength": 1}
+      },
+      "required": [
+        "schema",
+        "mode",
+        "operation_id",
+        "units",
+        "board_path",
+        "base_geometry_fingerprint",
+        "net",
+        "start",
+        "waypoints",
+        "width_um",
+        "clearance_um",
+        "decision_summary"
+      ],
+      "additionalProperties": false
+    },
+    "native-probe-receipt.v1": {
+      "type": "object",
+      "properties": {
+        "ok": {"type": "boolean"},
+        "status": {"enum": ["SENT", "APPLIED_UNVERIFIED_NATIVE", "IN_DOUBT"]},
+        "request_hash": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
+        "request": {"$ref": "commands.v1.json#/$defs/native-waypoints.v1"},
+        "before": {"$ref": "commands.v1.json#/$defs/native-capture.v1"},
+        "after": {"$ref": "commands.v1.json#/$defs/native-capture.v1"},
+        "native_drc": {"enum": ["NOT_RUN"]},
+        "production_acceptance": {"enum": ["INCOMPLETE"]},
+        "error": {"type": "string"},
+        "next": {"type": "string"},
+        "replayed": {"type": "boolean"},
+        "native_result": {}
+      },
+      "required": ["status", "request_hash", "request", "before", "native_drc", "production_acceptance"],
+      "additionalProperties": false
+    },
+    "native-preview.v1": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {"enum": [true]},
+            "status": {"enum": ["PREVIEW_ONLY"]},
+            "native_result": {"type": "object", "additionalProperties": true},
+            "native_drc": {"enum": ["NOT_RUN"]},
+            "production_acceptance": {"enum": ["INCOMPLETE"]}
+          },
+          "required": ["ok", "status", "native_result", "native_drc", "production_acceptance"],
+          "additionalProperties": false
+        },
+        {"$ref": "commands.v1.json#/$defs/native-probe-receipt.v1"}
+      ]
+    },
+    "drc-request.v1": {"not": {}, "description": "Reserved for a deferred operation. No payload is valid."},
+    "route-request.v1": {"not": {}, "description": "Reserved for a deferred operation. No payload is valid."},
+    "placement.v1": {"not": {}, "description": "Reserved for a deferred operation. No payload is valid."},
+    "schematic-edit.v1": {"not": {}, "description": "Reserved for a deferred operation. No payload is valid."},
+    "library-edit.v1": {"not": {}, "description": "Reserved for a deferred operation. No payload is valid."},
+    "pour-edit.v1": {"not": {}, "description": "Reserved for a deferred operation. No payload is valid."},
+    "export-request.v1": {"not": {}, "description": "Reserved for a deferred operation. No payload is valid."},
+    "export-result.v1": {"not": {}, "description": "Reserved for a deferred operation. No payload is valid."}
+  }
+}

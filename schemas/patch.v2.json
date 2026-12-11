@@ -1,0 +1,142 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eda-ai-agent.invalid/schemas/patch.v2.json",
+  "type": "object",
+  "properties": {
+    "schema": {"const": "eda-ai-agent.patch.v2"},
+    "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+    "board_id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "units": {"$ref": "common.json#/$defs/units"},
+    "base_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+    "constraint_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+    "task": {"$ref": "task.v2.json"},
+    "add_tracks": {"type": "array", "items": {"$ref": "common.json#/$defs/track"}},
+    "add_arcs": {"type": "array", "items": {"$ref": "common.json#/$defs/arc"}},
+    "add_vias": {"type": "array", "items": {"$ref": "common.json#/$defs/via"}},
+    "deletions": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+              "kind": {"const": "track"},
+              "old": {"$ref": "common.json#/$defs/track-guard"}
+            },
+            "required": ["id", "kind", "old"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+              "kind": {"const": "via"},
+              "old": {"$ref": "common.json#/$defs/via-guard"}
+            },
+            "required": ["id", "kind", "old"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+              "kind": {"const": "arc"},
+              "old": {"$ref": "common.json#/$defs/arc-guard"}
+            },
+            "required": ["id", "kind", "old"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "updates": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+              "kind": {"const": "track"},
+              "old": {"$ref": "common.json#/$defs/track-guard"},
+              "new": {"$ref": "common.json#/$defs/track-guard"}
+            },
+            "required": ["id", "kind", "old", "new"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+              "kind": {"const": "via"},
+              "old": {"$ref": "common.json#/$defs/via-guard"},
+              "new": {"$ref": "common.json#/$defs/via-guard"}
+            },
+            "required": ["id", "kind", "old", "new"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+              "kind": {"const": "arc"},
+              "old": {"$ref": "common.json#/$defs/arc-guard"},
+              "new": {"$ref": "common.json#/$defs/arc-guard"}
+            },
+            "required": ["id", "kind", "old", "new"],
+            "additionalProperties": false
+          }
+        ]
+      }
+    },
+    "max_mutations": {"type": "integer", "minimum": 1, "maximum": 288},
+    "expected_connectivity_delta": {
+      "type": "object",
+      "properties": {
+        "connect": {"type": "array", "items": {"$ref": "common.json#/$defs/pad-pair"}, "uniqueItems": true},
+        "disconnect": {"type": "array", "items": {"$ref": "common.json#/$defs/pad-pair"}, "uniqueItems": true}
+      },
+      "required": ["connect", "disconnect"],
+      "additionalProperties": false
+    },
+    "evidence": {
+      "type": "object",
+      "properties": {
+        "algorithm": {"enum": ["astar", "dijkstra"]},
+        "expansions": {"type": "integer", "minimum": 0},
+        "length": {
+          "type": "object",
+          "properties": {"axial": {"type": "integer", "minimum": 0}, "diagonal": {"type": "integer", "minimum": 0}},
+          "required": ["axial", "diagonal"],
+          "additionalProperties": false
+        },
+        "via_count": {"type": "integer", "minimum": 0},
+        "search_cost": {"type": "number"},
+        "native_drc": {"const": "NOT_RUN"},
+        "optimality_scope": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "legacy_length_ratio": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2},
+        "legacy_search_cost": {"type": "number"}
+      },
+      "required": [],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schema",
+    "operation_id",
+    "board_id",
+    "units",
+    "base_fingerprint",
+    "constraint_fingerprint",
+    "task",
+    "add_tracks",
+    "add_arcs",
+    "add_vias",
+    "deletions",
+    "updates",
+    "max_mutations",
+    "expected_connectivity_delta"
+  ],
+  "additionalProperties": false
+}

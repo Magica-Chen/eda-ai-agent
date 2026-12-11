@@ -1,7 +1,28 @@
 {
   "ok": true,
   "backend": "fixture",
-  "fingerprint": "c9767e7da03f45bdf3116cd1b8a5e53d60a1f6b37d4fad0a8477b7e61f1aacc9",
+  "fingerprint": "76e364a13aa97849b8fe340412a0eeba282992fa8eeb8297af22e447fac028bc",
+  "checks": {
+    "schema": "eda-ai-agent.check-report.v1",
+    "checks": [
+      {
+        "name": "geometry",
+        "status": "PASS",
+        "source_revision": "76e364a13aa97849b8fe340412a0eeba282992fa8eeb8297af22e447fac028bc"
+      },
+      {
+        "name": "connectivity",
+        "status": "PASS",
+        "source_revision": "76e364a13aa97849b8fe340412a0eeba282992fa8eeb8297af22e447fac028bc"
+      },
+      {
+        "name": "native_drc",
+        "status": "NOT_RUN",
+        "source_revision": "76e364a13aa97849b8fe340412a0eeba282992fa8eeb8297af22e447fac028bc"
+      }
+    ],
+    "status": "NOT_RUN"
+  },
   "geometry": "PASS_SUPPORTED_SUBSET",
   "violations": [],
   "unconnected_pad_pairs": [],

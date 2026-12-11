@@ -1,0 +1,21 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eda-ai-agent.invalid/schemas/receipt.v1.json",
+  "type": "object",
+  "properties": {
+    "schema": {"const": "eda-ai-agent.receipt.v1"},
+    "backend": {"enum": ["fixture", "native"]},
+    "status": {"$ref": "common.json#/$defs/lifecycle"},
+    "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+    "payload_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+    "ok": {"type": "boolean"},
+    "before_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+    "after_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+    "checkpoint_id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "checks": {"$ref": "check-report.v1.json"},
+    "replayed": {"type": "boolean"},
+    "effect_current": {"type": "boolean"}
+  },
+  "required": ["schema", "backend", "status", "operation_id", "payload_fingerprint"],
+  "additionalProperties": false
+}

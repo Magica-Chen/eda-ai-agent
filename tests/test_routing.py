@@ -1,3 +1,4 @@
+from eda_ai_agent.support import kernel_board
 import copy
 import math
 import pytest
@@ -11,7 +12,7 @@ from eda_ai_agent.model import validate_board
 
 def test_finite_width_collision(board):
     # Centerline is outside the keepout; the real copper edge is too close.
-    assert "KEEP1" in check_capsule(board, (4200, 1000), (4200, 7000), 150, "SIGNAL", "Top")
+    assert "KEEP1" in check_capsule(kernel_board(board), (4200, 1000), (4200, 7000), 150, "SIGNAL", "Top")
 
 @pytest.mark.parametrize("a,b,c,d,expected", [
     ((0,0),(2,2),(0,2),(2,0),0),
@@ -32,10 +33,11 @@ def test_a_star_and_dijkstra_agree(board, task):
     d = propose(board, task, "dijkstra")
     assert a["evidence"]["search_cost"] == pytest.approx(d["evidence"]["search_cost"])
     assert a["evidence"]["expansions"] <= d["evidence"]["expansions"]
-    assert a["evidence"]["length_um"] > 10000
+    length = a["evidence"]["length"]
+    assert length["axial"] + math.sqrt(2) * length["diagonal"] > 10000
     after, report = inspect_patch(board, a)
-    assert ("J1.1", "U1.1") in connected_pad_pairs(after)
-    assert report["native_drc"] == "NOT_RUN"
+    assert ("J1.1", "U1.1") in connected_pad_pairs(kernel_board(after))
+    assert any(c["name"] == "native_drc" and c["status"] == "NOT_RUN" for c in report["checks"])
 
 
 def test_search_budget(board, task):
@@ -59,14 +61,14 @@ def test_no_path_is_not_physical_impossibility(board, task):
 def test_through_vias_route_when_top_blocked(board, task):
     board["keepouts"][0]["rect"] = [4500,0,6500,8000]
     board["keepouts"][0]["layers"] = ["Top"]
-    task.update(allowed_layers=["Top", "Bottom"], max_vias=2, via_diameter_um=600, via_drill_um=300)
+    task.update(route_layers=["Top", "Bottom"], via_spans=[["Top","Bottom"]], max_vias=2, via_diameter=600, via_drill=300)
     p = propose(board, task)
     assert len(p["add_vias"]) == 2
     inspect_patch(board, p)
 
 
 def test_protected_copper_not_deleted_in_search(board, task):
-    board["tracks"] = [{"id":"fixed", "net":"SIGNAL", "layer":"Top", "a":[1000,4000], "b":[1500,4000], "width_um":250, "locked":True}]
+    board["tracks"] = [{"id":"fixed", "net":"SIGNAL", "layer":"Top", "a":[1000,4000], "b":[1500,4000], "width":250, "locked":True}]
     task["allow_delete_ids"] = ["fixed"]
     with pytest.raises(EdaError) as e: propose(board, task)
     assert e.value.code == "PROTECTED_OBJECT"
@@ -74,13 +76,14 @@ def test_protected_copper_not_deleted_in_search(board, task):
 
 @pytest.mark.parametrize("constraint", [["diff_pair"], ["length_matching"], ["return_path"]])
 def test_unsupported_signal_intent_refused(board, task, constraint):
-    board["net_constraints"] = {"SIGNAL":constraint}
+    board["constraints"]["rules"].append({**board["constraints"]["rules"][0], "name":"electrical",
+                                         "kind":constraint[0], "values":{}, "nets":["SIGNAL"]})
     with pytest.raises(EdaError) as e: propose(board, task)
     assert e.value.code == "UNSUPPORTED_CONSTRAINT"
 
 
 def test_unknown_geometry_not_silently_discarded(board):
-    board["arcs"] = []
+    board["unmodeled_obstacles"] = []
     with pytest.raises(EdaError) as e: validate_board(board)
     assert e.value.code == "UNSUPPORTED_MODEL_FIELD"
 

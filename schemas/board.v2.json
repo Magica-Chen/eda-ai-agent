@@ -1,0 +1,55 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eda-ai-agent.invalid/schemas/board.v2.json",
+  "type": "object",
+  "properties": {
+    "schema": {"const": "eda-ai-agent.board.v2"},
+    "board_id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "revision": {"type": "integer", "minimum": 0},
+    "units": {"$ref": "common.json#/$defs/units"},
+    "y_axis": {"const": "up"},
+    "outline": {
+      "type": "object",
+      "properties": {
+        "vertices": {"$ref": "common.json#/$defs/loop"},
+        "cutouts": {"type": "array", "items": {"$ref": "common.json#/$defs/loop"}},
+        "native": {"$ref": "common.json#/$defs/native"}
+      },
+      "required": ["vertices", "cutouts"],
+      "additionalProperties": false
+    },
+    "layers": {"type": "array", "items": {"$ref": "common.json#/$defs/layer"}, "minItems": 1},
+    "protected_nets": {"type": "array", "items": {"type": "string", "minLength": 1, "pattern": "\\S"}, "uniqueItems": true},
+    "constraints": {"$ref": "constraints.v1.json"},
+    "coverage": {"$ref": "common.json#/$defs/coverage"},
+    "pads": {"type": "array", "items": {"$ref": "common.json#/$defs/pad"}},
+    "tracks": {"type": "array", "items": {"$ref": "common.json#/$defs/track"}},
+    "arcs": {"type": "array", "items": {"$ref": "common.json#/$defs/arc"}},
+    "vias": {"type": "array", "items": {"$ref": "common.json#/$defs/via"}},
+    "regions": {"type": "array", "items": {"$ref": "common.json#/$defs/region"}},
+    "fills": {"type": "array", "items": {"$ref": "common.json#/$defs/fill"}},
+    "polygons": {"type": "array", "items": {"$ref": "common.json#/$defs/polygon"}},
+    "keepouts": {"type": "array", "items": {"$ref": "common.json#/$defs/keepout"}}
+  },
+  "required": [
+    "schema",
+    "board_id",
+    "revision",
+    "units",
+    "y_axis",
+    "outline",
+    "layers",
+    "protected_nets",
+    "constraints",
+    "coverage",
+    "pads",
+    "tracks",
+    "arcs",
+    "vias",
+    "regions",
+    "fills",
+    "polygons",
+    "keepouts"
+  ],
+  "additionalProperties": false
+}

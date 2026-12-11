@@ -15,6 +15,10 @@ def parser():
     for name in ("capabilities", "snapshot", "verify", "history", "mcp", "mcp-sdk"):
         sub.add_parser(name)
     init = sub.add_parser("init"); init.add_argument("--board", required=True)
+    upgrade = sub.add_parser("upgrade", help="Upgrade a v1 fixture document to v2")
+    upgrade.add_argument("--input", required=True)
+    upgrade.add_argument("--board", help="Original v1 board for task or patch migration")
+    upgrade.add_argument("--out", required=True)
     dec = sub.add_parser("decision"); dec.add_argument("--summary", required=True); dec.add_argument("--task-id", default="")
     route = sub.add_parser("route").add_subparsers(dest="route_action", required=True)
     r = route.add_parser("propose"); r.add_argument("--task", required=True); r.add_argument("--out", required=True)
@@ -47,6 +51,11 @@ def main(argv=None):
                 from .mcp_server import serve
             serve(s); return 0
         if args.command == "init": result = s.init(read_json(args.board))
+        elif args.command == "upgrade":
+            from .migration import upgrade
+            document = upgrade(read_json(args.input), read_json(args.board) if args.board else None)
+            atomic_json(args.out, document)
+            result = {"ok": True, "schema": document["schema"], "out": args.out}
         elif args.command == "capabilities": result = s.capabilities()
         elif args.command == "snapshot": result = s.snapshot()
         elif args.command == "verify": result = s.verify()

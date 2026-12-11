@@ -5,21 +5,13 @@ policy and state. A fixture result is never a native editor result.
 
 ## Task
 
-Use schema `eda-ai-agent.task.v1` with mode agent_only, task_id, net, source/target
-pad IDs, allowed_layers, width_um, grid_um, max_vias, corridor, allow_delete_ids,
-and decision_summary. Include constraint_sources for traceability. If max_vias
-is nonzero, provide via_diameter_um and via_drill_um and allow all layers traversed
-by the supported through via.
+Use `eda-ai-agent.task.v2` with the board's unit descriptor, task ID, net, pad IDs, route layers, via spans, width, grid, corridor, budgets, deletion IDs and decision summary. For authorized vias, provide diameter and drill. The through span includes intermediate layers even when new tracks may use only its outer layers.
 
-The alpha uses integer micrometres, y-up, rectangular outlines/keepouts, round
-pads/vias and straight tracks. Source/target centers must align to the grid.
-Unsupported constraints are refused. Do not erase missing geometry or constraints
-to get a snapshot accepted.
+Keep the complete v2 geometry and rule set in the snapshot. The solver checks the supported shapes and returns IDs for geometry it cannot model in scope. Native integer coordinates and integer micrometres are distinct units. Source and target centers must align to the selected grid for search.
 
 ## Candidate patch
 
-A proposal includes a board identity and base fingerprint, operation ID, task,
-additions, deletions and evidence. Preview before mutation. The runtime rechecks
+A proposal binds board and constraint fingerprints, deterministic operation ID, task, guarded mutations, budget, expected pad-pair delta and evidence. Preview before mutation. The runtime rechecks
 on apply, so a previously valid preview does not authorize stale edits.
 
 Do not fabricate a new base fingerprint to bypass a stale refusal. Re-read and

@@ -79,8 +79,8 @@ eda-ai-agent --workspace work/demo verify
 eda-ai-agent --workspace work/demo history
 ```
 
-`route apply` writes the fixture store, not Altium. Its receipt says
-`APPLIED_FIXTURE_ONLY`. Verification deliberately reports native DRC as `NOT_RUN`
+`route apply` writes the fixture store, not Altium. Its versioned receipt records
+`backend=fixture` and `status=APPLIED_UNVERIFIED`. See [routing contracts](docs/CONTRACTS.md). Verification deliberately reports native DRC as `NOT_RUN`
 and production acceptance as `INCOMPLETE`, even when the modeled connection is
 complete. Run the same patch again to inspect the idempotent receipt rather than
 duplicating copper.

@@ -56,25 +56,29 @@ def occupied_layers(item):
 
 def capsule(item):
     if "a" in item:
-        return item["a"], item["b"], item["width_um"] / 2
-    return item["at"], item["at"], item["radius_um"]
+        return item["a"], item["b"], item["width"] / 2
+    return item["at"], item["at"], item["radius"]
 
 
 def copper(board):
     return board["pads"] + board["tracks"] + board["vias"]
 
 
+def same_net(left, right):
+    return left != "" and left == right
+
+
 def check_capsule(board, a, b, radius, net, layer, ignore_ids=frozenset()):
     """Return blocker IDs; never infer clearance solely from occupied grid cells."""
     blocked = []
     o = board["outline"]
-    margin = radius + board["rules"]["edge_clearance_um"]
+    margin = radius + board["rules"]["edge_clearance"]
     if any(not (o[0] + margin <= p[0] <= o[2] - margin and
                 o[1] + margin <= p[1] <= o[3] - margin) for p in (a, b)):
         blocked.append("board_edge")
-    clearance = board["rules"]["clearance_um"]
+    clearance = board["rules"]["clearance"]
     for item in copper(board):
-        if item["id"] in ignore_ids or layer not in occupied_layers(item) or item["net"] == net:
+        if item["id"] in ignore_ids or layer not in occupied_layers(item) or same_net(item["net"], net):
             continue
         c, d, other_radius = capsule(item)
         if segment_distance(a, b, c, d) + EPS < radius + other_radius + clearance:
@@ -109,7 +113,7 @@ def connected_pad_pairs(board):
         a, b, ra = capsule(first)
         for j in range(i):
             second = items[j]
-            if first["net"] != second["net"] or not set(occupied_layers(first)) & set(occupied_layers(second)):
+            if not same_net(first["net"], second["net"]) or not set(occupied_layers(first)) & set(occupied_layers(second)):
                 continue
             c, d, rb = capsule(second)
             if segment_distance(a, b, c, d) <= ra + rb + EPS:
@@ -118,6 +122,13 @@ def connected_pad_pairs(board):
     indices = [i for i, p in enumerate(items) if p["id"] in pads]
     return {tuple(sorted((items[i]["id"], items[j]["id"]))) for i in indices for j in indices
             if i < j and root(i) == root(j)}
+
+
+def connectivity_delta(before_pairs, after_pairs):
+    return {
+        "connect": [list(pair) for pair in sorted(after_pairs - before_pairs)],
+        "disconnect": [list(pair) for pair in sorted(before_pairs - after_pairs)],
+    }
 
 
 def octilinear(a, b):

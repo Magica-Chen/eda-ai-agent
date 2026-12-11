@@ -1,0 +1,482 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eda-ai-agent.invalid/schemas/common.json",
+  "$defs": {
+    "operation-id": {
+      "type": "string", "minLength": 1, "maxLength": 80,
+      "not": {"type": "string", "pattern": "[^A-Za-z0-9_-]"}
+    },
+    "pad-pair": {"type": "array", "items": {"type": "string", "minLength": 1, "pattern": "\\S"}, "minItems": 2, "maxItems": 2, "uniqueItems": true},
+    "units": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {"name": {"const": "um"}},
+          "required": ["name"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {"name": {"const": "altium_coord"}, "per_mil": {"const": 10000}},
+          "required": ["name", "per_mil"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "layer": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "name": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "kind": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "order": {"type": "integer", "minimum": 0},
+        "native": {"$ref": "common.json#/$defs/native"}
+      },
+      "required": ["id", "name", "kind", "order"],
+      "additionalProperties": false
+    },
+    "issue": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "kind": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "reason": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "bounds": {"$ref": "common.json#/$defs/rect"},
+        "net": {"type": "string"}
+      },
+      "required": ["id", "kind", "reason"],
+      "additionalProperties": false
+    },
+    "pad": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "net": {"type": "string"},
+        "at": {"$ref": "common.json#/$defs/point"},
+        "layers": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1, "pattern": "\\S"},
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "rotation": {"type": "number"},
+        "shape": {"$ref": "common.json#/$defs/pad-shape"},
+        "size_x": {"type": "integer", "minimum": 1},
+        "size_y": {"type": "integer", "minimum": 1},
+        "locked": {"type": "boolean"},
+        "native": {"$ref": "common.json#/$defs/native"},
+        "owner": {"type": "string"},
+        "parent_polygon": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "contour": {"$ref": "common.json#/$defs/contours"},
+        "corner_percent": {"type": "number", "minimum": 0, "maximum": 100},
+        "pad_name": {"type": "string"},
+        "plated": {"type": "boolean"},
+        "hole": {
+          "type": "object",
+          "properties": {
+            "shape": {"enum": ["round", "slot", "square"]},
+            "size": {"type": "integer", "minimum": 1},
+            "width": {"type": "integer", "minimum": 1},
+            "rotation": {"type": "number"}
+          },
+          "required": ["shape", "size"],
+          "additionalProperties": false
+        },
+        "stack": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "layer": {"type": "string", "minLength": 1, "pattern": "\\S"},
+              "shape": {"$ref": "common.json#/$defs/pad-shape"},
+              "size_x": {"type": "integer", "minimum": 1},
+              "size_y": {"type": "integer", "minimum": 1},
+              "contour": {"$ref": "common.json#/$defs/contours"},
+              "corner_percent": {"type": "number", "minimum": 0, "maximum": 100},
+              "offset": {"$ref": "common.json#/$defs/point"},
+              "removed": {"type": "boolean"}
+            },
+            "required": ["layer", "shape", "size_x", "size_y"],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "required": ["id", "net", "at", "layers", "rotation", "shape", "size_x", "size_y"],
+      "additionalProperties": false
+    },
+    "track": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "net": {"type": "string"},
+        "layer": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "a": {"$ref": "common.json#/$defs/point"},
+        "b": {"$ref": "common.json#/$defs/point"},
+        "width": {"type": "integer", "minimum": 1},
+        "locked": {"type": "boolean"},
+        "native": {"$ref": "common.json#/$defs/native"},
+        "owner": {"type": "string"},
+        "parent_polygon": {"type": "string", "minLength": 1, "pattern": "\\S"}
+      },
+      "required": ["id", "net", "layer", "a", "b", "width"],
+      "additionalProperties": false
+    },
+    "arc": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "net": {"type": "string"},
+        "layer": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "center": {"$ref": "common.json#/$defs/point"},
+        "radius": {"type": "integer", "minimum": 1},
+        "start_angle": {"type": "number"},
+        "end_angle": {"type": "number"},
+        "width": {"type": "integer", "minimum": 1},
+        "locked": {"type": "boolean"},
+        "native": {"$ref": "common.json#/$defs/native"},
+        "owner": {"type": "string"},
+        "parent_polygon": {"type": "string", "minLength": 1, "pattern": "\\S"}
+      },
+      "required": ["id", "net", "layer", "center", "radius", "start_angle", "end_angle", "width"],
+      "additionalProperties": false
+    },
+    "via": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "net": {"type": "string"},
+        "at": {"$ref": "common.json#/$defs/point"},
+        "span": {"$ref": "common.json#/$defs/span"},
+        "diameter": {"type": "integer", "minimum": 1},
+        "drill": {"type": "integer", "minimum": 1},
+        "locked": {"type": "boolean"},
+        "native": {"$ref": "common.json#/$defs/native"},
+        "owner": {"type": "string"},
+        "parent_polygon": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "stack": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "layer": {"type": "string", "minLength": 1, "pattern": "\\S"},
+              "diameter": {"type": "integer", "minimum": 1}
+            },
+            "required": ["layer", "diameter"],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "required": ["id", "net", "at", "span", "diameter", "drill"],
+      "additionalProperties": false
+    },
+    "region": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "net": {"type": "string"},
+        "layer": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "contours": {"$ref": "common.json#/$defs/contours"},
+        "kind": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "locked": {"type": "boolean"},
+        "native": {"$ref": "common.json#/$defs/native"},
+        "owner": {"type": "string"},
+        "parent_polygon": {"type": "string", "minLength": 1, "pattern": "\\S"}
+      },
+      "required": ["id", "net", "layer", "contours", "kind"],
+      "additionalProperties": false
+    },
+    "fill": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "net": {"type": "string"},
+        "layer": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "rect": {"$ref": "common.json#/$defs/rect"},
+        "rotation": {"type": "number"},
+        "locked": {"type": "boolean"},
+        "native": {"$ref": "common.json#/$defs/native"},
+        "owner": {"type": "string"},
+        "parent_polygon": {"type": "string", "minLength": 1, "pattern": "\\S"}
+      },
+      "required": ["id", "net", "layer", "rect", "rotation"],
+      "additionalProperties": false
+    },
+    "polygon": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "net": {"type": "string"},
+        "layer": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "contours": {"$ref": "common.json#/$defs/contours"},
+        "locked": {"type": "boolean"},
+        "native": {"$ref": "common.json#/$defs/native"},
+        "owner": {"type": "string"},
+        "parent_polygon": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "name": {"type": "string"},
+        "poured": {"type": "boolean"}
+      },
+      "required": ["id", "net", "layer", "contours"],
+      "additionalProperties": false
+    },
+    "keepout": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+            "layers": {
+              "type": "array",
+              "items": {"type": "string", "minLength": 1, "pattern": "\\S"},
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "restrictions": {
+              "type": "array",
+              "items": {"enum": ["track", "arc", "via", "copper", "smd_pad", "th_pad"]},
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "rect": {"$ref": "common.json#/$defs/rect"},
+            "locked": {"type": "boolean"},
+            "native": {"$ref": "common.json#/$defs/native"},
+            "owner": {"type": "string"},
+            "parent_polygon": {"type": "string", "minLength": 1, "pattern": "\\S"},
+            "net": {"type": "string"}
+          },
+          "required": ["id", "layers", "restrictions", "rect"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+            "layers": {
+              "type": "array",
+              "items": {"type": "string", "minLength": 1, "pattern": "\\S"},
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "restrictions": {
+              "type": "array",
+              "items": {"enum": ["track", "arc", "via", "copper", "smd_pad", "th_pad"]},
+              "minItems": 1,
+              "uniqueItems": true
+            },
+            "contours": {"$ref": "common.json#/$defs/contours"},
+            "locked": {"type": "boolean"},
+            "native": {"$ref": "common.json#/$defs/native"},
+            "owner": {"type": "string"},
+            "parent_polygon": {"type": "string", "minLength": 1, "pattern": "\\S"},
+            "net": {"type": "string"}
+          },
+          "required": ["id", "layers", "restrictions", "contours"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "loop": {
+      "type": "array",
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {"kind": {"const": "line"}, "at": {"$ref": "common.json#/$defs/point"}},
+            "required": ["kind", "at"],
+            "additionalProperties": false
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {"const": "arc"},
+              "at": {"$ref": "common.json#/$defs/point"},
+              "center": {"$ref": "common.json#/$defs/point"},
+              "radius": {"type": "integer", "minimum": 1},
+              "start_angle": {"type": "number"},
+              "end_angle": {"type": "number"}
+            },
+            "required": ["kind", "at", "center", "radius", "start_angle", "end_angle"],
+            "additionalProperties": false
+          }
+        ]
+      },
+      "minItems": 2
+    },
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "unsupported": {"type": "array", "items": {"$ref": "common.json#/$defs/issue"}},
+        "unknown": {"type": "array", "items": {"$ref": "common.json#/$defs/issue"}}
+      },
+      "required": ["unsupported", "unknown"],
+      "additionalProperties": false
+    },
+    "status": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+    "lifecycle": {
+      "enum": [
+        "PROPOSED",
+        "PRECHECKED",
+        "PREPARED",
+        "SENT",
+        "APPLIED_UNVERIFIED",
+        "READBACK_VERIFIED",
+        "NATIVE_CHECKED",
+        "SAVED",
+        "REOPEN_VERIFIED",
+        "ACCEPTED",
+        "REJECTED",
+        "IN_DOUBT"
+      ]
+    },
+    "track-guard": {
+      "type": "object",
+      "properties": {
+        "net": {"type": "string"},
+        "layer": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "a": {"$ref": "common.json#/$defs/point"},
+        "b": {"$ref": "common.json#/$defs/point"},
+        "width": {"type": "integer", "minimum": 1},
+        "locked": {"type": "boolean"},
+        "native": {"$ref": "common.json#/$defs/native"},
+        "owner": {"type": "string"},
+        "parent_polygon": {"type": "string", "minLength": 1, "pattern": "\\S"}
+      },
+      "required": [],
+      "additionalProperties": false,
+      "minProperties": 1
+    },
+    "via-guard": {
+      "type": "object",
+      "properties": {
+        "net": {"type": "string"},
+        "at": {"$ref": "common.json#/$defs/point"},
+        "span": {"$ref": "common.json#/$defs/span"},
+        "diameter": {"type": "integer", "minimum": 1},
+        "drill": {"type": "integer", "minimum": 1},
+        "locked": {"type": "boolean"},
+        "native": {"$ref": "common.json#/$defs/native"},
+        "owner": {"type": "string"},
+        "parent_polygon": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "stack": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "layer": {"type": "string", "minLength": 1, "pattern": "\\S"},
+              "diameter": {"type": "integer", "minimum": 1}
+            },
+            "required": ["layer", "diameter"],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "required": [],
+      "additionalProperties": false,
+      "minProperties": 1
+    },
+    "arc-guard": {
+      "type": "object",
+      "properties": {
+        "net": {"type": "string"},
+        "layer": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "center": {"$ref": "common.json#/$defs/point"},
+        "radius": {"type": "integer", "minimum": 1},
+        "start_angle": {"type": "number"},
+        "end_angle": {"type": "number"},
+        "width": {"type": "integer", "minimum": 1},
+        "locked": {"type": "boolean"},
+        "native": {"$ref": "common.json#/$defs/native"},
+        "owner": {"type": "string"},
+        "parent_polygon": {"type": "string", "minLength": 1, "pattern": "\\S"}
+      },
+      "required": [],
+      "additionalProperties": false,
+      "minProperties": 1
+    },
+    "pad-shape": {"enum": ["round", "rect", "roundrect", "octagon", "custom"]},
+    "span": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1, "pattern": "\\S"},
+      "minItems": 2,
+      "maxItems": 2,
+      "uniqueItems": true
+    },
+    "contours": {
+      "type": "object",
+      "properties": {
+        "outer": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {"kind": {"const": "line"}, "at": {"$ref": "common.json#/$defs/point"}},
+                "required": ["kind", "at"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {"const": "arc"},
+                  "at": {"$ref": "common.json#/$defs/point"},
+                  "center": {"$ref": "common.json#/$defs/point"},
+                  "radius": {"type": "integer", "minimum": 1},
+                  "start_angle": {"type": "number"},
+                  "end_angle": {"type": "number"}
+                },
+                "required": ["kind", "at", "center", "radius", "start_angle", "end_angle"],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "minItems": 2
+        },
+        "holes": {
+          "type": "array",
+          "items": {
+            "type": "array",
+            "items": {
+              "oneOf": [
+                {
+                  "type": "object",
+                  "properties": {"kind": {"const": "line"}, "at": {"$ref": "common.json#/$defs/point"}},
+                  "required": ["kind", "at"],
+                  "additionalProperties": false
+                },
+                {
+                  "type": "object",
+                  "properties": {
+                    "kind": {"const": "arc"},
+                    "at": {"$ref": "common.json#/$defs/point"},
+                    "center": {"$ref": "common.json#/$defs/point"},
+                    "radius": {"type": "integer", "minimum": 1},
+                    "start_angle": {"type": "number"},
+                    "end_angle": {"type": "number"}
+                  },
+                  "required": ["kind", "at", "center", "radius", "start_angle", "end_angle"],
+                  "additionalProperties": false
+                }
+              ]
+            },
+            "minItems": 2
+          }
+        }
+      },
+      "required": ["outer", "holes"],
+      "additionalProperties": false
+    },
+    "native": {
+      "type": "object",
+      "properties": {
+        "address": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "kind": {"type": "string", "minLength": 1, "pattern": "\\S"}
+      },
+      "required": ["address", "kind"],
+      "additionalProperties": false
+    },
+    "rect": {"type": "array", "items": {"type": "integer"}, "minItems": 4, "maxItems": 4},
+    "point": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2}
+  }
+}

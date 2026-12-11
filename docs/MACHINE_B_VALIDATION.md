@@ -76,7 +76,7 @@ eda-ai-agent native capture `
 
 Inspect actual pad positions, net names, layer names and document identity.
 Capture data is in the upstream geometry format and its mil units; it is not
-`eda-ai-agent.board.v1`. Do not change only the schema name and feed it to the
+`eda-ai-agent.board.v2`. Do not change only the schema name and feed it to the
 fixture router. Native normalization is a separate unimplemented work package.
 
 On A, the host AI can inspect this capture and propose explicit waypoints. The

@@ -16,12 +16,16 @@ dependencies = []
 eda-ai-agent = "eda_ai_agent.cli:main"
 
 [project.optional-dependencies]
-test = ["pytest>=8,<10"]
+test = ["pytest>=8,<10", "jsonschema>=4.18,<5"]
 # Optional alternative adapter, not required for the built-in stdio server.
 mcp-sdk = ["mcp>=2,<3"]
 
-[tool.setuptools.packages.find]
-where = ["src"]
+[tool.setuptools]
+packages = ["eda_ai_agent", "eda_ai_agent.schemas"]
+package-dir = {"" = "src", "eda_ai_agent.schemas" = "schemas"}
+
+[tool.setuptools.package-data]
+"eda_ai_agent.schemas" = ["*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
