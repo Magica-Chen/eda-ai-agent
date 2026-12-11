@@ -1,0 +1,15 @@
+# Machine A test and build versions, plus pytest's Windows dependency.
+attrs==25.3.0
+iniconfig==2.1.0
+jsonschema==4.26.0
+jsonschema-specifications==2025.9.1
+packaging==25.0
+pluggy==1.6.0
+pygments==2.19.2
+pytest==8.4.1
+referencing==0.37.0
+rpds-py==2026.9.1
+setuptools==78.1.1
+typing-extensions==4.16.0
+wheel==0.45.1
+colorama==0.4.6; sys_platform == "win32"

@@ -44,6 +44,8 @@ Transfer the wheelhouse and its hash inventory. In the B environment, run:
 & $python -m pip check
 ```
 
+For offline contracts, prepare the separate test/build wheelhouse and venv with the tested dependency pins. The pinned upstream bridge uses MCP v1 and the optional SDK frontend uses v2. [Machine B install and offline gates](MACHINE_B_VALIDATION.md#phase-0--install-and-offline-contracts)
+
 The native bridge has its own Windows dependencies and needs the clean checkout, attached editor session and matching script and protocol versions. Prepare its independent dependencies using its pinned project configuration. Machine B can run the job executor without an MCP server. [Windows qualification procedure](MACHINE_B_VALIDATION.md) · [Bridge pin](../config/upstream-pin.json) · [pip download options](https://pip.pypa.io/en/stable/cli/pip_download/)
 
 ## Troubleshooting
@@ -117,7 +119,7 @@ Each command also accepts an inline argument object through `--args`.
 
 Global options are `[--upstream-checkout UPSTREAM_CHECKOUT] [--board-path BOARD_PATH] [--state-dir STATE_DIR]`.
 
-Run `python -m eda_ai_agent.machine_b` followed by the relevant command and flags.
+List the Machine B subcommands with `python -m eda_ai_agent.machine_b --help`.
 
 - `qualify --cases CASES --board BOARD_PATH --state-dir STATE_DIR --ack-board ACK_BOARD [--upstream-checkout UPSTREAM_CHECKOUT] [--contract-fake] [--case-dir CASE_DIR] [--operator-step OPERATOR_STEP] [--evidence-out EVIDENCE_OUT] [--hmac-key HMAC_KEY]`
 - `job run [--state-dir STATE_DIR] [--board-path BOARD_PATH] [--upstream-checkout UPSTREAM_CHECKOUT] --job JOB --ack-board ACK_BOARD [--hmac-key HMAC_KEY] [--require-hmac] [--include-reports] [--redact] [--out OUT]`

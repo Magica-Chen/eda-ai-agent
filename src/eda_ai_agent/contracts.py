@@ -86,7 +86,8 @@ def _check(v, spec, path):
     def check(condition, why):
         require(condition, "INVALID_SCHEMA", f"{path}: {why}")
 
-    if spec is True:
+    if isinstance(spec, bool):
+        check(spec, "excluded value")
         return
     if "$ref" in spec:
         return _check(v, resolve_ref(spec["$ref"]), path)
@@ -133,6 +134,8 @@ def _check(v, spec, path):
         check(spec.get("minLength", 0) <= len(v) <= spec.get("maxLength", len(v)), "invalid string length")
         if "pattern" in spec:
             check(re.search(spec["pattern"], v) is not None, "invalid string")
+    elif kind == "null":
+        check(v is None, "expected null")
     elif kind == "boolean":
         check(type(v) is bool, "expected a boolean")
     elif kind in ("integer", "number"):

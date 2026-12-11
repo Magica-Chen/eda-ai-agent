@@ -90,6 +90,14 @@ def main():
         encoding="utf-8",
         newline="\n",
     )
+    contracts = [f"{name}=={row['version']}" for name, row in packages.items()
+                 if {"test", "build"}.intersection(row["groups"]) and name != "colorama"]
+    (ROOT / "config/contract-constraints.txt").write_text(
+        "# Machine A test and build versions, plus pytest's Windows dependency.\n"
+        + "\n".join(contracts) + '\ncolorama==0.4.6; sys_platform == "win32"\n',
+        encoding="utf-8",
+        newline="\n",
+    )
 
 
 if __name__ == "__main__":

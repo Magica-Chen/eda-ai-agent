@@ -94,7 +94,7 @@ of solver code under the Skill and Python package.
 | ID | Native case | Expected behavior |
 |---|---|---|
 | B01 | Wrong application/document/bridge version | Refuse before mutation |
-| B02 | Snapshot known board, units and layer mapping | Match inspected native data within explicit tolerance |
+| B02 | Snapshot known board, units and layer mapping | Match independently measured integer units, pad centre and ordered layer mapping exactly before writes |
 | B03 | Add a short legal trace | Correct net/layer/width; readback and DRC evidence |
 | B04 | Add a supported via | Correct span, size, drill and connectivity |
 | B05 | Replace an existing connection | Old segments actually gone, new route connected |
@@ -107,16 +107,14 @@ of solver code under the Skill and Python package.
 | B12 | Save/reopen | Same geometry/connectivity/constraints after reopen |
 | B13 | Native DRC unavailable or failed | NOT_RUN/FAIL, never PASS |
 | B14 | Unsupported differential/impedance constraint | Refuse or report explicitly unsupported |
-| B15 | Schematic mutation and crossref | Pin/net identity preserved; ERC and PCB comparison |
-| B16 | Library creation | Correct geometry, orientation, pins/pads and saved instance |
-| B17 | Component/label editing | Protected anchors preserved and final placement verified |
-| B18 | Pour and manufacturing export | Fresh copper, saved state, real expected output files |
+| B15 | Schematic mutation and crossref | **DEFERRED.** Pin/net identity preserved; ERC and PCB comparison |
+| B16 | Library creation | **DEFERRED.** Correct geometry, orientation, pins/pads and saved instance |
+| B17 | Component/label editing | **DEFERRED.** Protected anchors preserved and final placement verified |
+| B18 | Pour and manufacturing export | **DEFERRED.** Fresh copper, saved state, real expected output files |
 | B19 | CLI versus MCP | Same contracts and side effects under identical policy |
 | B20 | A-to-B task exchange or relay | Same revision, verified payload and attributable result |
 
-The initial Machine-B probe script covers capture and optional waypoint preview/
-addition only. It must not label the full table passed. Implement remaining case
-runners during Stage A and qualify them on B.
+The read-only PowerShell probe records the session and capture. Run B01–B14, B19 and B20 using the qualification runner and the phased gates. B15–B18 remain deferred. [Machine B handover](MACHINE_B_HANDOVER.md) · [Case procedure](MACHINE_B_VALIDATION.md)
 
 ## Definition of done for any feature
 

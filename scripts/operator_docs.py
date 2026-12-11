@@ -97,7 +97,7 @@ def command_reference():
         "",
         f"Global options are `{options(machine_b.parser())}`.",
         "",
-        "Run `python -m eda_ai_agent.machine_b` followed by the relevant command and flags.",
+        "List the Machine B subcommands with `python -m eda_ai_agent.machine_b --help`.",
         "",
     ]
     for leaf in leaves(machine_b.parser()):

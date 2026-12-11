@@ -48,6 +48,29 @@ def sha256(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
+def sdist_source_names(root):
+    lists = list((root / "src").glob("*.egg-info/SOURCES.txt"))
+    if len(lists) != 1:
+        raise ValueError("Expected a Git checkout or the release source distribution")
+    return lists[0].read_text(encoding="utf-8").splitlines()
+
+
+def packaging_source(root, work):
+    if (root / ".git").exists():
+        return root
+    # SOURCES.txt identifies the transferred files. A build in place would
+    # rewrite that list to include the setup.cfg generated when packaging.
+    dest = Path(tempfile.mkdtemp(prefix="build-source-", dir=work))
+    root = root.resolve()
+    for name in sdist_source_names(root):
+        src = (root / name).resolve()
+        relative = src.relative_to(root)
+        target = dest / relative
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(src, target)
+    return dest
+
+
 def build_hook(hook, cwd, out, env):
     subprocess.run(
         [sys.executable, "-c", f"from setuptools.build_meta import {hook}; {hook}({str(out)!r})"],
@@ -172,7 +195,7 @@ def build(dist, report):
             )
             for name in ("PYTHONHOME", "PYTHONPATH", "PYTHONOPTIMIZE"):
                 env.pop(name, None)
-            build_hook("build_sdist", ROOT, work, env)
+            build_hook("build_sdist", packaging_source(ROOT, work), work, env)
             normalized = work / "normalized"
             normalized.mkdir()
             normalized_sdist(work / SDIST, normalized / SDIST)

@@ -121,7 +121,23 @@ def partial_replacement(root, path=BOARD):
     return peer, adapter, host, request, base
 
 
-def test_partial_replacement_preserves_unsaved_checkpoint_and_restores(tmp_path):
+@pytest.fixture
+def operator_command(tmp_path, monkeypatch, capsys):
+    from eda_ai_agent import machine_b
+
+    def run(adapter, action, *arguments):
+        monkeypatch.setattr(machine_b, "open_adapter", lambda checkout, board: adapter)
+        code = machine_b.main([
+            "--upstream-checkout", "configured", "--board-path", BOARD, "--state-dir", str(tmp_path),
+            "native", action, *arguments, "--ack-board", BOARD,
+        ])
+        result = json.loads(capsys.readouterr().out)
+        assert code == 0, result
+        return structure("native-edit-result.v1", result)
+    return run
+
+
+def test_partial_replacement_preserves_unsaved_checkpoint_and_restores(tmp_path, operator_command):
     peer, adapter, host, request, base = partial_replacement(tmp_path)
     op = request["operation_id"]
     r = host.native_reconcile(op)
@@ -134,7 +150,7 @@ def test_partial_replacement_preserves_unsaved_checkpoint_and_restores(tmp_path)
     refused("BOARD_ACK_REQUIRED", host.native_restore, op, BOARD.upper())
     copy = next(r for r in records(host) if r["phase"] == "PREPARED")
     assert copy["edited"]["documents"][0]["file_path"] == BOARD
-    r = host.native_restore(op, BOARD)
+    r = operator_command(adapter, "restore", op)
     assert r["classification"] == "RESTORED" and r["after_fingerprint"] == base["fingerprint"]
     directory = host.transactions.journal.directory
     assert not json.loads((directory / r["backup"]).read_bytes())["rows"]["track"]
@@ -156,7 +172,7 @@ def test_production_restore_guard_and_older_checkpoint(tmp_path):
     refused("STALE_CHECKPOINT", host.native_restore, "save", path, production_override=True)
 
 
-def test_restore_mismatch_and_explicit_operator_resolution(tmp_path, monkeypatch):
+def test_restore_mismatch_and_explicit_operator_resolution(tmp_path, monkeypatch, operator_command):
     peer, adapter, host, request, _ = partial_replacement(tmp_path)
     op = request["operation_id"]
     open_closed = adapter.open_closed
@@ -172,7 +188,7 @@ def test_restore_mismatch_and_explicit_operator_resolution(tmp_path, monkeypatch
     assert host.native_reconcile(op)["status"] == "IN_DOUBT"
     refused("DOCUMENT_IN_DOUBT", host.native_save, "second", BOARD)
     refused("REASON_REQUIRED", host.native_resolve, op, BOARD, " ")
-    r = host.native_resolve(op, BOARD, "Inspected the differing route and retained it")
+    r = operator_command(adapter, "resolve", op, "--reason", "Inspected the differing route and retained it")
     assert r["classification"] == "RESOLVED" and r["status"] == "IN_DOUBT"
     assert next(e for e in records(host) if e["phase"] == "RESOLVE")["reason"] == r["reason"]
     assert host.native_save("second", BOARD)["status"] == "SAVED"
@@ -257,20 +273,19 @@ def test_upstream_owner_and_release(tmp_path):
     assert host.native_patch(request, base)["ok"] and not peer.owner
 
 
-def test_disk_save_reopen_recaptures_new_identities(tmp_path):
+def test_disk_save_reopen_recaptures_new_identities(tmp_path, operator_command):
     peer, adapter, host, request, base = operation(tmp_path)
     initial = peer.document_files.disk(BOARD)
     assert host.native_patch(request, base)["ok"]
     assert peer.document_files.disk(BOARD) == initial
     refused("BOARD_ACK_REQUIRED", host.native_save, "save", BOARD.lower())
-    r = host.native_save("save", BOARD)
+    r = operator_command(adapter, "save", "save")
     assert r["status"] == "SAVED" and r["disk"]["sha256"] != initial["sha256"]
     current = asyncio.run(capture(adapter))
-    r = host.native_reopen("reopen", BOARD)
+    r = operator_command(adapter, "reopen", "reopen")
     assert r["status"] == "REOPEN_VERIFIED" and r["capture"]["fingerprint"] == current["fingerprint"]
     assert r["capture"]["board"]["tracks"][0]["native"] != current["board"]["tracks"][0]["native"]
     assert sum(w == "application.save_document" for w, _, _ in peer.calls) == 1
-    structure("native-edit-result.v1", r)
 
 
 def test_unchanged_disk_after_save_is_uncertain(tmp_path, monkeypatch):
@@ -444,7 +459,8 @@ def test_machine_b_operator_entry_point(tmp_path, monkeypatch, capsys):
     assert machine_b.main(options + patch_args + [BOARD]) == 2
     assert json.loads(capsys.readouterr().out)["status"] == "IN_DOUBT"
     assert machine_b.main(options + ["reconcile", request["operation_id"]]) == 0
-    assert json.loads(capsys.readouterr().out)["classification"] == "APPLIED"
+    result = structure("native-edit-result.v1", json.loads(capsys.readouterr().out))
+    assert result["classification"] == "APPLIED"
 
 
 def test_unrelated_drift_is_unknown_with_object_diff(tmp_path):

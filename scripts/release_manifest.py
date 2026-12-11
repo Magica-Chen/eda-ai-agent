@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import subprocess
 
-from build_release import ROOT, SDIST, WHEEL, __version__, sha256
+from build_release import ROOT, SDIST, WHEEL, __version__, sdist_source_names, sha256
 from eda_ai_agent.capabilities import registry
 from eda_ai_agent.storage import digest, read_json
 
@@ -23,10 +23,7 @@ def source_files(exclude=()):
         names = [part.decode("utf-8") for part in output.split(b"\0") if part]
     else:
         # From an sdist use setuptools' shipped list, which also names the source files.
-        lists = list((ROOT / "src").glob("*.egg-info/SOURCES.txt"))
-        if len(lists) != 1:
-            raise ValueError("Expected a Git checkout or the release source distribution")
-        names = lists[0].read_text(encoding="utf-8").splitlines()
+        names = sdist_source_names(ROOT)
     return {
         name: sha256(ROOT / name)
         for name in sorted(set(names) - REPORTS - {MANIFEST} - set(exclude))

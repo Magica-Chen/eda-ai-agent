@@ -469,3 +469,47 @@ def test_transport_rejects_duplicate_keys_then_continues(tmp_path, transport):
             response = send(None, raw='{"jsonrpc":"2.0","id":99,' + keys + '}')
             assert response["id"] is None and response["error"]["code"] == -32700
         assert send("ping") == {}
+
+
+def test_successful_service_results_cover_the_command_registry(tmp_path, monkeypatch):
+    from eda_ai_agent.capabilities import COMMANDS as registry
+    from eda_ai_agent.job_executor import run_job
+    from eda_ai_agent.service import Service
+    from test_native_recovery import operation
+
+    seen = set()
+
+    def call(service, name, arguments):
+        command = COMMANDS[name]
+        result = service.execute(command, arguments)
+        if result["ok"]:
+            structure(command.output_id, result)
+            seen.add(name)
+        else:
+            structure("error.v1", result)
+            assert result["error"]["code"] != "INTERNAL_ERROR", name
+        return result
+
+    for run, name in [(lifecycle, "fixture"), (planning_lifecycle, "plan")]:
+        workspace = tmp_path / name
+        service = Service(workspace)
+        run(lambda name, args: call(service, name, args), workspace)
+
+    _, adapter, host, patch, _ = operation(tmp_path / "executor")
+    native = Service(tmp_path / "issuer", upstream_checkout="configured", board_path=host.board_path)
+    monkeypatch.setattr(native, "_native_adapter", lambda: adapter)
+    call(native, "native.session", {})
+    cap = call(native, "native.capture", {})["capture"]
+    args = dict(capture=cap, patch=patch)
+    call(native, "edit.native_compile", args)
+    job = call(native, "bundle.native_export", dict(args, job_id="registry"))["job"]
+    evidence = run_job(host, job, host.board_path, include_reports=True)
+    call(native, "bundle.evidence_replay", {"evidence": evidence})
+    call(native, "bundle.evidence_import", {"evidence": evidence})
+
+    # Native writes have their own Machine B CLI. The retired waypoint probe
+    # and unavailable registry entries have refusal-only contracts on Machine A.
+    assert seen == {
+        c.name for c in registry if c.state in ("implemented", "partial")
+        and c.effect != "native_write" and c.name != "native.preview"
+    }

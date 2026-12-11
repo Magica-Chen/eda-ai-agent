@@ -40,6 +40,11 @@ def test_every_dependency_is_inventoried():
     constraints = (ROOT / "config/mcp-constraints.txt").read_text(encoding="utf-8")
     pins = [line.strip() for line in constraints.splitlines() if line.strip() and not line.startswith("#")]
     assert sorted(pins) == sorted(expected_pins)
+    contract_pins = (ROOT / "config/contract-constraints.txt").read_text(encoding="utf-8").splitlines()
+    expected = [f"{name}=={row['version']}" for name, row in packages.items()
+                if {"test", "build"}.intersection(row["groups"]) and name != "colorama"]
+    expected.append('colorama==0.4.6; sys_platform == "win32"')
+    assert sorted(line for line in contract_pins if line and not line.startswith("#")) == sorted(expected)
     notices = (ROOT / "THIRD_PARTY_NOTICES.md").read_text(encoding="utf-8")
     for name, row in packages.items():
         assert row["license"] and f"| {name} | {row['version']} | {row['license']} |" in notices
@@ -243,7 +248,7 @@ def test_sdk_install_accepts_canonical_prefix_and_refuses_outside(tmp_path, monk
     lib.mkdir(parents=True)
     monkeypatch.setattr(sys, "prefix", str(lib / ".."))
     monkeypatch.setattr(metadata, "version", lambda name: __version__)
-    monkeypatch.setattr(validate_machine_a.venv.EnvBuilder, "create", lambda self, path: None)
+    monkeypatch.setattr(validate_machine_a, "create_sdk_environment", lambda path: None)
     for name in ("mcp", "mcp.server", "mcp_types", "anyio"):
         monkeypatch.setitem(sys.modules, name, ModuleType(name))
     sys.modules["mcp.server"].Server = object
@@ -301,3 +306,78 @@ inventory.main()
 """, str(ROOT / "scripts"),
     ], cwd=tmp_path, check=True)
     assert notices.read_bytes().startswith("Résumé · ©\n".encode("utf-8"))
+
+
+@pytest.mark.parametrize("operation", ["build", "sdk-install"])
+def test_sdist_validation_preserves_transferred_source_list(tmp_path, monkeypatch, operation):
+    root = tmp_path / "unpacked"
+    index = Path("src/eda_ai_agent.egg-info/SOURCES.txt")
+    (root / index.parent).mkdir(parents=True)
+    listing = "pyproject.toml\n" + index.as_posix() + "\n"
+    (root / index).write_text(listing, encoding="utf-8")
+    (root / "pyproject.toml").write_text("[project]\n", encoding="utf-8")
+    (root / "setup.cfg").write_text("[egg_info]\n", encoding="utf-8")
+    monkeypatch.setattr(build_release, "ROOT", root)
+    monkeypatch.setattr(validate_machine_a, "ROOT", root)
+    monkeypatch.setattr(release_manifest, "ROOT", root)
+    original = release_manifest.source_files()
+
+    def setuptools_build(cwd):
+        assert (cwd / "pyproject.toml").read_bytes() == (root / "pyproject.toml").read_bytes()
+        (cwd / index).write_text(listing + "setup.cfg\n", encoding="utf-8")
+        raise RuntimeError("stop after setuptools updates its source list")
+
+    if operation == "build":
+        monkeypatch.setattr(build_release, "build_hook", lambda hook, cwd, out, env: setuptools_build(cwd))
+    else:
+        monkeypatch.setattr(validate_machine_a, "create_sdk_environment", lambda path: None)
+        monkeypatch.setattr(validate_machine_a.subprocess, "run", lambda args, **kw: setuptools_build(kw["cwd"]))
+    with pytest.raises(RuntimeError, match="updates its source list"):
+        if operation == "build":
+            build_release.build(tmp_path / "dist", tmp_path / "smoke.json")
+        else:
+            validate_machine_a.sdk_install(tmp_path)
+    assert (root / index).read_text(encoding="utf-8") == listing
+    assert release_manifest.source_files() == original
+
+
+def test_nested_sdk_environment_sees_the_calling_venvs_dependencies(tmp_path):
+    import venv
+
+    outer = tmp_path / "operator"
+    venv.EnvBuilder(with_pip=False).create(outer)
+    python = outer / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+    child = tmp_path / "sdk-env"
+    # Put a dependency exclusively in the operator's venv. Run the production
+    # setup under that interpreter, then probe from its isolated child process.
+    subprocess.run([python, "-I", "-c", """
+from importlib.util import find_spec
+from pathlib import Path
+import sys, sysconfig
+assert sys.prefix != sys.base_prefix
+assert find_spec("local_qualification_dependency") is None
+(Path(sysconfig.get_path("purelib")) / "local_qualification_dependency.py").write_text(
+    "VALUE = 71", encoding="ascii")
+sys.path.insert(0, sys.argv[1])
+from validate_machine_a import create_sdk_environment
+create_sdk_environment(Path(sys.argv[2]))
+""", str(ROOT / "scripts"), str(child)], check=True)
+    child_python = child / python.relative_to(outer)
+    subprocess.run([child_python, "-I", "-c", """
+from pathlib import Path
+import sys, local_qualification_dependency as dependency
+assert dependency.VALUE == 71
+assert Path(dependency.__file__).resolve().is_relative_to(Path(sys.argv[1]).resolve())
+assert Path(sys.prefix).resolve() == Path(sys.argv[2]).resolve()
+""", str(outer), str(child)], check=True)
+
+
+@pytest.mark.parametrize(("platform_name", "status", "actions", "expected"), [
+    ("win32", "PASS", None, "PASS_OFFLINE_LOCAL"),
+    ("win32", "PASS", "false", "PASS_OFFLINE_LOCAL"),
+    ("win32", "PASS", "true", "PASS_OFFLINE_CI"),
+    ("win32", "FAIL", None, "FAIL"),
+    ("linux", "PASS", "true", "NOT_RUN"),
+])
+def test_windows_execution_status(platform_name, status, actions, expected):
+    assert validate_machine_a.windows_execution(platform_name, status, actions) == expected

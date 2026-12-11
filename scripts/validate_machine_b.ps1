@@ -1,27 +1,19 @@
+# Phase 1, after the separate offline contract run. Reads the open PCB.
+[CmdletBinding()]
 param(
   [Parameter(Mandatory=$true)][string]$UpstreamCheckout,
   [Parameter(Mandatory=$true)][string]$BoardPath,
-  [string]$EvidenceDir = "native-evidence",
-  [string]$RequestFile = "",
-  [switch]$Apply,
-  [string]$AckTestBoard = ""
+  [Parameter(Mandatory=$true)][string]$EvidenceDir,
+  [string]$VenvDir = $env:VIRTUAL_ENV
 )
 $ErrorActionPreference = "Stop"
-if ($Apply) { throw "Native writes require the Machine B executor (A15)." }
-if ($RequestFile -ne "") { throw "Legacy waypoint preview is retired (NATIVE_PROBE_DEPRECATED)." }
-New-Item -ItemType Directory -Force -Path $EvidenceDir | Out-Null
-# This script is an operator probe, not the complete release-qualification suite.
-python scripts/validate_machine_a.py --report "$EvidenceDir/offline-on-B.json"
-if ($LASTEXITCODE -ne 0) { throw "Offline contracts failed on Machine B" }
-python -m eda_ai_agent native capture --upstream-checkout $UpstreamCheckout --board-path $BoardPath --out "$EvidenceDir/before.json" | Out-File "$EvidenceDir/capture.log" -Encoding utf8
-if ($LASTEXITCODE -ne 0) { throw "Native capture failed; do not write" }
-python -m eda_ai_agent native session --upstream-checkout $UpstreamCheckout --board-path $BoardPath --out "$EvidenceDir/session.json"
-if ($LASTEXITCODE -ne 0) { throw "Session inspection failed" }
-@{
-  stage = "B_OPERATOR_PROBE"
-  native_drc = "NOT_RUN_BY_THIS_SCRIPT"
-  save_reload = "NOT_RUN_BY_THIS_SCRIPT"
-  crash_recovery = "NOT_RUN_BY_THIS_SCRIPT"
-  release_acceptance = "INCOMPLETE"
-} | ConvertTo-Json | Out-File "$EvidenceDir/acceptance.json" -Encoding utf8
-Write-Host "Probe records captured. Complete native DRC, readback, save/reload and recovery checks from docs/MACHINE_B_VALIDATION.md."
+if (-not $VenvDir) { throw "Supply -VenvDir or activate the native bridge environment." }
+$python = (Resolve-Path (Join-Path $VenvDir 'Scripts\python.exe')).Path
+$env:PYTHONUTF8 = '1'
+# Refuse an existing attempt directory, including one containing a failed probe.
+New-Item -ItemType Directory -Path $EvidenceDir -ErrorAction Stop | Out-Null
+& $python -m eda_ai_agent native session --upstream-checkout $UpstreamCheckout --board-path $BoardPath --out "$EvidenceDir/session.json" | Out-File "$EvidenceDir/session.log" -Encoding utf8
+if ($LASTEXITCODE -ne 0) { throw "Session inspection failed. Retain session.log and stop." }
+& $python -m eda_ai_agent native capture --upstream-checkout $UpstreamCheckout --board-path $BoardPath --out "$EvidenceDir/before.json" | Out-File "$EvidenceDir/capture.log" -Encoding utf8
+if ($LASTEXITCODE -ne 0) { throw "Capture failed. Retain both logs and stop." }
+Write-Host "Session and capture recorded. Inspect the board identity, then use the qualify runner for Phase 1 in docs/MACHINE_B_VALIDATION.md."

@@ -512,3 +512,74 @@ def test_cli_registry_matches_service(tmp_path, capsys):
 
     assert main(["--workspace", str(tmp_path / "unused"), "capabilities"]) == 0
     assert json.loads(capsys.readouterr().out) == Service(tmp_path / "unused").capabilities()
+
+
+def test_every_published_schema_uses_supported_validator_vocabulary():
+    from eda_ai_agent.contracts import _check, resolve_ref
+
+    # A witness for both acceptance and refusal ensures a type on this list
+    # really has a runtime implementation (including when it occurs in oneOf).
+    witnesses = {
+        "array": ([], {}), "object": ({}, []), "string": ("", None), "boolean": (False, 0),
+        "null": (None, False), "integer": (0, False), "number": (1.5, "1.5"),
+    }
+    annotations = {"$schema", "$id", "$defs", "description", "default"}
+    assertions = {"$ref", "type", "oneOf", "allOf", "not", "if", "then", "enum", "const"}
+    type_keywords = {
+        "object": {"properties", "required", "patternProperties", "additionalProperties", "minProperties"},
+        "array": {"items", "contains", "uniqueItems", "minItems", "maxItems"},
+        "string": {"minLength", "maxLength", "pattern"},
+        "integer": {"minimum", "maximum"}, "number": {"minimum", "maximum"},
+    }
+
+    def visit(node, path):
+        if isinstance(node, bool):
+            return
+        kind = node.get("type")
+        assert kind is None or isinstance(kind, str) and kind in witnesses, (path, kind)
+        unknown = node.keys() - annotations - assertions - type_keywords.get(kind, set())
+        assert not unknown, (path, unknown)
+        if "$ref" in node:
+            assert node.keys() <= annotations | {"$ref"}, path
+            assert resolve_ref(node["$ref"]) is not None, path
+        if "if" in node or "then" in node:
+            assert "if" in node and "then" in node, path
+        for key in ("$defs", "properties", "patternProperties"):
+            for name, child in node.get(key, {}).items():
+                visit(child, f"{path}/{key}/{name}")
+        for key in ("oneOf", "allOf"):
+            for i, child in enumerate(node.get(key, [])):
+                visit(child, f"{path}/{key}/{i}")
+        for key in ("items", "contains", "if", "then", "not", "additionalProperties"):
+            if key in node:
+                visit(node[key], f"{path}/{key}")
+
+    for path in sorted((ROOT / "schemas").glob("*.json")):
+        visit(json.loads(path.read_bytes()), path.name)
+    for kind, (valid, invalid) in witnesses.items():
+        spec = {"type": kind}
+        _check(valid, spec, kind)
+        refusal("INVALID_SCHEMA", _check, invalid, spec, kind)
+
+    # Each assertion must actually reject a counterexample. This also catches
+    # keywords that a future change might accidentally accept and ignore.
+    for spec, invalid in [
+        ({"$ref": "common.json#/$defs/operation-id"}, ""),
+        ({"enum": [1]}, 2), ({"const": True}, 1),
+        ({"oneOf": [True, True]}, 1), ({"allOf": [True, False]}, 1),
+        ({"not": True}, 1), ({"if": True, "then": False}, 1),
+        ({"type": "object", "properties": {"x": False}}, {"x": 1}),
+        ({"type": "object", "required": ["x"]}, {}),
+        ({"type": "object", "patternProperties": {"^x": False}}, {"xx": 1}),
+        ({"type": "object", "additionalProperties": False}, {"unknown": 1}),
+        ({"type": "object", "minProperties": 1}, {}),
+        ({"type": "array", "items": False}, [1]),
+        ({"type": "array", "items": True, "contains": {"const": 2}}, [1]),
+        ({"type": "array", "items": True, "uniqueItems": True}, [1, 1]),
+        ({"type": "array", "items": True, "minItems": 1}, []),
+        ({"type": "array", "items": True, "maxItems": 0}, [1]),
+        ({"type": "string", "maxLength": 0}, "x"), ({"type": "string", "minLength": 1}, ""),
+        ({"type": "string", "pattern": "^x"}, "y"),
+        ({"type": "integer", "minimum": 1}, 0), ({"type": "number", "maximum": 1}, 1.5),
+    ]:
+        refusal("INVALID_SCHEMA", _check, invalid, spec, str(spec))

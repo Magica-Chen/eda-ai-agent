@@ -6,14 +6,16 @@ import json
 import os
 from pathlib import Path
 import platform
+import site
 import subprocess
 import sys
+import sysconfig
 import tempfile
 import time
 import venv
 import xml.etree.ElementTree as ET
 
-from build_release import INSTALLED_RELEASE_CHECK, ROOT, SDIST, WHEEL, __version__, build, sha256
+from build_release import INSTALLED_RELEASE_CHECK, ROOT, SDIST, WHEEL, __version__, build, packaging_source, sha256
 from release_manifest import source_files
 from scan_release import scan_archive, scan_tree
 from eda_ai_agent.storage import digest
@@ -42,11 +44,22 @@ def sdk_test_status(tree):
     return "PASS"
 
 
+def create_sdk_environment(path):
+    venv.EnvBuilder(with_pip=True).create(path)
+    paths = {"base": str(path), "platbase": str(path)}
+    purelib = Path(sysconfig.get_path("purelib", scheme="venv", vars=paths))
+    # A nested venv's system site is the base interpreter, not its caller.
+    # Append the caller's active site directories after the probe's own packages.
+    # ASCII literals also preserve non-ASCII Windows paths in older .pth readers.
+    (purelib / "validation-dependencies.pth").write_text(
+        "".join(f"import site; site.addsitedir({ascii(p)})\n" for p in site.getsitepackages()),
+        encoding="ascii",
+    )
+
+
 def sdk_install(work):
-    # Use the validation interpreter's already resolved SDK dependencies. Keep
-    # this source installation separate from both the user install and core smoke.
     path = work / "sdk-env"
-    venv.EnvBuilder(with_pip=True, system_site_packages=True).create(path)
+    create_sdk_environment(path)
     python = path / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     env = {k: v for k, v in os.environ.items() if k not in ("PYTHONPATH", "PYTHONHOME")}
     subprocess.run(
@@ -61,7 +74,7 @@ def sdk_install(work):
             "--no-build-isolation",
             ".[mcp-sdk]",
         ],
-        cwd=ROOT,
+        cwd=packaging_source(ROOT, work),
         env=env,
         check=True,
     )
@@ -82,6 +95,14 @@ if eda_ai_agent.__version__ != sys.argv[1]:
         env=env,
         check=True,
     )
+
+
+def windows_execution(platform_name, status, github_actions):
+    if platform_name != "win32":
+        return "NOT_RUN"
+    if status != "PASS":
+        return status
+    return "PASS_OFFLINE_CI" if github_actions == "true" else "PASS_OFFLINE_LOCAL"
 
 
 def main():
@@ -113,7 +134,6 @@ def main():
         python=platform.python_version(),
         platform=sys.platform,
         native_altium="NOT_RUN",
-        windows_execution="NOT_RUN",
         mcp_official_sdk_v2="NOT_RUN",
         sdk_extra_install="NOT_RUN",
         real_ai_host_session="NOT_RUN",
@@ -148,8 +168,6 @@ def main():
             tree.write(out.with_suffix(".xml"), encoding="utf-8", xml_declaration=True)
             if suite.returncode:
                 return suite.returncode
-            if os.name == "nt" and os.environ.get("GITHUB_ACTIONS") == "true":
-                result["windows_execution"] = "PASS_OFFLINE_CI"
             if args.require_sdk:
                 result["sdk_extra_install"] = "FAIL"
                 if result["mcp_official_sdk_v2"] != "PASS":
@@ -173,6 +191,9 @@ def main():
                 raise ValueError("Source files changed during validation")
             result["status"] = "PASS"
     finally:
+        result["windows_execution"] = windows_execution(
+            result["platform"], result["status"], os.environ.get("GITHUB_ACTIONS")
+        )
         result["elapsed_seconds"] = round(time.monotonic() - start, 3)
         out.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
     return 0

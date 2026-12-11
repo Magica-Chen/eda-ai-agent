@@ -12,6 +12,7 @@ from eda_ai_agent.altium.faults import FaultPlan, InjectedCrash
 from eda_ai_agent.altium.native_executor import MachineBExecutor
 from eda_ai_agent.altium.qualification_fixtures import fixture_adapter, fixture_patch
 from eda_ai_agent.capabilities import COMMANDS
+from eda_ai_agent.contracts import structure
 from eda_ai_agent.errors import EdaError
 from eda_ai_agent.exchange import run_fixture
 from eda_ai_agent.job_executor import run_job
@@ -210,13 +211,17 @@ def test_benchmark_summary_and_determinism(tmp_path):
     assert "protected_geometry | supported_constraints | target_connectivity" in benchmark.markdown(r)
 
 
-@pytest.mark.parametrize("command", REGISTRY)
+@pytest.mark.parametrize("command", COMMANDS, ids=lambda c: c.name)
 def test_command_refusal(command, tmp_path):
-    c = REGISTRY[command]
-    result = Service(tmp_path).execute(c, {"undeclared_argument": True})
-    assert result["error"]["code"] == (
-        "NATIVE_EXECUTOR_REQUIRED" if c.effect == "native_write" else "INVALID_SCHEMA"
-    )
+    result = Service(tmp_path).execute(command, {"undeclared_argument": True})
+    structure("error.v1", result)
+    if command.effect == "native_write":
+        expected = "NATIVE_EXECUTOR_REQUIRED"
+    elif command.state in ("implemented", "partial"):
+        expected = "INVALID_SCHEMA"
+    else:
+        expected = "UNSUPPORTED"
+    assert result["error"]["code"] == expected
     assert not (tmp_path / "state.json").exists()
 
 
@@ -756,3 +761,64 @@ def test_mutated_qualification_leaves_preserve_derived_statuses(campaign, case):
         except EdaError:
             continue
         assert statuses(result) == expected, path
+
+
+@pytest.mark.parametrize(("scenario", "proof"), [
+    ("completed", "verified"), ("lost-drc", "applied"), ("violations", None),
+])
+def test_b20_cli_replays_and_imports_signed_evidence(tmp_path, monkeypatch, capsys, scenario, proof):
+    from eda_ai_agent import native
+    from eda_ai_agent.storage import atomic_json
+    from test_native_verification import marker
+
+    peer, adapter = fixture_adapter("B20", BOARD)
+    monkeypatch.setattr(native, "open_adapter", lambda *args: adapter)
+    workspace = tmp_path / "issuer"
+    key = tmp_path / "operator.key"
+    key.write_bytes(b"local B20 test")
+    signed = ["--hmac-key", str(key), "--require-hmac"]
+
+    def issuer(command, args, expected_exit=0):
+        code = cli.main(["--workspace", str(workspace), "bundle", command, *args, *signed])
+        result = json.loads(capsys.readouterr().out)
+        assert code == expected_exit, result
+        schema = "error.v1" if expected_exit else REGISTRY["bundle." + command].output_id
+        return structure(schema, result)
+
+    cap = asyncio.run(capture(adapter))
+    atomic_json(tmp_path / "baseline.json", cap)
+    atomic_json(tmp_path / "patch.json", fixture_patch("B20", cap))
+    issuer("native_export", [
+        "--job-id", "b20-roundtrip", "--capture", str(tmp_path / "baseline.json"),
+        "--patch", str(tmp_path / "patch.json"), "--out", str(tmp_path / "B20.job.json"),
+        "--durability", "save_and_reopen",
+    ])
+    stopped = scenario != "completed"
+    if scenario == "violations":
+        peer.drc_runs.extend([{"violations": [marker()]}] * 4)
+    elif scenario == "lost-drc":
+        peer.fail_next("pcb.run_drc", "lost_response")
+    qualification = tmp_path / "campaign.json"
+    code = machine_b.main([
+        "qualify", "--board", BOARD, "--ack-board", BOARD, "--cases", "B20", "--case-dir", str(tmp_path),
+        "--upstream-checkout", "configured", "--state-dir", str(tmp_path / "executor"),
+        "--hmac-key", str(key), "--evidence-out", str(qualification),
+    ])
+    run = json.loads(capsys.readouterr().out)
+    assert code == (2 if stopped else 0), run
+    assert run["cases"][0]["status"] == ("FAIL" if stopped else "SIMULATED_PASS")
+    campaign_args = ["--evidence", str(qualification)]
+    assert issuer("evidence_replay", campaign_args)["report"]["cases"] == run["cases"]
+    assert issuer("evidence_import", campaign_args, 2)["error"]["code"] == "INVALID_SCHEMA"
+
+    job_evidence = read_json(qualification)["payload"]["observations"][0]["data"]["evidence"]
+    evidence_path = tmp_path / "job-evidence.json"
+    atomic_json(evidence_path, job_evidence)
+    evidence_args = ["--evidence", str(evidence_path)]
+    report = issuer("evidence_replay", evidence_args)["report"]
+    assert report["status"] == ("STOPPED" if stopped else "COMPLETED")
+    assert report["proof"] == proof
+    assert not (workspace / "state.json").exists()
+    imported = issuer("evidence_import", evidence_args)
+    assert imported["status"] == report["status"] and imported["advanced"] is (proof is not None)
+    assert (workspace / "state.json").exists() == (proof is not None)

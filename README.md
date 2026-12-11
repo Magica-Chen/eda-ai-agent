@@ -41,9 +41,9 @@ Start a new host session and ask it to call `eda_capabilities` and `eda_snapshot
 
 ## Transfer a job to Machine B
 
-On A, export the scoped patch with `bundle native_export`. On B, the operator runs `python -m eda_ai_agent.machine_b job run` with the canonical disposable board path and persistent state directory. Return the evidence to the issuing A workspace for replay or import. Use an operator-local HMAC key when authenticated transfer is required. [Offline exchange](docs/JOB_BUNDLES.md)
+On A, export the scoped patch with `bundle native_export`. On B, the operator runs the Machine B module’s `job run` command with the canonical disposable board path and persistent state directory. Return the evidence to the issuing A workspace for replay or import. Use an operator-local HMAC key when authenticated transfer is required. [Offline exchange](docs/JOB_BUNDLES.md)
 
-The Windows wheel installation, offline wheelhouse commands and state layout are in the operator guide. The release hand-over is planned for `docs/MACHINE_B_HANDOVER.md`. The existing validation procedure covers bridge setup and the B01–B20 cases. [Windows installation](docs/OPERATOR_GUIDE.md#windows-installation-on-machine-b) · [Machine B validation](docs/MACHINE_B_VALIDATION.md)
+Start with the Machine B handover for the transfer checklist, hash verification and the gate before the first write. The campaign procedure gives the offline install commands, case inputs and acceptance criteria. [Machine B handover](docs/MACHINE_B_HANDOVER.md) · [Machine B qualification procedure](docs/MACHINE_B_VALIDATION.md)
 
 ## Build and verify the release
 
