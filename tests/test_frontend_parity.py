@@ -64,7 +64,7 @@ def rpc(workspace, transport):
         reader.start()
         serial = 0
 
-        def send(method, params=None, *, notification=False):
+        def send(method, params=None, *, notification=False, raw=None):
             nonlocal serial
             msg = {"jsonrpc": "2.0", "method": method}
             if params is not None:
@@ -72,12 +72,14 @@ def rpc(workspace, transport):
             if not notification:
                 serial += 1
                 msg["id"] = serial
-            proc.stdin.write(json.dumps(msg) + "\n")
+            proc.stdin.write((raw or json.dumps(msg)) + "\n")
             proc.stdin.flush()
             if not notification:
                 line = lines.get(timeout=DEADLINE)
                 assert line is not None, "MCP server closed its output"
                 response = json.loads(line)
+                if raw is not None:
+                    return response
                 assert response["id"] == serial and "result" in response, response
                 return response["result"]
 
@@ -403,3 +405,67 @@ def test_planning_subprocess_parity(tmp_path, transport, planning_cli):
             return result["structuredContent"]
 
         assert planning_lifecycle(call, tmp_path) == planning_cli
+
+
+@pytest.mark.parametrize("transport", ["mcp", "mcp-sdk"])
+def test_job_export_and_import_subprocess_parity(tmp_path, transport):
+    if transport == "mcp-sdk":
+        pytest.importorskip("mcp.server")
+        pytest.importorskip("mcp_types")
+    from eda_ai_agent.job_executor import run_job
+    from test_native_recovery import operation
+
+    _, _, host, patch, capture = operation(tmp_path / "b")
+    workspace = tmp_path / "cli"
+    args = dict(job_id="parity", patch=patch, capture=capture)
+    cli_export = run_cli(workspace, "bundle", "native_export", "--args", json.dumps(args))
+    assert cli_export["ok"]
+    evidence = run_job(host, cli_export["job"], host.board_path)
+    with rpc(tmp_path / "rpc", transport) as send:
+        def call(name, arguments):
+            result = send("tools/call", {"name":COMMANDS[name].tool_name, "arguments":arguments})
+            assert result["structuredContent"] == json.loads(result["content"][0]["text"])
+            return result["structuredContent"]
+        assert call("bundle.native_export", args) == cli_export
+        extra = {**args, "hmac_key":"/unexpected"}
+        assert call("bundle.native_export", extra) == run_cli(workspace,"bundle","native_export","--args", json.dumps(extra))
+        for document in ({**evidence, "sha256":"0"*64}, evidence):
+            file = tmp_path / "evidence.json"
+            file.write_text(json.dumps(document))
+            result = run_cli(workspace,"bundle","evidence_import","--evidence",str(file))
+            assert call("bundle.evidence_import", {"evidence":document}) == result
+        assert result["ok"] and result["advanced"]
+    assert read_state(workspace) == read_state(tmp_path / "rpc")
+
+
+def read_state(workspace):
+    return json.loads((workspace / "state.json").read_text())
+
+
+@pytest.mark.parametrize("transport", ["mcp", "mcp-sdk"])
+def test_transport_accepts_local_hmac_flags_in_either_position(transport):
+    flags = ["--hmac-key", "operator.key", "--require-hmac"]
+    for argv in ([*flags, transport], [transport, *flags]):
+        parsed = cli.parser().parse_args(argv)
+        assert parsed.require_hmac and parsed.hmac_key == "operator.key"
+
+
+def test_duplicate_json_keys_in_files_and_cli(tmp_path):
+    from eda_ai_agent.storage import read_json
+
+    path = tmp_path / "external.json"
+    path.write_text(r'{"payload":{"schema":1,"\u0073chema":2}}')
+    with pytest.raises(EdaError, match="duplicate|Duplicate"):
+        read_json(path)
+    result = run_cli(tmp_path, "decision", "--args", '{"summary":"one","summary":"two"}')
+    assert result["error"]["code"] == "INVALID_SCHEMA"
+
+@pytest.mark.parametrize("transport", ["mcp", "mcp-sdk"])
+def test_transport_rejects_duplicate_keys_then_continues(tmp_path, transport):
+    if transport == "mcp-sdk":
+        pytest.importorskip("mcp_types")
+    with rpc(tmp_path, transport) as send:
+        for keys in ('"method":"ping","method":"ping"', '"method":"ping","params":{"a":1,"a":2}'):
+            response = send(None, raw='{"jsonrpc":"2.0","id":99,' + keys + '}')
+            assert response["id"] is None and response["error"]["code"] == -32700
+        assert send("ping") == {}

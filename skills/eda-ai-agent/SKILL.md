@@ -117,6 +117,10 @@ verification. Retain previous failures in the evidence history.
 End each task with a concise account of what changed, what checks actually ran,
 what remains unsupported or unverified, and where the evidence is stored.
 
+## Offline Machine B jobs
+
+Prepare the patch from B’s normalized capture and inspect it in the issuing plan workspace. Use `bundle.native_export` with a fresh job ID and the operator’s durability choice. Transfer the job privately. On B the operator runs `python -m eda_ai_agent.machine_b job run` with the bound test board and state directory. Use `bundle.evidence_import` on A. Inspect the first unexpected step, its receipt and the qualification summary before deciding what to do next. A stopped or redacted job leaves the connection open. Contract-fake results provide offline evidence only. See [the operator workflow](../../docs/JOB_BUNDLES.md).
+
 ## References and runtime
 
 - [Command reference](references/commands.md) lists CLI flags, MCP tool names and command availability.

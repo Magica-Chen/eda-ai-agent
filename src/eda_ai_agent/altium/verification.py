@@ -58,7 +58,8 @@ async def observe_checks(tx, cap, patch=None):
     try:
         fresh = await tx.observe()
         check_session(fresh["raw_geometry"]["session"], cap["raw_geometry"]["session"])
-        result["stable"] = digest(fresh["board"]) == digest(cap["board"])
+        result["observed_board_digest"] = digest(fresh["board"])
+        result["stable"] = result["observed_board_digest"] == digest(cap["board"])
     except (EdaError, OSError) as exc:
         fresh = None
         result.update(stable=False, capture_error=str(exc))

@@ -26,6 +26,8 @@ Run the CLI with the workspace selected by the operator. File flags read JSON lo
 | `checkpoint create` | `eda_checkpoint_create` | implemented |
 | `checkpoint restore --id CHECKPOINT_ID --expect EXPECTED_FINGERPRINT` | `eda_checkpoint_restore` | implemented |
 | `history` | `eda_history` | implemented |
+| `bundle native_export --job-id JOB_ID --capture FILE --patch FILE [--durability DURABILITY] [--connection-id CONNECTION_ID] [--out FILE]` | `eda_bundle_native_export` | partial |
+| `bundle evidence_import --evidence FILE` | `eda_bundle_evidence_import` | partial |
 | `bundle export --patch FILE [--out FILE]` | `eda_bundle_export` | implemented |
 | `bundle run --file FILE` | `eda_bundle_run` | implemented |
 | `native session [--out FILE]` | `eda_native_session` | partial |

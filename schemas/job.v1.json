@@ -1,0 +1,369 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eda-ai-agent.invalid/schemas/job.v1.json",
+  "type": "object",
+  "properties": {
+    "schema": {
+      "const": "eda-ai-agent.job.v1"
+    },
+    "payload": {
+      "type": "object",
+      "properties": {
+        "job_id": {
+          "$ref": "common.json#/$defs/operation-id"
+        },
+        "backend": {
+          "enum": [
+            "fixture",
+            "contract_fake",
+            "pinned_upstream"
+          ]
+        },
+        "created_by": {
+          "type": "object",
+          "properties": {
+            "version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "git_commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            }
+          },
+          "required": [
+            "version"
+          ],
+          "additionalProperties": false
+        },
+        "upstream_pin": {
+          "type": "object",
+          "properties": {
+            "commit": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{40}$"
+            },
+            "script_version": {
+              "type": "string",
+              "minLength": 1
+            },
+            "protocol_version": {
+              "type": "integer"
+            }
+          },
+          "required": [
+            "commit",
+            "script_version",
+            "protocol_version"
+          ],
+          "additionalProperties": false
+        },
+        "target": {
+          "type": "object",
+          "properties": {
+            "board_id": {
+              "type": "string",
+              "minLength": 1
+            },
+            "path_hint": {
+              "type": "string",
+              "minLength": 1
+            },
+            "base_fingerprint": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
+            },
+            "constraint_fingerprint": {
+              "type": "string",
+              "pattern": "^[0-9a-f]{64}$",
+              "minLength": 64,
+              "maxLength": 64
+            }
+          },
+          "required": [
+            "board_id",
+            "path_hint",
+            "base_fingerprint",
+            "constraint_fingerprint"
+          ],
+          "additionalProperties": false
+        },
+        "expected_after_sha256": {
+          "type": "string",
+          "pattern": "^[0-9a-f]{64}$",
+          "minLength": 64,
+          "maxLength": 64
+        },
+        "steps": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "const": "capture"
+                  },
+                  "expect": {
+                    "const": "CAPTURED"
+                  },
+                  "payload": {
+                    "type": "object",
+                    "properties": {},
+                    "required": [],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "action",
+                  "expect",
+                  "payload"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "const": "compile"
+                  },
+                  "expect": {
+                    "const": "COMPILED"
+                  },
+                  "payload": {
+                    "type": "object",
+                    "properties": {
+                      "expected_plan": {
+                        "$ref": "native-plan.v1.json"
+                      }
+                    },
+                    "required": [],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "action",
+                  "expect",
+                  "payload"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "const": "apply_patch"
+                  },
+                  "expect": {
+                    "enum": [
+                      "ACCEPTED",
+                      "APPLIED_UNVERIFIED"
+                    ]
+                  },
+                  "payload": {
+                    "type": "object",
+                    "properties": {
+                      "patch": {
+                        "$ref": "patch.v2.json"
+                      }
+                    },
+                    "required": [
+                      "patch"
+                    ],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "action",
+                  "expect",
+                  "payload"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "const": "verify"
+                  },
+                  "expect": {
+                    "const": "NATIVE_CHECKED"
+                  },
+                  "payload": {
+                    "type": "object",
+                    "properties": {},
+                    "required": [],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "action",
+                  "expect",
+                  "payload"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "const": "drc"
+                  },
+                  "expect": {
+                    "const": "NATIVE_CHECKED"
+                  },
+                  "payload": {
+                    "type": "object",
+                    "properties": {},
+                    "required": [],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "action",
+                  "expect",
+                  "payload"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "const": "save"
+                  },
+                  "expect": {
+                    "const": "SAVED"
+                  },
+                  "payload": {
+                    "type": "object",
+                    "properties": {},
+                    "required": [],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "action",
+                  "expect",
+                  "payload"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "const": "reopen"
+                  },
+                  "expect": {
+                    "const": "REOPEN_VERIFIED"
+                  },
+                  "payload": {
+                    "type": "object",
+                    "properties": {},
+                    "required": [],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "action",
+                  "expect",
+                  "payload"
+                ],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "action": {
+                    "const": "reconcile_report"
+                  },
+                  "expect": {
+                    "const": "REPORTED"
+                  },
+                  "payload": {
+                    "type": "object",
+                    "properties": {},
+                    "required": [],
+                    "additionalProperties": false
+                  }
+                },
+                "required": [
+                  "action",
+                  "expect",
+                  "payload"
+                ],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 8
+        },
+        "stop_policy": {
+          "const": "first_unexpected_status"
+        },
+        "durability": {
+          "enum": [
+            "none",
+            "save",
+            "save_and_reopen"
+          ]
+        },
+        "acknowledgement": {
+          "enum": [
+            "exact_canonical_test_board",
+            "fixture_workspace"
+          ]
+        },
+        "fixture_board": {
+          "$ref": "board.v2.json"
+        },
+        "plans": {
+          "type": "array",
+          "items": {
+            "$ref": "plan.v1.json"
+          },
+          "minItems": 0
+        },
+        "authorization_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "job_id",
+        "backend",
+        "created_by",
+        "upstream_pin",
+        "target",
+        "expected_after_sha256",
+        "steps",
+        "stop_policy",
+        "durability",
+        "acknowledgement"
+      ],
+      "additionalProperties": false
+    },
+    "sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "minLength": 64,
+      "maxLength": 64
+    },
+    "hmac_sha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$",
+      "minLength": 64,
+      "maxLength": 64
+    }
+  },
+  "required": [
+    "schema",
+    "payload",
+    "sha256"
+  ],
+  "additionalProperties": false
+}

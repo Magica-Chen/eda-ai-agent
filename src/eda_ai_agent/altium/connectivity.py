@@ -84,8 +84,9 @@ def index_objects(board, raw_pads, raw_copper):
 
 def walk_nets(raw, net):
     # PCB.pas:14820-14856 counts and names precisely the returned BFS prefix, even when capped.
+    known(raw.get("success") is not False and not raw.get("error"), "Native copper walk was refused")
     rows = raw["objects"]
-    known(0 < len(rows) == raw["total"], "Incomplete copper walk")
+    known(type(raw["total"]) is int and 0 < len(rows) == raw["total"], "Incomplete copper walk")
     counts, nets = Counter(), set()
     for row in rows:
         known(
@@ -144,51 +145,56 @@ def mapped_walk(raw, object_index, seed):
     return ids
 
 
-async def connectivity(adapter, capture, patch):
+def walk_context(capture, patch):
     task, board = patch["task"], capture["board"]
-    net = task["net"]  # A05 authorizes exactly this net for every mutation.
+    net = task["net"]
+    layers = board["layers"]
+    span = {layers[0]["id"], layers[-1]["id"]}
+    sections = capture["raw_geometry"]["sections"]
+    # Library.pas:19464-19467 classifies every via as spanning layers.
+    # PCB.pas:14681-14688 uses this predicate before PrimPrimDistance.
+    # A blind via elsewhere cannot contribute to an uncapped walk unless visited.
+    blind = {o["id"] for o in board["vias"] if set(o["span"]) != span}
+    raw_copper = [r for page in sections["copper"] for r in page["copper"]]
+    # Vias with unresolved endpoints are present in the walk and raw capture,
+    # but absent from board["vias"]. Require a mapped walk to rule them out.
+    raw_non_through = any({r.get("low"), r.get("high")} != span for r in raw_copper if r["k"] == "via")
+    raw_pads = [p for page in sections["pads"] for p in page["pads"]]
+    pads = {p["id"]: p for p in board["pads"] if p["net"] == net}
+    known(
+        len(pads) == sum(p["net"] == net for p in raw_pads)
+        and {task["source"], task["target"]} <= pads.keys(),
+        "Touched pad missing from capture",
+    )
+    seeds = Counter((p["comp"], p["name"]) for p in raw_pads)
+    index = index_objects(board, raw_pads, raw_copper)
+    return pads, seeds, index, blind, raw_non_through
+
+
+def evaluate_walks(context, net, raw_walks):
+    pads, seeds, index, blind, raw_non_through = context
     result = dict(status="UNKNOWN", walks=[], pairs=[], shorts=[])
     try:
-        result["unrouted"] = (await adapter.unrouted()).fields
-    except EdaError as exc:
-        result["unrouted_error"] = str(exc)
-    try:
-        layers = board["layers"]
-        span = {layers[0]["id"], layers[-1]["id"]}
-        sections = capture["raw_geometry"]["sections"]
-        # Library.pas:19464-19467 classifies every via as spanning layers.
-        # PCB.pas:14681-14688 uses this predicate before PrimPrimDistance.
-        # A blind via elsewhere cannot contribute to an uncapped walk unless visited.
-        blind = {o["id"] for o in board["vias"] if set(o["span"]) != span}
-        raw_copper = [r for page in sections["copper"] for r in page["copper"]]
-        # Vias with unresolved endpoints are present in the walk and raw capture,
-        # but absent from board["vias"]. Require a mapped walk to rule them out.
-        raw_non_through = any({r.get("low"), r.get("high")} != span for r in raw_copper if r["k"] == "via")
-        raw_pads = [p for page in sections["pads"] for p in page["pads"]]
-        pads = {p["id"]: p for p in board["pads"] if p["net"] == net}
-        known(
-            len(pads) == sum(p["net"] == net for p in raw_pads)
-            and {task["source"], task["target"]} <= pads.keys(),
-            "Touched pad missing from capture",
-        )
-        seeds = Counter((p["comp"], p["name"]) for p in raw_pads)
-        index = index_objects(board, raw_pads, raw_copper)
         components = {}
         pairs = set()
-        for ident, p in pads.items():
-            owner, name = p["owner"], p["pad_name"]
+        known(len(raw_walks) == len(pads), "Incomplete seed enumeration")
+        for (ident, p), source in zip(pads.items(), raw_walks):
+            known(source["seed"] == ident, "Unexpected seed order")
             walk = dict(seed=ident)
             result["walks"].append(walk)
             try:
-                known(seeds[(owner, name)] == 1, "Ambiguous native pad seed")
-                reply = await adapter.connected_copper(owner, name)
-                walk.update(capped=reply.raw["capped"], response=reply.raw)
-                nets = walk_nets(reply.raw, net)
+                known(seeds[(p["owner"], p["pad_name"])] == 1, "Ambiguous native pad seed")
+                if "response" not in source:
+                    walk["error"] = result["error"] = source["error"]
+                    continue
+                raw = source["response"]
+                walk.update(capped=raw["capped"], response=raw)
+                nets = walk_nets(raw, net)
                 short = bool(nets - {net, "(no net)"})
-                ambiguous_span = bool((blind or raw_non_through) and reply.raw["vias"])
+                ambiguous_span = bool((blind or raw_non_through) and raw["vias"])
                 if short and not ambiguous_span:
                     result["shorts"].append(dict(seed=ident, nets=sorted(nets)))
-                ids = mapped_walk(reply.raw, index, ident)
+                ids = mapped_walk(raw, index, ident)
                 known(blind.isdisjoint(ids), "Blind or buried via in native walk")
                 if short and ambiguous_span:
                     result["shorts"].append(dict(seed=ident, nets=sorted(nets)))
@@ -208,6 +214,30 @@ async def connectivity(adapter, capture, patch):
     except EdaError as exc:
         result["error"] = str(exc)
     return result
+
+
+async def connectivity(adapter, capture, patch):
+    diagnostics = {}
+    try:
+        diagnostics["unrouted"] = (await adapter.unrouted()).fields
+    except EdaError as exc:
+        diagnostics["unrouted_error"] = str(exc)
+    try:
+        context = walk_context(capture, patch)
+    except EdaError as exc:
+        return dict(status="UNKNOWN", walks=[], pairs=[], shorts=[], error=str(exc), **diagnostics)
+    pads, seeds, *_ = context
+    raw_walks = []
+    for ident, pad in pads.items():
+        owner, name = pad["owner"], pad["pad_name"]
+        source = dict(seed=ident)
+        if seeds[(owner, name)] == 1:
+            try:
+                source["response"] = (await adapter.connected_copper(owner, name)).raw
+            except EdaError as exc:
+                source["error"] = str(exc)
+        raw_walks.append(source)
+    return {**evaluate_walks(context, patch["task"]["net"], raw_walks), **diagnostics}
 
 
 def required_pairs(patch, before, after):

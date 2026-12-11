@@ -11,6 +11,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from . import __version__, planning, repair
 from .plan_service import PlanningService
+from .exchange import ExchangeService, fixture_job, register, run_fixture
+from .jobs import job_patch, key_bytes
 from .access import access_layers, is_access_track
 from .errors import EdaError, internal_error, require
 from .geometry import (collisions, connected_pad_pairs, copper,
@@ -176,12 +178,14 @@ def check_decision_args(summary, task_id=""):
             "INVALID_DECISION", "Use a concise decision summary")
 
 
-class Service(PlanningService):
-    def __init__(self, workspace: str | Path, *, upstream_checkout=None, board_path=None):
+class Service(PlanningService, ExchangeService):
+    def __init__(self, workspace: str | Path, *, upstream_checkout=None, board_path=None, hmac_key=None, require_hmac=False):
         self.root = Path(workspace).resolve()
         self.file = self.root / "state.json"
         self.upstream_checkout = upstream_checkout
         self.board_path = board_path
+        self.hmac_key = hmac_key
+        self.require_hmac = require_hmac
 
     def authorize(self, command):
         require(command.effect != "native_write", "NATIVE_EXECUTOR_REQUIRED",
@@ -300,33 +304,38 @@ class Service(PlanningService):
     def apply(self, patch: dict):
         with exclusive(self.root):
             state = self._state()
-            require(isinstance(patch, dict), "INVALID_SCHEMA", "Expected a patch object")
-            identity = patch.get("operation_id")
-            require(isinstance(identity, str), "INVALID_SCHEMA", "operation_id required")
-            payload = digest(patch)
-            existing = state["receipts"].get(identity)
-            if existing:
-                require(existing["payload_fingerprint"] == payload, "IDEMPOTENCY_CONFLICT", "ID reused with different content")
-                return {**existing, "replayed": True,
-                        "effect_current": existing["after_fingerprint"] == digest(state["board"])}
-            require(not (state["board"].get("backend") and identity in state.get("plan_candidates",{})),
-                    "NATIVE_EXECUTOR_REQUIRED","Record the native executor receipt for this connection")
-            after, report = self._inspect_workspace(state, patch)
-            checkpoint_id = save_checkpoint(state)
-            receipt = {"schema": "eda-ai-agent.receipt.v1", "backend": "fixture",
-                       "ok": True, "status": Lifecycle.APPLIED_UNVERIFIED.value, "operation_id": identity,
-                       "payload_fingerprint": payload, "before_fingerprint": digest(state["board"]),
-                       "after_fingerprint": digest(after), "checkpoint_id": checkpoint_id,
-                       "checks": report, "replayed": False, "effect_current": True}
-            validate_receipt(receipt)
-            state["board"] = after
-            self._plan_applied(state, patch, receipt)
-            state["receipts"][identity] = receipt
-            state["events"].append({"kind": "apply", "time": now(), "receipt": receipt,
-                                    "decision_summary": patch["task"]["decision_summary"]})
-            # Board AND receipt become visible together; crash-before-receipt replay is avoided in this store.
-            atomic_json(self.file, state)
-            return receipt
+            result = self._apply_locked(state, patch)
+            if not result["replayed"]:
+                atomic_json(self.file, state)
+            return result
+
+    def _apply_locked(self, state, patch):
+        require(isinstance(patch, dict), "INVALID_SCHEMA", "Expected a patch object")
+        identity = patch.get("operation_id")
+        require(isinstance(identity, str), "INVALID_SCHEMA", "operation_id required")
+        payload = digest(patch)
+        existing = state["receipts"].get(identity)
+        if existing:
+            require(existing["payload_fingerprint"] == payload, "IDEMPOTENCY_CONFLICT", "ID reused with different content")
+            return {**existing, "replayed": True,
+                    "effect_current": existing["after_fingerprint"] == digest(state["board"])}
+        require(not (state["board"].get("backend") and identity in state.get("plan_candidates",{})),
+                "NATIVE_EXECUTOR_REQUIRED","Record the native executor receipt for this connection")
+        after, report = self._inspect_workspace(state, patch)
+        checkpoint_id = save_checkpoint(state)
+        receipt = {"schema": "eda-ai-agent.receipt.v1", "backend": "fixture",
+                   "ok": True, "status": Lifecycle.APPLIED_UNVERIFIED.value, "operation_id": identity,
+                   "payload_fingerprint": payload, "before_fingerprint": digest(state["board"]),
+                   "after_fingerprint": digest(after), "checkpoint_id": checkpoint_id,
+                   "checks": report, "replayed": False, "effect_current": True}
+        validate_receipt(receipt)
+        state["board"] = after
+        self._plan_applied(state, patch, receipt)
+        state["receipts"][identity] = receipt
+        state["events"].append({"kind": "apply", "time": now(), "receipt": receipt,
+                                "decision_summary": patch["task"]["decision_summary"]})
+        # Board AND receipt become visible together; crash-before-receipt replay is avoided in this store.
+        return receipt
 
     def verify(self):
         board = self._state()["board"]
@@ -383,11 +392,15 @@ class Service(PlanningService):
         return {"ok": True, "events": self._state()["events"]}
 
     def export_bundle(self, patch: dict):
-        state = self._state()
-        board = state["board"]
-        self._inspect_workspace(state, patch)
-        payload = {"backend": "fixture", "version": __version__, "board": board, "patch": patch}
-        return {"schema": "eda-ai-agent.bundle.v1", "payload": payload, "sha256": digest(payload)}
+        with exclusive(self.root):
+            state = self._state()
+            board = state["board"]
+            after, _ = self._inspect_workspace(state, patch)
+            key = key_bytes(self.hmac_key)
+            require(key is not None or not self.require_hmac, "HMAC_REQUIRED", "Export requires an operator key")
+            job = register(self, fixture_job(board, patch, digest(after), key))
+            payload = {"backend": "fixture", "version": __version__, "board": board, "patch": patch, "job": job}
+            return {"schema": "eda-ai-agent.bundle.v1", "payload": payload, "sha256": digest(payload)}
 
     def bundle_export(self, patch):
         return {"ok": True, "bundle": self.export_bundle(patch)}
@@ -398,11 +411,29 @@ class Service(PlanningService):
         payload = bundle["payload"]
         require(bundle["sha256"] == digest(payload), "INTEGRITY_FAILURE", "Bundle changed in transit")
         require(payload["version"] == __version__, "VERSION_MISMATCH", "Use the same runtime release")
-        if "plan_ref" in payload["patch"] or "repair" in payload["patch"]:
-            require(self.file.exists() and digest(payload["board"])==payload["patch"]["base_fingerprint"],
-                    "OUT_OF_SCOPE", "Planned replay requires the matching board and workspace registry")
+        board, patch = payload["board"], payload["patch"]
+        job = payload.get("job")
+        key = key_bytes(self.hmac_key)
+        if job is None:
+            require(key is None and not self.require_hmac, "HMAC_REQUIRED", "Legacy fixture package is unsigned")
+            if "plan_ref" in patch or "repair" in patch:
+                require(self.file.exists(), "OUT_OF_SCOPE", "Planned replay requires the issuing registry")
+                state = self._state()
+                old = state["receipts"].get(patch["operation_id"])
+                if old:
+                    require(old["before_fingerprint"] == digest(board) and old["payload_fingerprint"] == digest(patch),
+                            "IDEMPOTENCY_CONFLICT", "Legacy bundle differs from the recorded edit")
+                    after_digest = old["after_fingerprint"]
+                else:
+                    after, _ = inspect_patch(board, patch, **self._inspection_options(state, patch))
+                    after_digest = digest(after)
+            else:
+                after, _ = inspect_patch(board, patch)
+                after_digest = digest(after)
+            job = fixture_job(board, patch, after_digest)
         else:
-            inspect_patch(payload["board"], payload["patch"])
-        if not self.file.exists():
-            self.init(payload["board"])
-        return self.apply(payload["patch"])
+            from .jobs import validate_job
+            checked = validate_job(job, key, self.require_hmac)
+            require(checked.get("fixture_board") == board and job_patch(checked) == patch,
+                    "INTEGRITY_FAILURE", "Fixture wrapper and job differ")
+        return run_fixture(self, job, key=key, require_hmac=self.require_hmac, legacy_receipt=True)

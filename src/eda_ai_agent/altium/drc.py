@@ -165,6 +165,39 @@ def marker_key(v):
     )
 
 
+def confirm_batch_source(raw, path, workspace):
+    valid(
+        raw is not None
+        and raw.get("mode") == "batch"
+        and raw["drc_triggered"]
+        and raw["drc_confirmed"]
+        and raw["report_present"]
+        and same_path(raw["board_path"], path)
+        and same_path(raw["report_path"], ntpath.join(workspace, "drc_batch_report.html")),
+        "Unconfirmed batch source",
+    )
+
+
+def confirm_report(capture, evidence):
+    raw = evidence["response"]
+    valid(
+        same_path(evidence["board_path"], capture["board_path"]) and not evidence["stopped_at_limit"],
+        "Wrong board or stopped at limit",
+    )
+    count = raw["violation_count"]
+    valid(
+        count == evidence["counts"]["violations"] and len(raw["violations"]) == min(100, count),
+        "Marker and report counts disagree",
+    )
+    descriptors = {r["name"]: norm(r["native"]["descriptor"]) for r in capture["constraints"]["rules"]}
+    visible = Counter()
+    for marker in raw["violations"]:
+        marker_key(marker)
+        valid(marker["rule"] in descriptors, "Marker refers to an unknown rule")
+        visible[descriptors[marker["rule"]]] += 1
+    valid(visible <= rule_counts(evidence), "Per-rule marker counts disagree with the report")
+
+
 async def batch(tx, capture):
     workspace = capture["raw_geometry"]["session"]["workspace_dir"]
     evidence = dict(backend=capture["backend"], capture_fingerprint=capture["fingerprint"], complete=False)
@@ -194,33 +227,9 @@ async def batch(tx, capture):
                 os.fsync(stream.fileno())
             sync_directory(archive.parent)
             evidence.update(archive=archive.name, sha256=hashlib.sha256(data).hexdigest())
-        valid(
-            raw is not None
-            and raw.get("mode") == "batch"
-            and raw["drc_triggered"]
-            and raw["drc_confirmed"]
-            and raw["report_present"]
-            and same_path(raw["board_path"], tx.path)
-            and same_path(raw["report_path"], ntpath.join(workspace, "drc_batch_report.html")),
-            "Unconfirmed batch source",
-        )
+        confirm_batch_source(raw, tx.path, workspace)
         evidence.update(parse_report(data))
-        valid(
-            same_path(evidence["board_path"], tx.path) and not evidence["stopped_at_limit"],
-            "Wrong board or stopped at limit",
-        )
-        count = raw["violation_count"]
-        valid(
-            count == evidence["counts"]["violations"] and len(raw["violations"]) == min(100, count),
-            "Marker and report counts disagree",
-        )
-        descriptors = {r["name"]: norm(r["native"]["descriptor"]) for r in capture["constraints"]["rules"]}
-        visible = Counter()
-        for marker in raw["violations"]:
-            marker_key(marker)
-            valid(marker["rule"] in descriptors, "Marker refers to an unknown rule")
-            visible[descriptors[marker["rule"]]] += 1
-        valid(visible <= rule_counts(evidence), "Per-rule marker counts disagree with the report")
+        confirm_report(capture, evidence)
         evidence["complete"] = True
     except (EdaError, OSError, ValueError) as exc:
         evidence["error"] = str(exc)

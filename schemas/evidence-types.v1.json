@@ -1,0 +1,4146 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eda-ai-agent.invalid/schemas/evidence-types.v1.json",
+  "$defs": {
+    "sha256": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+    "cell": {"oneOf": [{"type": "string"}, {"type": "number"}, {"type": "boolean"}, {"const": null}]},
+    "error": {
+      "type": "object",
+      "properties": {"code": {"type": "string"}, "message": {"type": "string"}},
+      "required": ["code"],
+      "additionalProperties": false
+    },
+    "layout-layer": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string"},
+        "name": {"type": "string"},
+        "order": {"type": "integer"},
+        "kind": {"type": "string"},
+        "copper": {"type": "integer"},
+        "net": {"type": "string"}
+      },
+      "required": ["id", "name", "order", "kind"],
+      "additionalProperties": false
+    },
+    "mech-layer": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string"},
+        "name": {"type": "string"},
+        "kind": {"type": "string"},
+        "enabled": {"type": "boolean"}
+      },
+      "required": ["id", "name"],
+      "additionalProperties": false
+    },
+    "component-body": {
+      "type": "object",
+      "properties": {
+        "layer": {"type": "string"},
+        "bbox": {"type": "array", "items": {"type": "integer"}},
+        "height": {"type": "integer"},
+        "standoff": {"type": "integer"}
+      },
+      "required": ["layer", "bbox", "height", "standoff"],
+      "additionalProperties": false
+    },
+    "component-mech": {
+      "type": "object",
+      "properties": {
+        "layer": {"type": "string"},
+        "t": {"type": "array", "items": {"type": "number"}},
+        "a": {"type": "array", "items": {"type": "number"}}
+      },
+      "required": ["layer"],
+      "additionalProperties": false
+    },
+    "component": {
+      "type": "object",
+      "properties": {
+        "ref": {"type": "string"},
+        "footprint": {"type": "string"},
+        "comment": {"type": "string"},
+        "layer": {"type": "string"},
+        "x": {"type": "integer"},
+        "y": {"type": "integer"},
+        "height": {"type": "integer"},
+        "rotation": {"type": "number"},
+        "locked": {"type": "boolean"},
+        "bbox": {"type": "array", "items": {"type": "integer"}},
+        "mech": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/component-mech"}},
+        "bodies": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/component-body"}}
+      },
+      "required": [
+        "ref",
+        "footprint",
+        "comment",
+        "layer",
+        "x",
+        "y",
+        "height",
+        "rotation",
+        "locked",
+        "bbox",
+        "mech",
+        "bodies"
+      ],
+      "additionalProperties": false
+    },
+    "region-loops": {
+      "type": "object",
+      "properties": {
+        "pts": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}},
+        "holes": {"type": "array", "items": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}}},
+        "shape": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}}
+      },
+      "required": ["pts"],
+      "additionalProperties": false
+    },
+    "split-plane": {
+      "type": "object",
+      "properties": {
+        "layer": {"type": "string"},
+        "net": {"type": "string"},
+        "regions": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/region-loops"}}
+      },
+      "required": ["layer", "net", "regions"],
+      "additionalProperties": false
+    },
+    "layout-pad": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string"},
+        "comp": {"type": "string"},
+        "net": {"type": "string"},
+        "layer": {"type": "string"},
+        "mode": {"type": "integer"},
+        "hole_type": {"type": "string"},
+        "simple": {"type": "boolean"},
+        "plated": {"type": "boolean"},
+        "x": {"type": "integer"},
+        "y": {"type": "integer"},
+        "hole": {"type": "integer"},
+        "hole_width": {"type": "integer"},
+        "rotation": {"type": "number"},
+        "hole_rotation": {"type": "number"},
+        "top": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/cell"}},
+        "mid": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/cell"}},
+        "bot": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/cell"}},
+        "tent": {"type": "array", "items": {"type": "boolean"}},
+        "mask": {"oneOf": [{"const": null}, {"type": "array", "items": {"type": "integer"}}]},
+        "from_hole": {"type": "boolean"},
+        "copper": {"type": "array", "items": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/cell"}}}
+      },
+      "required": [
+        "name",
+        "comp",
+        "net",
+        "layer",
+        "x",
+        "y",
+        "simple",
+        "rotation",
+        "plated",
+        "hole",
+        "hole_width",
+        "hole_type",
+        "hole_rotation",
+        "top",
+        "mid",
+        "bot",
+        "copper"
+      ],
+      "additionalProperties": false
+    },
+    "layout-copper": {
+      "type": "object",
+      "properties": {
+        "k": {"type": "string"},
+        "net": {"type": "string"},
+        "comp": {"type": "string"},
+        "layer": {"type": "string"},
+        "name": {"type": "string"},
+        "low": {"type": "string"},
+        "high": {"type": "string"},
+        "pour": {"type": "string"},
+        "pour_net": {"type": "string"},
+        "keepout": {"type": "boolean"},
+        "in_polygon": {"type": "boolean"},
+        "pour_over": {"type": "boolean"},
+        "cutout": {"type": "boolean"},
+        "copper": {"type": "boolean"},
+        "kind": {"type": "integer"},
+        "v": {"type": "array", "items": {"type": "number"}},
+        "pts": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}},
+        "holes": {"type": "array", "items": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}}},
+        "sizes": {"type": "array", "items": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/cell"}}},
+        "shape": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}},
+        "mask": {"oneOf": [{"const": null}, {"type": "array", "items": {"type": "integer"}}]},
+        "tent": {"type": "array", "items": {"type": "boolean"}},
+        "from_hole": {"type": "boolean"}
+      },
+      "required": ["k", "layer", "net", "comp", "keepout", "in_polygon"],
+      "additionalProperties": false
+    },
+    "electrical-layer": {
+      "type": "object",
+      "properties": {
+        "token": {"type": "string"},
+        "layer": {"type": "string"},
+        "name": {"type": "string"},
+        "asked": {"type": "string"},
+        "id": {"type": "integer"},
+        "plane": {"type": "boolean"},
+        "used": {"type": "boolean"},
+        "unknown": {"type": "boolean"},
+        "matches": {"oneOf": [{"type": "integer"}, {"type": "array", "items": {"type": "string"}}]}
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "stack-layer": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string"},
+        "order": {"type": "integer"},
+        "layer_id": {"type": "integer"},
+        "copper_thickness_mils": {"type": "number"},
+        "dielectric_type": {"type": "string"},
+        "dielectric_height_mils": {"type": "number"},
+        "dielectric_constant": {"type": "number"}
+      },
+      "required": ["name", "order", "layer_id"],
+      "additionalProperties": false
+    },
+    "design-rule": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string"},
+        "descriptor": {"type": "string"},
+        "scope_1": {"type": "string"},
+        "scope_2": {"type": "string"},
+        "comment": {"type": "string"},
+        "rule_kind": {"type": "integer"},
+        "priority": {"type": "integer"},
+        "enabled": {"type": "boolean"},
+        "drc_enabled": {"type": "boolean"},
+        "from_schematic": {"type": "boolean"},
+        "gap_mm": {"type": "number"}
+      },
+      "required": ["name", "descriptor", "priority", "rule_kind", "enabled"],
+      "additionalProperties": false
+    },
+    "clearance-table": {
+      "type": "object",
+      "properties": {
+        "Track-Track": {"type": "number"},
+        "Track-Arc": {"type": "number"},
+        "Track-SMDPad": {"type": "number"},
+        "Track-THPad": {"type": "number"},
+        "Track-Via": {"type": "number"},
+        "Track-Fill": {"type": "number"},
+        "Track-Poly": {"type": "number"},
+        "Track-Region": {"type": "number"},
+        "Track-Text": {"type": "number"},
+        "Arc-Arc": {"type": "number"},
+        "Arc-SMDPad": {"type": "number"},
+        "Arc-THPad": {"type": "number"},
+        "Arc-Via": {"type": "number"},
+        "Arc-Fill": {"type": "number"},
+        "Arc-Poly": {"type": "number"},
+        "Arc-Region": {"type": "number"},
+        "Arc-Text": {"type": "number"},
+        "SMDPad-SMDPad": {"type": "number"},
+        "SMDPad-THPad": {"type": "number"},
+        "SMDPad-Via": {"type": "number"},
+        "SMDPad-Fill": {"type": "number"},
+        "SMDPad-Poly": {"type": "number"},
+        "SMDPad-Region": {"type": "number"},
+        "SMDPad-Text": {"type": "number"},
+        "THPad-THPad": {"type": "number"},
+        "THPad-Via": {"type": "number"},
+        "THPad-Fill": {"type": "number"},
+        "THPad-Poly": {"type": "number"},
+        "THPad-Region": {"type": "number"},
+        "THPad-Text": {"type": "number"},
+        "Via-Via": {"type": "number"},
+        "Via-Fill": {"type": "number"},
+        "Via-Poly": {"type": "number"},
+        "Via-Region": {"type": "number"},
+        "Via-Text": {"type": "number"},
+        "Fill-Fill": {"type": "number"},
+        "Fill-Poly": {"type": "number"},
+        "Fill-Region": {"type": "number"},
+        "Fill-Text": {"type": "number"},
+        "Poly-Poly": {"type": "number"},
+        "Poly-Region": {"type": "number"},
+        "Poly-Text": {"type": "number"},
+        "Region-Region": {"type": "number"},
+        "Region-Text": {"type": "number"},
+        "Text-Text": {"type": "number"}
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "layout-room": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string"},
+        "scope": {"type": "string"},
+        "confine_in": {"type": "boolean"},
+        "bbox": {"type": "array", "items": {"type": "integer"}}
+      },
+      "required": ["name", "scope", "confine_in", "bbox"],
+      "additionalProperties": false
+    },
+    "room-rule": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string"},
+        "descriptor": {"type": "string"},
+        "scope_1": {"type": "string"},
+        "scope_2": {"type": "string"},
+        "comment": {"type": "string"},
+        "rule_kind": {"type": "integer"},
+        "priority": {"type": "integer"},
+        "enabled": {"type": "boolean"},
+        "drc_enabled": {"type": "boolean"},
+        "from_schematic": {"type": "boolean"},
+        "gap_mm": {"type": "number"},
+        "kind": {"type": "string"},
+        "x1": {"type": "number"},
+        "x2": {"type": "number"},
+        "y1": {"type": "number"},
+        "y2": {"type": "number"}
+      },
+      "required": ["name"],
+      "additionalProperties": false
+    },
+    "pair-rule": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string"},
+        "descriptor": {"type": "string"},
+        "scope_1": {"type": "string"},
+        "scope_2": {"type": "string"},
+        "comment": {"type": "string"},
+        "rule_kind": {"type": "integer"},
+        "priority": {"type": "integer"},
+        "enabled": {"type": "boolean"},
+        "drc_enabled": {"type": "boolean"},
+        "from_schematic": {"type": "boolean"},
+        "gap_mm": {"type": "number"}
+      },
+      "required": ["name"],
+      "additionalProperties": false
+    },
+    "pair": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string"},
+        "positive_net": {"type": "string"},
+        "negative_net": {"type": "string"},
+        "pos_length_mils": {"type": "number"},
+        "neg_length_mils": {"type": "number"},
+        "skew_mils": {"type": "number"},
+        "both_routed": {"type": "boolean"}
+      },
+      "required": ["name", "positive_net", "negative_net"],
+      "additionalProperties": false
+    },
+    "drill-pair": {
+      "type": "object",
+      "properties": {
+        "low_layer": {"type": "string"},
+        "high_layer": {"type": "string"},
+        "description": {"type": "string"},
+        "index": {"type": "integer"},
+        "backdrill": {"type": "boolean"},
+        "plot_drill_drawing": {"type": "boolean"},
+        "plot_drill_guide": {"type": "boolean"}
+      },
+      "required": ["low_layer", "high_layer"],
+      "additionalProperties": false
+    },
+    "layout-stamp-reply": {
+      "type": "object",
+      "properties": {
+        "section": {"const": "stamp"},
+        "units": {"const": "coord"},
+        "coord_per_mil": {"const": 10000},
+        "file": {"type": "string"},
+        "loop": {"type": "integer"},
+        "serial": {"type": "integer"},
+        "counts": {"type": "array", "items": {"type": "integer"}},
+        "parts": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "success": {"type": "boolean"},
+        "next_step": {"type": "string"},
+        "session_document": {
+          "type": "object",
+          "properties": {
+            "restored": {"type": "string"},
+            "from": {"type": "string"},
+            "missing": {"type": "string"},
+            "not_restored": {"type": "string"},
+            "kept": {"type": "string"},
+            "note": {"type": "string"}
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "active_document_changed": {
+          "type": "object",
+          "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "note": {"type": "string"}},
+          "required": ["from", "to", "note"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["section", "units", "coord_per_mil", "file", "loop", "serial", "counts", "parts"],
+      "additionalProperties": false
+    },
+    "layout-board-reply": {
+      "type": "object",
+      "properties": {
+        "section": {"const": "board"},
+        "units": {"const": "coord"},
+        "coord_per_mil": {"const": 10000},
+        "file": {"type": "string"},
+        "origin": {"type": "array", "items": {"type": "integer"}},
+        "outline": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}},
+        "layers": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/layout-layer"}},
+        "mech_layers": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/mech-layer"}},
+        "split_planes": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/split-plane"}},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "success": {"type": "boolean"},
+        "next_step": {"type": "string"},
+        "session_document": {
+          "type": "object",
+          "properties": {
+            "restored": {"type": "string"},
+            "from": {"type": "string"},
+            "missing": {"type": "string"},
+            "not_restored": {"type": "string"},
+            "kept": {"type": "string"},
+            "note": {"type": "string"}
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "active_document_changed": {
+          "type": "object",
+          "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "note": {"type": "string"}},
+          "required": ["from", "to", "note"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["section", "units", "coord_per_mil", "file", "origin", "outline", "layers", "mech_layers", "split_planes"],
+      "additionalProperties": false
+    },
+    "layout-components-reply": {
+      "type": "object",
+      "properties": {
+        "section": {"const": "components"},
+        "units": {"const": "coord"},
+        "coord_per_mil": {"const": 10000},
+        "components": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/component"}},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "success": {"type": "boolean"},
+        "next_step": {"type": "string"},
+        "session_document": {
+          "type": "object",
+          "properties": {
+            "restored": {"type": "string"},
+            "from": {"type": "string"},
+            "missing": {"type": "string"},
+            "not_restored": {"type": "string"},
+            "kept": {"type": "string"},
+            "note": {"type": "string"}
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "active_document_changed": {
+          "type": "object",
+          "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "note": {"type": "string"}},
+          "required": ["from", "to", "note"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["section", "units", "coord_per_mil", "components"],
+      "additionalProperties": false
+    },
+    "layout-pads-reply": {
+      "type": "object",
+      "properties": {
+        "section": {"const": "pads"},
+        "units": {"const": "coord"},
+        "coord_per_mil": {"const": 10000},
+        "count": {"type": "integer"},
+        "offset": {"type": "integer"},
+        "more": {"type": "boolean"},
+        "pads": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/layout-pad"}},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "success": {"type": "boolean"},
+        "next_step": {"type": "string"},
+        "session_document": {
+          "type": "object",
+          "properties": {
+            "restored": {"type": "string"},
+            "from": {"type": "string"},
+            "missing": {"type": "string"},
+            "not_restored": {"type": "string"},
+            "kept": {"type": "string"},
+            "note": {"type": "string"}
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "active_document_changed": {
+          "type": "object",
+          "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "note": {"type": "string"}},
+          "required": ["from", "to", "note"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["section", "units", "coord_per_mil", "count", "offset", "more", "pads"],
+      "additionalProperties": false
+    },
+    "layout-copper-reply": {
+      "type": "object",
+      "properties": {
+        "section": {"const": "copper"},
+        "units": {"const": "coord"},
+        "coord_per_mil": {"const": 10000},
+        "count": {"type": "integer"},
+        "offset": {"type": "integer"},
+        "more": {"type": "boolean"},
+        "copper": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/layout-copper"}},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "success": {"type": "boolean"},
+        "next_step": {"type": "string"},
+        "session_document": {
+          "type": "object",
+          "properties": {
+            "restored": {"type": "string"},
+            "from": {"type": "string"},
+            "missing": {"type": "string"},
+            "not_restored": {"type": "string"},
+            "kept": {"type": "string"},
+            "note": {"type": "string"}
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "active_document_changed": {
+          "type": "object",
+          "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "note": {"type": "string"}},
+          "required": ["from", "to", "note"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["section", "units", "coord_per_mil", "count", "offset", "more", "copper"],
+      "additionalProperties": false
+    },
+    "layout-rules-reply": {
+      "type": "object",
+      "properties": {
+        "section": {"const": "rules"},
+        "units": {"const": "coord"},
+        "coord_per_mil": {"const": 10000},
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string"},
+              "scope1": {"type": "string"},
+              "scope2": {"type": "string"},
+              "descriptor": {"type": "string"},
+              "kind": {"type": "integer"},
+              "priority": {"type": "integer"},
+              "enabled": {"type": "boolean"}
+            },
+            "required": ["name", "scope1", "scope2", "descriptor", "kind", "priority", "enabled"],
+            "additionalProperties": false
+          }
+        },
+        "typed": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "gap": {"type": "integer"},
+              "min": {"type": "integer"},
+              "max": {"type": "integer"},
+              "preferred": {"type": "integer"},
+              "hole_min": {"type": "integer"},
+              "hole_max": {"type": "integer"},
+              "name": {"type": "string"}
+            },
+            "required": ["name"],
+            "additionalProperties": false
+          }
+        },
+        "rooms": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/layout-room"}},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "success": {"type": "boolean"},
+        "next_step": {"type": "string"},
+        "session_document": {
+          "type": "object",
+          "properties": {
+            "restored": {"type": "string"},
+            "from": {"type": "string"},
+            "missing": {"type": "string"},
+            "not_restored": {"type": "string"},
+            "kept": {"type": "string"},
+            "note": {"type": "string"}
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "active_document_changed": {
+          "type": "object",
+          "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "note": {"type": "string"}},
+          "required": ["from", "to", "note"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["section", "units", "coord_per_mil", "rules", "typed", "rooms"],
+      "additionalProperties": false
+    },
+    "layout-classes-reply": {
+      "type": "object",
+      "properties": {
+        "section": {"const": "classes"},
+        "units": {"const": "coord"},
+        "coord_per_mil": {"const": 10000},
+        "net_classes": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {"name": {"type": "string"}, "nets": {"type": "array", "items": {"type": "string"}}},
+            "required": ["name", "nets"],
+            "additionalProperties": false
+          }
+        },
+        "diff_pairs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {"name": {"type": "string"}, "positive": {"type": "string"}, "negative": {"type": "string"}},
+            "required": ["name", "positive", "negative"],
+            "additionalProperties": false
+          }
+        },
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "success": {"type": "boolean"},
+        "next_step": {"type": "string"},
+        "session_document": {
+          "type": "object",
+          "properties": {
+            "restored": {"type": "string"},
+            "from": {"type": "string"},
+            "missing": {"type": "string"},
+            "not_restored": {"type": "string"},
+            "kept": {"type": "string"},
+            "note": {"type": "string"}
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "active_document_changed": {
+          "type": "object",
+          "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "note": {"type": "string"}},
+          "required": ["from", "to", "note"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["section", "units", "coord_per_mil", "net_classes", "diff_pairs"],
+      "additionalProperties": false
+    },
+    "row-page": {
+      "type": "object",
+      "properties": {
+        "count": {"type": "integer"},
+        "offset": {"type": "integer"},
+        "more": {"type": "boolean"},
+        "doc": {"const": "pcb"},
+        "kind": {"enum": ["text", "track", "arc", "via"]},
+        "fields": {"type": "array", "items": {"type": "string"}},
+        "rows": {"type": "array", "items": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/cell"}}},
+        "units": {"const": "coord"},
+        "scanned": {"type": "integer"},
+        "note": {"type": "string"},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "success": {"type": "boolean"},
+        "next_step": {"type": "string"},
+        "session_document": {
+          "type": "object",
+          "properties": {
+            "restored": {"type": "string"},
+            "from": {"type": "string"},
+            "missing": {"type": "string"},
+            "not_restored": {"type": "string"},
+            "kept": {"type": "string"},
+            "note": {"type": "string"}
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "active_document_changed": {
+          "type": "object",
+          "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "note": {"type": "string"}},
+          "required": ["from", "to", "note"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["count", "offset", "more", "doc", "kind", "fields", "rows", "units"],
+      "additionalProperties": false
+    },
+    "ping": {
+      "type": "object",
+      "properties": {
+        "pong": {"type": "boolean"},
+        "altium_version": {"type": "string"},
+        "script_version": {"type": "string"},
+        "protocol_version": {"type": "integer"},
+        "workspace_dir": {"type": "string"},
+        "cast_errors": {"type": "integer"},
+        "script_projects": {"type": "array", "items": {"type": "string"}},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "success": {"type": "boolean"},
+        "next_step": {"type": "string"},
+        "session_document": {
+          "type": "object",
+          "properties": {
+            "restored": {"type": "string"},
+            "from": {"type": "string"},
+            "missing": {"type": "string"},
+            "not_restored": {"type": "string"},
+            "kept": {"type": "string"},
+            "note": {"type": "string"}
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "active_document_changed": {
+          "type": "object",
+          "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "note": {"type": "string"}},
+          "required": ["from", "to", "note"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["pong", "altium_version", "script_version", "protocol_version", "workspace_dir"],
+      "additionalProperties": false
+    },
+    "session": {
+      "type": "object",
+      "properties": {
+        "pong": {"type": "boolean"},
+        "altium_version": {"type": "string"},
+        "script_version": {"type": "string"},
+        "protocol_version": {"type": "integer"},
+        "workspace_dir": {"type": "string"},
+        "ping": {"$ref": "evidence-types.v1.json#/$defs/ping"},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "board_path": {"type": "string"},
+        "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$", "maxLength": 40},
+        "instance": {
+          "type": "object",
+          "properties": {
+            "pid": {"oneOf": [{"type": "integer"}, {"const": null}]},
+            "exe_path": {"oneOf": [{"type": "string"}, {"const": null}]},
+            "running": {"type": "boolean"},
+            "attached": {"type": "boolean"},
+            "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+            "ambiguous": {"type": "boolean"},
+            "reason": {"type": "string"},
+            "selected_by": {"oneOf": [{"type": "string"}, {"const": null}]},
+            "candidate_count": {"type": "integer"},
+            "candidate_pids": {"type": "array", "items": {"type": "integer"}}
+          },
+          "required": ["pid", "running"],
+          "additionalProperties": false
+        },
+        "native_validation": {"const": "NOT_RUN"}
+      },
+      "required": [
+        "pong",
+        "altium_version",
+        "script_version",
+        "protocol_version",
+        "workspace_dir",
+        "ping",
+        "backend",
+        "board_path",
+        "commit",
+        "instance",
+        "native_validation"
+      ],
+      "additionalProperties": false
+    },
+    "layer-info": {
+      "type": "object",
+      "properties": {
+        "board_path": {"type": "string"},
+        "library": {"type": "boolean"},
+        "signal_layer_count": {"oneOf": [{"type": "integer"}, {"const": null}]},
+        "electrical_layer_count": {"type": "integer"},
+        "plane_layer_count": {"type": "integer"},
+        "electrical_layers": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/electrical-layer"}},
+        "names": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/electrical-layer"}},
+        "used_layers": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/electrical-layer"}},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "success": {"type": "boolean"},
+        "next_step": {"type": "string"},
+        "session_document": {
+          "type": "object",
+          "properties": {
+            "restored": {"type": "string"},
+            "from": {"type": "string"},
+            "missing": {"type": "string"},
+            "not_restored": {"type": "string"},
+            "kept": {"type": "string"},
+            "note": {"type": "string"}
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "active_document_changed": {
+          "type": "object",
+          "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "note": {"type": "string"}},
+          "required": ["from", "to", "note"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["board_path", "library", "electrical_layers", "names"],
+      "additionalProperties": false
+    },
+    "stackup": {
+      "type": "object",
+      "properties": {
+        "board_name": {"type": "string"},
+        "layer_count": {"type": "integer"},
+        "layers": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/stack-layer"}},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "success": {"type": "boolean"},
+        "next_step": {"type": "string"},
+        "session_document": {
+          "type": "object",
+          "properties": {
+            "restored": {"type": "string"},
+            "from": {"type": "string"},
+            "missing": {"type": "string"},
+            "not_restored": {"type": "string"},
+            "kept": {"type": "string"},
+            "note": {"type": "string"}
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "active_document_changed": {
+          "type": "object",
+          "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "note": {"type": "string"}},
+          "required": ["from", "to", "note"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["board_name", "layer_count", "layers"],
+      "additionalProperties": false
+    },
+    "design-rules": {
+      "type": "object",
+      "properties": {
+        "board_path": {"type": "string"},
+        "count": {"type": "integer"},
+        "rules": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/design-rule"}},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "success": {"type": "boolean"},
+        "next_step": {"type": "string"},
+        "session_document": {
+          "type": "object",
+          "properties": {
+            "restored": {"type": "string"},
+            "from": {"type": "string"},
+            "missing": {"type": "string"},
+            "not_restored": {"type": "string"},
+            "kept": {"type": "string"},
+            "note": {"type": "string"}
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "active_document_changed": {
+          "type": "object",
+          "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "note": {"type": "string"}},
+          "required": ["from", "to", "note"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["board_path", "count", "rules"],
+      "additionalProperties": false
+    },
+    "rule-properties": {
+      "type": "object",
+      "properties": {
+        "name": {"type": "string"},
+        "descriptor": {"type": "string"},
+        "scope_1": {"type": "string"},
+        "scope_2": {"type": "string"},
+        "comment": {"type": "string"},
+        "rule_kind": {"type": "integer"},
+        "priority": {"type": "integer"},
+        "enabled": {"type": "boolean"},
+        "drc_enabled": {"type": "boolean"},
+        "from_schematic": {"type": "boolean"},
+        "gap_mm": {"type": "number"},
+        "object_clearances": {"$ref": "evidence-types.v1.json#/$defs/clearance-table"},
+        "settings": {
+          "type": "object",
+          "properties": {
+            "matched_tolerance_mils": {"type": "number"},
+            "matched_mode": {"type": "string"},
+            "matched_use_delay_units": {"type": "boolean"},
+            "checks": {
+              "type": "object",
+              "properties": {
+                "within_pair": {"type": "boolean"},
+                "pair_to_pair": {"type": "boolean"},
+                "xsignals": {"type": "boolean"},
+                "other_objects": {"type": "boolean"}
+              },
+              "required": ["within_pair", "pair_to_pair", "xsignals", "other_objects"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["matched_tolerance_mils", "matched_mode", "matched_use_delay_units", "checks"],
+          "additionalProperties": false
+        },
+        "clearance_to_exposed_copper": {"oneOf": [{"type": "boolean"}, {"const": null}]},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "success": {"type": "boolean"},
+        "next_step": {"type": "string"},
+        "session_document": {
+          "type": "object",
+          "properties": {
+            "restored": {"type": "string"},
+            "from": {"type": "string"},
+            "missing": {"type": "string"},
+            "not_restored": {"type": "string"},
+            "kept": {"type": "string"},
+            "note": {"type": "string"}
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "active_document_changed": {
+          "type": "object",
+          "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "note": {"type": "string"}},
+          "required": ["from", "to", "note"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["name", "enabled", "rule_kind", "priority", "descriptor"],
+      "additionalProperties": false
+    },
+    "drill-pairs": {
+      "type": "object",
+      "properties": {
+        "count": {"type": "integer"},
+        "pairs": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/drill-pair"}},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "success": {"type": "boolean"},
+        "next_step": {"type": "string"},
+        "session_document": {
+          "type": "object",
+          "properties": {
+            "restored": {"type": "string"},
+            "from": {"type": "string"},
+            "missing": {"type": "string"},
+            "not_restored": {"type": "string"},
+            "kept": {"type": "string"},
+            "note": {"type": "string"}
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "active_document_changed": {
+          "type": "object",
+          "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "note": {"type": "string"}},
+          "required": ["from", "to", "note"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["count", "pairs"],
+      "additionalProperties": false
+    },
+    "differential-pairs": {
+      "type": "object",
+      "properties": {
+        "count": {"type": "integer"},
+        "pairs": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/pair"}},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "success": {"type": "boolean"},
+        "next_step": {"type": "string"},
+        "session_document": {
+          "type": "object",
+          "properties": {
+            "restored": {"type": "string"},
+            "from": {"type": "string"},
+            "missing": {"type": "string"},
+            "not_restored": {"type": "string"},
+            "kept": {"type": "string"},
+            "note": {"type": "string"}
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "active_document_changed": {
+          "type": "object",
+          "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "note": {"type": "string"}},
+          "required": ["from", "to", "note"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["count", "pairs"],
+      "additionalProperties": false
+    },
+    "pair-rules": {
+      "type": "object",
+      "properties": {
+        "count": {"type": "integer"},
+        "diff_pair_rules": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/pair-rule"}},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "success": {"type": "boolean"},
+        "next_step": {"type": "string"},
+        "session_document": {
+          "type": "object",
+          "properties": {
+            "restored": {"type": "string"},
+            "from": {"type": "string"},
+            "missing": {"type": "string"},
+            "not_restored": {"type": "string"},
+            "kept": {"type": "string"},
+            "note": {"type": "string"}
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "active_document_changed": {
+          "type": "object",
+          "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "note": {"type": "string"}},
+          "required": ["from", "to", "note"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["count", "diff_pair_rules"],
+      "additionalProperties": false
+    },
+    "room-rules": {
+      "type": "object",
+      "properties": {
+        "count": {"type": "integer"},
+        "room_rules": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/room-rule"}},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "success": {"type": "boolean"},
+        "next_step": {"type": "string"},
+        "session_document": {
+          "type": "object",
+          "properties": {
+            "restored": {"type": "string"},
+            "from": {"type": "string"},
+            "missing": {"type": "string"},
+            "not_restored": {"type": "string"},
+            "kept": {"type": "string"},
+            "note": {"type": "string"}
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "active_document_changed": {
+          "type": "object",
+          "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "note": {"type": "string"}},
+          "required": ["from", "to", "note"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["count", "room_rules"],
+      "additionalProperties": false
+    },
+    "raw-capture": {
+      "type": "object",
+      "properties": {
+        "session": {"$ref": "evidence-types.v1.json#/$defs/session"},
+        "stamp_before": {"$ref": "evidence-types.v1.json#/$defs/layout-stamp-reply"},
+        "stamp_after": {"$ref": "evidence-types.v1.json#/$defs/layout-stamp-reply"},
+        "arc_angle_text": {"type": "array", "items": {"type": "array", "items": {"type": "string"}}},
+        "sections": {
+          "type": "object",
+          "properties": {
+            "board": {
+              "type": "array",
+              "items": {"$ref": "evidence-types.v1.json#/$defs/layout-board-reply"},
+              "minItems": 1
+            },
+            "components": {
+              "type": "array",
+              "items": {"$ref": "evidence-types.v1.json#/$defs/layout-components-reply"},
+              "minItems": 1
+            },
+            "pads": {
+              "type": "array",
+              "items": {"$ref": "evidence-types.v1.json#/$defs/layout-pads-reply"},
+              "minItems": 1
+            },
+            "copper": {
+              "type": "array",
+              "items": {"$ref": "evidence-types.v1.json#/$defs/layout-copper-reply"},
+              "minItems": 1
+            },
+            "rules": {
+              "type": "array",
+              "items": {"$ref": "evidence-types.v1.json#/$defs/layout-rules-reply"},
+              "minItems": 1
+            },
+            "classes": {
+              "type": "array",
+              "items": {"$ref": "evidence-types.v1.json#/$defs/layout-classes-reply"},
+              "minItems": 1
+            }
+          },
+          "required": ["board", "components", "pads", "copper", "rules", "classes"],
+          "additionalProperties": false
+        },
+        "rows": {
+          "type": "object",
+          "properties": {
+            "text": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/row-page"}, "minItems": 1},
+            "track": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/row-page"}, "minItems": 1},
+            "arc": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/row-page"}, "minItems": 1},
+            "via": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/row-page"}, "minItems": 1}
+          },
+          "required": ["text", "track", "arc", "via"],
+          "additionalProperties": false
+        },
+        "layer_info": {"$ref": "evidence-types.v1.json#/$defs/layer-info"},
+        "stackup": {"$ref": "evidence-types.v1.json#/$defs/stackup"},
+        "design_rules": {"$ref": "evidence-types.v1.json#/$defs/design-rules"},
+        "rule_properties": {
+          "type": "object",
+          "patternProperties": {"^.+$": {"$ref": "evidence-types.v1.json#/$defs/rule-properties"}},
+          "additionalProperties": false
+        },
+        "drill_pairs": {"$ref": "evidence-types.v1.json#/$defs/drill-pairs"},
+        "differential_pairs": {"$ref": "evidence-types.v1.json#/$defs/differential-pairs"},
+        "diff_pair_rules": {"$ref": "evidence-types.v1.json#/$defs/pair-rules"},
+        "room_rules": {"$ref": "evidence-types.v1.json#/$defs/room-rules"}
+      },
+      "required": [
+        "session",
+        "stamp_before",
+        "stamp_after",
+        "arc_angle_text",
+        "sections",
+        "rows",
+        "layer_info",
+        "stackup",
+        "design_rules",
+        "rule_properties",
+        "drill_pairs",
+        "differential_pairs",
+        "diff_pair_rules",
+        "room_rules"
+      ],
+      "additionalProperties": false
+    },
+    "native-setup": {
+      "type": "object",
+      "properties": {
+        "non_copper": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {"id": {"type": "string"}, "geometry": {"$ref": "evidence-types.v1.json#/$defs/layout-copper"}},
+            "required": ["id", "geometry"],
+            "additionalProperties": false
+          }
+        },
+        "row_records": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/sha256"}},
+        "layers": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/layout-layer"}},
+        "mech_layers": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/mech-layer"}},
+        "components": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/component"}},
+        "layer_info": {
+          "type": "object",
+          "properties": {
+            "board_path": {"type": "string"},
+            "library": {"type": "boolean"},
+            "signal_layer_count": {"oneOf": [{"type": "integer"}, {"const": null}]},
+            "electrical_layer_count": {"type": "integer"},
+            "plane_layer_count": {"type": "integer"},
+            "electrical_layers": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/electrical-layer"}},
+            "names": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/electrical-layer"}},
+            "used_layers": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/electrical-layer"}}
+          },
+          "required": ["board_path", "library", "electrical_layers", "names"],
+          "additionalProperties": false
+        },
+        "stackup": {
+          "type": "object",
+          "properties": {
+            "board_name": {"type": "string"},
+            "layer_count": {"type": "integer"},
+            "layers": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/stack-layer"}}
+          },
+          "required": ["board_name", "layer_count", "layers"],
+          "additionalProperties": false
+        },
+        "pad_records": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/sha256"}},
+        "copper_records": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/sha256"}},
+        "split_planes": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/split-plane"}},
+        "primitive_counts": {"type": "array", "items": {"type": "integer"}},
+        "text": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "owner": {"type": "string"},
+              "designator": {"type": "string"},
+              "role": {"type": "string"},
+              "layer": {"type": "string"},
+              "text": {"type": "string"},
+              "shown": {"type": "string"},
+              "left": {"oneOf": [{"type": "integer"}, {"const": null}]},
+              "bottom": {"oneOf": [{"type": "integer"}, {"const": null}]},
+              "right": {"oneOf": [{"type": "integer"}, {"const": null}]},
+              "top": {"oneOf": [{"type": "integer"}, {"const": null}]},
+              "locked": {"oneOf": [{"type": "boolean"}, {"const": null}]}
+            },
+            "required": [],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": [
+        "non_copper",
+        "row_records",
+        "layers",
+        "mech_layers",
+        "components",
+        "layer_info",
+        "stackup",
+        "pad_records",
+        "copper_records",
+        "split_planes",
+        "primitive_counts",
+        "text"
+      ],
+      "additionalProperties": false
+    },
+    "constraints": {
+      "type": "object",
+      "properties": {
+        "schema": {"const": "eda-ai-agent.constraints.v1"},
+        "units": {"$ref": "common.json#/$defs/units"},
+        "native_evidence": {
+          "type": "object",
+          "properties": {
+            "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+            "boundary_only": {"type": "boolean"},
+            "classes": {
+              "type": "object",
+              "properties": {
+                "net_classes": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {"name": {"type": "string"}, "nets": {"type": "array", "items": {"type": "string"}}},
+                    "required": ["name", "nets"],
+                    "additionalProperties": false
+                  }
+                },
+                "diff_pairs": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "properties": {"name": {"type": "string"}, "positive": {"type": "string"}, "negative": {"type": "string"}},
+                    "required": ["name", "positive", "negative"],
+                    "additionalProperties": false
+                  }
+                }
+              },
+              "required": ["net_classes", "diff_pairs"],
+              "additionalProperties": false
+            },
+            "pairs": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/pair"}},
+            "drill_pairs": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/drill-pair"}}
+          },
+          "required": ["backend", "boundary_only", "classes", "pairs", "drill_pairs"],
+          "additionalProperties": false
+        },
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string", "minLength": 1, "pattern": "\\S"},
+              "scope1": {"type": "string"},
+              "scope2": {"type": "string"},
+              "priority": {"type": "integer", "minimum": 0},
+              "enabled": {"type": "boolean"},
+              "mandatory": {"type": "boolean"},
+              "origin": {"enum": ["native_rule", "project_hard", "recommendation", "preference"]},
+              "source_revision": {"type": "string", "minLength": 1, "pattern": "\\S"},
+              "kind": {"type": "string", "minLength": 1, "pattern": "\\S"},
+              "values": {
+                "type": "object",
+                "properties": {
+                  "min": {"type": "integer"},
+                  "max": {"type": "integer"},
+                  "preferred": {"type": "integer"},
+                  "drill": {"type": "integer"},
+                  "diameter": {"type": "integer"},
+                  "clearance": {"type": "integer"},
+                  "hole_min": {"type": "integer"},
+                  "hole_max": {"type": "integer"},
+                  "gap": {"type": "integer"},
+                  "layers": {"type": "array", "items": {"type": "string"}}
+                },
+                "required": [],
+                "additionalProperties": false
+              },
+              "native": {
+                "type": "object",
+                "properties": {
+                  "ordinal": {"type": "integer"},
+                  "descriptor": {"type": "string"},
+                  "typed": {
+                    "type": "object",
+                    "properties": {
+                      "gap": {"type": "integer"},
+                      "min": {"type": "integer"},
+                      "max": {"type": "integer"},
+                      "preferred": {"type": "integer"},
+                      "hole_min": {"type": "integer"},
+                      "hole_max": {"type": "integer"}
+                    },
+                    "required": [],
+                    "additionalProperties": false
+                  },
+                  "properties": {
+                    "type": "object",
+                    "properties": {
+                      "name": {"type": "string"},
+                      "descriptor": {"type": "string"},
+                      "scope_1": {"type": "string"},
+                      "scope_2": {"type": "string"},
+                      "comment": {"type": "string"},
+                      "rule_kind": {"type": "integer"},
+                      "priority": {"type": "integer"},
+                      "enabled": {"type": "boolean"},
+                      "drc_enabled": {"type": "boolean"},
+                      "from_schematic": {"type": "boolean"},
+                      "gap_mm": {"type": "number"},
+                      "object_clearances": {"$ref": "evidence-types.v1.json#/$defs/clearance-table"},
+                      "settings": {
+                        "type": "object",
+                        "properties": {
+                          "matched_tolerance_mils": {"type": "number"},
+                          "matched_mode": {"type": "string"},
+                          "matched_use_delay_units": {"type": "boolean"},
+                          "checks": {
+                            "type": "object",
+                            "properties": {
+                              "within_pair": {"type": "boolean"},
+                              "pair_to_pair": {"type": "boolean"},
+                              "xsignals": {"type": "boolean"},
+                              "other_objects": {"type": "boolean"}
+                            },
+                            "required": ["within_pair", "pair_to_pair", "xsignals", "other_objects"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["matched_tolerance_mils", "matched_mode", "matched_use_delay_units", "checks"],
+                        "additionalProperties": false
+                      },
+                      "clearance_to_exposed_copper": {"oneOf": [{"type": "boolean"}, {"const": null}]}
+                    },
+                    "required": ["name"],
+                    "additionalProperties": false
+                  },
+                  "design_rule": {"$ref": "evidence-types.v1.json#/$defs/design-rule"},
+                  "known_width_layers": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+                  "other_layer_width": {"const": "unknown"},
+                  "room": {"$ref": "evidence-types.v1.json#/$defs/layout-room"},
+                  "room_rule": {"$ref": "evidence-types.v1.json#/$defs/room-rule"},
+                  "pair_rule": {"$ref": "evidence-types.v1.json#/$defs/pair-rule"},
+                  "per_object_clearance": {"type": "string"}
+                },
+                "required": ["ordinal", "descriptor", "typed", "properties", "design_rule"],
+                "additionalProperties": false
+              },
+              "supported": {"type": "boolean"},
+              "nets": {
+                "type": "array",
+                "items": {"type": "string", "minLength": 1, "pattern": "\\S"},
+                "minItems": 1,
+                "uniqueItems": true
+              }
+            },
+            "required": [
+              "name",
+              "scope1",
+              "scope2",
+              "priority",
+              "enabled",
+              "mandatory",
+              "origin",
+              "source_revision",
+              "kind",
+              "values"
+            ],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["schema", "units", "rules"],
+      "additionalProperties": false
+    },
+    "issue": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "kind": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "reason": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "native": {"$ref": "common.json#/$defs/native"},
+        "row_evidence": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {"type": "string"},
+              "owner": {"type": "string"},
+              "designator": {"type": "string"},
+              "role": {"type": "string"},
+              "layer": {"type": "string"},
+              "text": {"type": "string"},
+              "shown": {"type": "string"},
+              "left": {"oneOf": [{"type": "integer"}, {"const": null}]},
+              "bottom": {"oneOf": [{"type": "integer"}, {"const": null}]},
+              "right": {"oneOf": [{"type": "integer"}, {"const": null}]},
+              "top": {"oneOf": [{"type": "integer"}, {"const": null}]},
+              "locked": {"oneOf": [{"type": "boolean"}, {"const": null}]},
+              "net": {"type": "string"},
+              "pattern": {"type": "string"},
+              "selected": {"oneOf": [{"type": "boolean"}, {"const": null}]},
+              "x1": {"oneOf": [{"type": "integer"}, {"const": null}]},
+              "y1": {"oneOf": [{"type": "integer"}, {"const": null}]},
+              "x2": {"oneOf": [{"type": "integer"}, {"const": null}]},
+              "y2": {"oneOf": [{"type": "integer"}, {"const": null}]},
+              "width": {"oneOf": [{"type": "integer"}, {"const": null}]},
+              "layer_name": {"type": "string"},
+              "poured": {"oneOf": [{"type": "boolean"}, {"const": null}]},
+              "keepout": {"oneOf": [{"type": "boolean"}, {"const": null}]},
+              "cx": {"oneOf": [{"type": "integer"}, {"const": null}]},
+              "cy": {"oneOf": [{"type": "integer"}, {"const": null}]},
+              "radius": {"oneOf": [{"type": "integer"}, {"const": null}]},
+              "start_angle": {"oneOf": [{"type": "integer"}, {"const": null}]},
+              "end_angle": {"oneOf": [{"type": "integer"}, {"const": null}]},
+              "x": {"oneOf": [{"type": "integer"}, {"const": null}]},
+              "y": {"oneOf": [{"type": "integer"}, {"const": null}]},
+              "size": {"oneOf": [{"type": "integer"}, {"const": null}]},
+              "hole": {"oneOf": [{"type": "integer"}, {"const": null}]},
+              "size_mid": {"oneOf": [{"type": "integer"}, {"const": null}]},
+              "size_bottom": {"oneOf": [{"type": "integer"}, {"const": null}]},
+              "low_layer": {"type": "string"},
+              "high_layer": {"type": "string"}
+            },
+            "required": [],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        },
+        "unmatched_count": {"type": "integer", "minimum": 1},
+        "bounds": {"$ref": "common.json#/$defs/rect"},
+        "net": {"type": "string"}
+      },
+      "required": ["id", "kind", "reason"],
+      "additionalProperties": false
+    },
+    "coverage": {
+      "type": "object",
+      "properties": {
+        "identity": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/issue"}},
+        "limitations": {"type": "array", "items": {"type": "string"}},
+        "unsupported": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/issue"}},
+        "unknown": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/issue"}}
+      },
+      "required": ["unsupported", "unknown"],
+      "additionalProperties": false
+    },
+    "board": {
+      "type": "object",
+      "properties": {
+        "schema": {"const": "eda-ai-agent.board.v2"},
+        "board_id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "origin": {"$ref": "common.json#/$defs/point"},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "native_setup": {"$ref": "evidence-types.v1.json#/$defs/native-setup"},
+        "revision": {"type": "integer", "minimum": 0},
+        "units": {"$ref": "common.json#/$defs/units"},
+        "y_axis": {"const": "up"},
+        "outline": {
+          "type": "object",
+          "properties": {
+            "vertices": {"$ref": "common.json#/$defs/loop"},
+            "cutouts": {"type": "array", "items": {"$ref": "common.json#/$defs/loop"}},
+            "native": {"$ref": "common.json#/$defs/native"}
+          },
+          "required": ["vertices", "cutouts"],
+          "additionalProperties": false
+        },
+        "layers": {"type": "array", "items": {"$ref": "common.json#/$defs/layer"}, "minItems": 1},
+        "protected_nets": {"type": "array", "items": {"type": "string", "minLength": 1, "pattern": "\\S"}, "uniqueItems": true},
+        "constraints": {"$ref": "evidence-types.v1.json#/$defs/constraints"},
+        "coverage": {"$ref": "evidence-types.v1.json#/$defs/coverage"},
+        "pads": {"type": "array", "items": {"$ref": "common.json#/$defs/pad"}},
+        "tracks": {"type": "array", "items": {"$ref": "common.json#/$defs/track"}},
+        "arcs": {"type": "array", "items": {"$ref": "common.json#/$defs/arc"}},
+        "vias": {"type": "array", "items": {"$ref": "common.json#/$defs/via"}},
+        "regions": {"type": "array", "items": {"$ref": "common.json#/$defs/region"}},
+        "fills": {"type": "array", "items": {"$ref": "common.json#/$defs/fill"}},
+        "polygons": {"type": "array", "items": {"$ref": "common.json#/$defs/polygon"}},
+        "keepouts": {"type": "array", "items": {"$ref": "common.json#/$defs/keepout"}}
+      },
+      "required": [
+        "schema",
+        "board_id",
+        "revision",
+        "units",
+        "y_axis",
+        "outline",
+        "layers",
+        "protected_nets",
+        "constraints",
+        "coverage",
+        "pads",
+        "tracks",
+        "arcs",
+        "vias",
+        "regions",
+        "fills",
+        "polygons",
+        "keepouts"
+      ],
+      "additionalProperties": false
+    },
+    "normalized-capture": {
+      "type": "object",
+      "properties": {
+        "board": {"$ref": "evidence-types.v1.json#/$defs/board"},
+        "constraints": {"$ref": "evidence-types.v1.json#/$defs/constraints"},
+        "coverage": {"$ref": "evidence-types.v1.json#/$defs/coverage"},
+        "board_path": {"type": "string"},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "source_commit": {"type": "string"},
+        "native_drc": {"const": "NOT_RUN"},
+        "units": {"const": "coord"},
+        "fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "geometry_fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "rule_fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "raw_capture_digest": {"type": "string", "pattern": "^[0-9a-f]{64}$"},
+        "raw_geometry": {"$ref": "evidence-types.v1.json#/$defs/raw-capture"}
+      },
+      "required": [
+        "board",
+        "constraints",
+        "coverage",
+        "board_path",
+        "backend",
+        "source_commit",
+        "native_drc",
+        "units",
+        "fingerprint",
+        "geometry_fingerprint",
+        "rule_fingerprint",
+        "raw_capture_digest",
+        "raw_geometry"
+      ],
+      "additionalProperties": false
+    },
+    "check-report": {
+      "type": "object",
+      "properties": {
+        "schema": {"const": "eda-ai-agent.check-report.v1"},
+        "status": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+        "checks": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string"},
+              "status": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+              "source_revision": {"type": "string"}
+            },
+            "required": ["name", "status", "source_revision"],
+            "additionalProperties": false
+          },
+          "minItems": 1
+        }
+      },
+      "required": ["schema", "status", "checks"],
+      "additionalProperties": false
+    },
+    "required-pairs": {
+      "type": "object",
+      "properties": {
+        "status": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+        "required": {"type": "array", "items": {"$ref": "common.json#/$defs/pad-pair"}},
+        "missing": {"type": "array", "items": {"$ref": "common.json#/$defs/pad-pair"}}
+      },
+      "required": ["status", "required", "missing"],
+      "additionalProperties": false
+    },
+    "marker-primitive": {
+      "type": "object",
+      "properties": {
+        "type": {"type": "string"},
+        "net": {"type": "string"},
+        "layer": {"type": "string"},
+        "detail": {"type": "string"},
+        "x_mils": {"type": "number"},
+        "y_mils": {"type": "number"}
+      },
+      "required": ["type", "net"],
+      "additionalProperties": false
+    },
+    "marker": {
+      "type": "object",
+      "properties": {
+        "rule": {"type": "string"},
+        "name": {"type": "string"},
+        "description": {"type": "string"},
+        "layer": {"type": "string"},
+        "x_mils": {"type": "number"},
+        "y_mils": {"type": "number"},
+        "primitive1": {"$ref": "evidence-types.v1.json#/$defs/marker-primitive"},
+        "primitive2": {"$ref": "evidence-types.v1.json#/$defs/marker-primitive"}
+      },
+      "required": ["rule", "layer", "x_mils", "y_mils", "primitive1", "primitive2"],
+      "additionalProperties": false
+    },
+    "batch-reply": {
+      "type": "object",
+      "properties": {
+        "mode": {"const": "batch"},
+        "board_path": {"type": "string"},
+        "drc_triggered": {"type": "boolean"},
+        "drc_confirmed": {"type": "boolean"},
+        "batch_returned": {"type": "boolean"},
+        "report_present": {"type": "boolean"},
+        "report_path": {"type": "string"},
+        "violation_count": {"type": "integer"},
+        "violations": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/marker"}},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "success": {"type": "boolean"},
+        "next_step": {"type": "string"},
+        "session_document": {
+          "type": "object",
+          "properties": {
+            "restored": {"type": "string"},
+            "from": {"type": "string"},
+            "missing": {"type": "string"},
+            "not_restored": {"type": "string"},
+            "kept": {"type": "string"},
+            "note": {"type": "string"}
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "active_document_changed": {
+          "type": "object",
+          "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "note": {"type": "string"}},
+          "required": ["from", "to", "note"],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "mode",
+        "board_path",
+        "drc_triggered",
+        "drc_confirmed",
+        "batch_returned",
+        "report_present",
+        "report_path",
+        "violation_count",
+        "violations"
+      ],
+      "additionalProperties": false
+    },
+    "rule-coverage": {
+      "type": "object",
+      "properties": {
+        "status": {"enum": ["COMPLETE", "INCOMPLETE"]},
+        "rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {"type": "string"},
+              "kind": {"type": "string"},
+              "descriptor": {"type": "string"},
+              "checked": {"type": "boolean"}
+            },
+            "required": ["name", "kind", "descriptor", "checked"],
+            "additionalProperties": false
+          }
+        },
+        "missing_enabled_kinds": {"type": "array", "items": {"type": "string"}}
+      },
+      "required": ["status", "rules", "missing_enabled_kinds"],
+      "additionalProperties": false
+    },
+    "file-stat": {
+      "type": "object",
+      "properties": {"mtime_ns": {"type": "integer"}, "size": {"type": "integer"}},
+      "required": ["mtime_ns", "size"],
+      "additionalProperties": false
+    },
+    "disk": {
+      "type": "object",
+      "properties": {
+        "mtime_ns": {"type": "integer"},
+        "size": {"type": "integer"},
+        "sha256": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+      },
+      "required": ["mtime_ns", "size", "sha256"],
+      "additionalProperties": false
+    },
+    "batch": {
+      "type": "object",
+      "properties": {
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "capture_fingerprint": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+        "complete": {"type": "boolean"},
+        "coverage": {"$ref": "evidence-types.v1.json#/$defs/rule-coverage"},
+        "before": {"oneOf": [{"const": null}, {"$ref": "evidence-types.v1.json#/$defs/file-stat"}]},
+        "after": {"oneOf": [{"const": null}, {"$ref": "evidence-types.v1.json#/$defs/file-stat"}]},
+        "response": {"$ref": "evidence-types.v1.json#/$defs/batch-reply"},
+        "response_error": {"$ref": "evidence-types.v1.json#/$defs/error"},
+        "archive": {"type": "string"},
+        "sha256": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+        "board_path": {"type": "string"},
+        "counts": {
+          "type": "object",
+          "properties": {"warnings": {"type": "integer"}, "violations": {"type": "integer"}, "waived": {"type": "integer"}},
+          "required": ["warnings", "violations"],
+          "additionalProperties": false
+        },
+        "checked_rules": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {"descriptor": {"type": "string"}, "violations": {"type": "integer"}},
+            "required": ["descriptor", "violations"],
+            "additionalProperties": false
+          }
+        },
+        "stopped_at_limit": {"type": "boolean"},
+        "violation_limit": {"oneOf": [{"type": "integer"}, {"const": null}]},
+        "error": {"type": "string"}
+      },
+      "required": ["backend", "capture_fingerprint", "complete", "coverage"],
+      "additionalProperties": false
+    },
+    "walk-reply": {
+      "type": "object",
+      "properties": {
+        "total": {"type": "integer"},
+        "capped": {"type": "boolean"},
+        "objects": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "kind": {"type": "string"},
+              "net": {"type": "string"},
+              "layer": {"type": "string"},
+              "left": {"type": "number"},
+              "bottom": {"type": "number"},
+              "right": {"type": "number"},
+              "top": {"type": "number"}
+            },
+            "required": ["kind", "net", "layer", "left", "bottom", "right", "top"],
+            "additionalProperties": false
+          }
+        },
+        "nets": {"type": "array", "items": {"type": "string"}},
+        "pads": {"type": "integer"},
+        "arcs": {"type": "integer"},
+        "tracks": {"type": "integer"},
+        "vias": {"type": "integer"},
+        "regions": {"type": "integer"},
+        "fills": {"type": "integer"},
+        "ms": {"type": "integer"},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "success": {"type": "boolean"},
+        "next_step": {"type": "string"},
+        "session_document": {
+          "type": "object",
+          "properties": {
+            "restored": {"type": "string"},
+            "from": {"type": "string"},
+            "missing": {"type": "string"},
+            "not_restored": {"type": "string"},
+            "kept": {"type": "string"},
+            "note": {"type": "string"}
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "active_document_changed": {
+          "type": "object",
+          "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "note": {"type": "string"}},
+          "required": ["from", "to", "note"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["total", "capped", "objects", "nets", "pads", "arcs", "tracks", "vias", "regions", "fills"],
+      "additionalProperties": false
+    },
+    "unrouted-reply": {
+      "type": "object",
+      "properties": {
+        "reanalyzed": {"type": "boolean"},
+        "net_count": {"type": "integer"},
+        "total_unrouted": {"type": "integer"},
+        "unrouted_nets": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {"net": {"type": "string"}, "unrouted_connections": {"type": "integer"}},
+            "required": ["net", "unrouted_connections"],
+            "additionalProperties": false
+          }
+        },
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "success": {"type": "boolean"},
+        "next_step": {"type": "string"},
+        "session_document": {
+          "type": "object",
+          "properties": {
+            "restored": {"type": "string"},
+            "from": {"type": "string"},
+            "missing": {"type": "string"},
+            "not_restored": {"type": "string"},
+            "kept": {"type": "string"},
+            "note": {"type": "string"}
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "active_document_changed": {
+          "type": "object",
+          "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "note": {"type": "string"}},
+          "required": ["from", "to", "note"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["reanalyzed", "net_count", "total_unrouted", "unrouted_nets"],
+      "additionalProperties": false
+    },
+    "walk": {
+      "type": "object",
+      "properties": {
+        "seed": {"type": "string"},
+        "capped": {"type": "boolean"},
+        "objects": {"type": "array", "items": {"type": "string"}},
+        "error": {"type": "string"},
+        "response": {"$ref": "evidence-types.v1.json#/$defs/walk-reply"}
+      },
+      "required": ["seed"],
+      "additionalProperties": false
+    },
+    "connectivity": {
+      "type": "object",
+      "properties": {
+        "status": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+        "pairs": {"type": "array", "items": {"$ref": "common.json#/$defs/pad-pair"}},
+        "walks": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/walk"}},
+        "shorts": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {"seed": {"type": "string"}, "nets": {"type": "array", "items": {"type": "string"}}},
+            "required": ["seed", "nets"],
+            "additionalProperties": false
+          }
+        },
+        "unrouted": {"$ref": "evidence-types.v1.json#/$defs/unrouted-reply"},
+        "unrouted_error": {"type": "string"},
+        "error": {"type": "string"}
+      },
+      "required": ["status", "pairs", "walks", "shorts"],
+      "additionalProperties": false
+    },
+    "observation": {
+      "type": "object",
+      "properties": {
+        "drc": {"$ref": "evidence-types.v1.json#/$defs/batch"},
+        "stable": {"type": "boolean"},
+        "observed_board_digest": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+        "capture_error": {"type": "string"}
+      },
+      "required": ["drc", "stable"],
+      "additionalProperties": false
+    },
+    "patch-observation": {
+      "type": "object",
+      "properties": {
+        "drc": {"$ref": "evidence-types.v1.json#/$defs/batch"},
+        "stable": {"type": "boolean"},
+        "observed_board_digest": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+        "capture_error": {"type": "string"},
+        "connectivity": {"$ref": "evidence-types.v1.json#/$defs/connectivity"}
+      },
+      "required": ["drc", "connectivity", "stable"],
+      "additionalProperties": false
+    },
+    "protected": {
+      "type": "object",
+      "properties": {
+        "status": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+        "before_digest": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+        "after_digest": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+        "changed_ids": {"type": "array", "items": {"type": "string"}},
+        "board_fields": {"type": "array", "items": {"type": "string"}},
+        "error": {"type": "string"}
+      },
+      "required": ["status"],
+      "additionalProperties": false
+    },
+    "violation-delta": {
+      "type": "object",
+      "properties": {
+        "status": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+        "tolerance_coord": {"type": "integer"},
+        "new": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/marker"}},
+        "resolved": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/marker"}},
+        "preexisting": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "before": {"$ref": "evidence-types.v1.json#/$defs/marker"},
+              "after": {"$ref": "evidence-types.v1.json#/$defs/marker"}
+            },
+            "required": ["before", "after"],
+            "additionalProperties": false
+          }
+        },
+        "new_on_touched_net": {"type": "array", "items": {"type": "integer"}},
+        "new_elsewhere": {"type": "array", "items": {"type": "integer"}},
+        "truncated": {"type": "boolean"},
+        "total_change": {"type": "integer"},
+        "rule_count_increases": {"type": "object", "patternProperties": {"^.+$": {"type": "integer"}}, "additionalProperties": false}
+      },
+      "required": ["status", "tolerance_coord", "new", "resolved", "preexisting"],
+      "additionalProperties": false
+    },
+    "patch-proof": {
+      "type": "object",
+      "properties": {
+        "baseline": {"$ref": "evidence-types.v1.json#/$defs/patch-observation"},
+        "post": {"$ref": "evidence-types.v1.json#/$defs/patch-observation"},
+        "required_rule_coverage": {"enum": ["COMPLETE", "INCOMPLETE"]},
+        "violation_delta": {"$ref": "evidence-types.v1.json#/$defs/violation-delta"},
+        "connectivity": {"$ref": "evidence-types.v1.json#/$defs/required-pairs"},
+        "protected_geometry": {"$ref": "evidence-types.v1.json#/$defs/protected"}
+      },
+      "required": ["baseline", "post", "required_rule_coverage", "violation_delta", "connectivity", "protected_geometry"],
+      "additionalProperties": false
+    },
+    "verify-proof": {
+      "type": "object",
+      "properties": {
+        "baseline": {"$ref": "evidence-types.v1.json#/$defs/patch-observation"},
+        "post": {"$ref": "evidence-types.v1.json#/$defs/patch-observation"},
+        "required_rule_coverage": {"enum": ["COMPLETE", "INCOMPLETE"]},
+        "violation_delta": {"$ref": "evidence-types.v1.json#/$defs/violation-delta"},
+        "connectivity": {"$ref": "evidence-types.v1.json#/$defs/required-pairs"},
+        "protected_geometry": {"$ref": "evidence-types.v1.json#/$defs/protected"},
+        "patch_operation_id": {"$ref": "common.json#/$defs/operation-id"}
+      },
+      "required": [
+        "baseline",
+        "post",
+        "required_rule_coverage",
+        "violation_delta",
+        "connectivity",
+        "protected_geometry",
+        "patch_operation_id"
+      ],
+      "additionalProperties": false
+    },
+    "partial-patch-proof": {
+      "type": "object",
+      "properties": {
+        "baseline": {"$ref": "evidence-types.v1.json#/$defs/patch-observation"},
+        "post": {"$ref": "evidence-types.v1.json#/$defs/patch-observation"},
+        "required_rule_coverage": {"enum": ["COMPLETE", "INCOMPLETE"]},
+        "violation_delta": {"$ref": "evidence-types.v1.json#/$defs/violation-delta"},
+        "connectivity": {"$ref": "evidence-types.v1.json#/$defs/required-pairs"},
+        "protected_geometry": {"$ref": "evidence-types.v1.json#/$defs/protected"},
+        "error": {"type": "string"}
+      },
+      "required": ["baseline"],
+      "additionalProperties": false
+    },
+    "partial-verify-proof": {
+      "type": "object",
+      "properties": {
+        "baseline": {"$ref": "evidence-types.v1.json#/$defs/patch-observation"},
+        "post": {"$ref": "evidence-types.v1.json#/$defs/patch-observation"},
+        "required_rule_coverage": {"enum": ["COMPLETE", "INCOMPLETE"]},
+        "violation_delta": {"$ref": "evidence-types.v1.json#/$defs/violation-delta"},
+        "connectivity": {"$ref": "evidence-types.v1.json#/$defs/required-pairs"},
+        "protected_geometry": {"$ref": "evidence-types.v1.json#/$defs/protected"},
+        "error": {"type": "string"},
+        "patch_operation_id": {"$ref": "common.json#/$defs/operation-id"}
+      },
+      "required": ["baseline"],
+      "additionalProperties": false
+    },
+    "saved-disk": {
+      "type": "object",
+      "properties": {"disk": {"$ref": "evidence-types.v1.json#/$defs/disk"}},
+      "required": ["disk"],
+      "additionalProperties": false
+    },
+    "reopened": {
+      "type": "object",
+      "properties": {
+        "reopen": {
+          "type": "object",
+          "properties": {
+            "fingerprint": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+            "pairs": {"$ref": "evidence-types.v1.json#/$defs/required-pairs"},
+            "connectivity": {"$ref": "evidence-types.v1.json#/$defs/connectivity"}
+          },
+          "required": ["fingerprint", "pairs", "connectivity"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["reopen"],
+      "additionalProperties": false
+    },
+    "write-row-result": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string"},
+        "owner": {"type": "string"},
+        "designator": {"type": "string"},
+        "role": {"type": "string"},
+        "layer": {"type": "string"},
+        "text": {"type": "string"},
+        "shown": {"type": "string"},
+        "left": {"oneOf": [{"type": "integer"}, {"const": null}]},
+        "bottom": {"oneOf": [{"type": "integer"}, {"const": null}]},
+        "right": {"oneOf": [{"type": "integer"}, {"const": null}]},
+        "top": {"oneOf": [{"type": "integer"}, {"const": null}]},
+        "locked": {"oneOf": [{"type": "boolean"}, {"const": null}]},
+        "net": {"type": "string"},
+        "pattern": {"type": "string"},
+        "selected": {"oneOf": [{"type": "boolean"}, {"const": null}]},
+        "x1": {"oneOf": [{"type": "integer"}, {"const": null}]},
+        "y1": {"oneOf": [{"type": "integer"}, {"const": null}]},
+        "x2": {"oneOf": [{"type": "integer"}, {"const": null}]},
+        "y2": {"oneOf": [{"type": "integer"}, {"const": null}]},
+        "width": {"oneOf": [{"type": "integer"}, {"const": null}]},
+        "layer_name": {"type": "string"},
+        "poured": {"oneOf": [{"type": "boolean"}, {"const": null}]},
+        "keepout": {"oneOf": [{"type": "boolean"}, {"const": null}]},
+        "cx": {"oneOf": [{"type": "integer"}, {"const": null}]},
+        "cy": {"oneOf": [{"type": "integer"}, {"const": null}]},
+        "radius": {"oneOf": [{"type": "integer"}, {"const": null}]},
+        "start_angle": {"oneOf": [{"type": "integer"}, {"const": null}]},
+        "end_angle": {"oneOf": [{"type": "integer"}, {"const": null}]},
+        "x": {"oneOf": [{"type": "integer"}, {"const": null}]},
+        "y": {"oneOf": [{"type": "integer"}, {"const": null}]},
+        "size": {"oneOf": [{"type": "integer"}, {"const": null}]},
+        "hole": {"oneOf": [{"type": "integer"}, {"const": null}]},
+        "size_mid": {"oneOf": [{"type": "integer"}, {"const": null}]},
+        "size_bottom": {"oneOf": [{"type": "integer"}, {"const": null}]},
+        "low_layer": {"type": "string"},
+        "high_layer": {"type": "string"},
+        "ok": {"type": "boolean"},
+        "error": {"type": "string"}
+      },
+      "required": [],
+      "additionalProperties": false
+    },
+    "create-reply": {
+      "type": "object",
+      "properties": {
+        "doc": {"type": "string"},
+        "kind": {"type": "string"},
+        "rows": {"type": "integer"},
+        "created": {"type": "integer"},
+        "failed": {"type": "integer"},
+        "ids": {"type": "array", "items": {"type": "string"}},
+        "results": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/write-row-result"}},
+        "note": {"type": "string"},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "success": {"type": "boolean"},
+        "next_step": {"type": "string"},
+        "session_document": {
+          "type": "object",
+          "properties": {
+            "restored": {"type": "string"},
+            "from": {"type": "string"},
+            "missing": {"type": "string"},
+            "not_restored": {"type": "string"},
+            "kept": {"type": "string"},
+            "note": {"type": "string"}
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "active_document_changed": {
+          "type": "object",
+          "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "note": {"type": "string"}},
+          "required": ["from", "to", "note"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["rows", "created", "failed", "ids"],
+      "additionalProperties": false
+    },
+    "write-reply": {
+      "type": "object",
+      "properties": {
+        "doc": {"type": "string"},
+        "kind": {"type": "string"},
+        "rows": {"type": "integer"},
+        "written": {"type": "integer"},
+        "failed": {"type": "integer"},
+        "results": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/write-row-result"}},
+        "note": {"type": "string"},
+        "repeats": {"type": "integer"},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "success": {"type": "boolean"},
+        "next_step": {"type": "string"},
+        "session_document": {
+          "type": "object",
+          "properties": {
+            "restored": {"type": "string"},
+            "from": {"type": "string"},
+            "missing": {"type": "string"},
+            "not_restored": {"type": "string"},
+            "kept": {"type": "string"},
+            "note": {"type": "string"}
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "active_document_changed": {
+          "type": "object",
+          "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "note": {"type": "string"}},
+          "required": ["from", "to", "note"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["rows", "written", "failed", "results"],
+      "additionalProperties": false
+    },
+    "delete-reply": {
+      "type": "object",
+      "properties": {
+        "doc": {"type": "string"},
+        "kind": {"type": "string"},
+        "matched": {"type": "integer"},
+        "removed": {"type": "integer"},
+        "left": {"type": "integer"},
+        "route": {"type": "string"},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "success": {"type": "boolean"},
+        "next_step": {"type": "string"},
+        "session_document": {
+          "type": "object",
+          "properties": {
+            "restored": {"type": "string"},
+            "from": {"type": "string"},
+            "missing": {"type": "string"},
+            "not_restored": {"type": "string"},
+            "kept": {"type": "string"},
+            "note": {"type": "string"}
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "active_document_changed": {
+          "type": "object",
+          "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "note": {"type": "string"}},
+          "required": ["from", "to", "note"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["matched", "removed", "left"],
+      "additionalProperties": false
+    },
+    "via-reply": {
+      "type": "object",
+      "properties": {
+        "placed": {"type": "integer"},
+        "failed": {"type": "integer"},
+        "unknown_nets": {"type": "string"},
+        "unknown_layers": {"type": "string"},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "success": {"type": "boolean"},
+        "next_step": {"type": "string"},
+        "session_document": {
+          "type": "object",
+          "properties": {
+            "restored": {"type": "string"},
+            "from": {"type": "string"},
+            "missing": {"type": "string"},
+            "not_restored": {"type": "string"},
+            "kept": {"type": "string"},
+            "note": {"type": "string"}
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "active_document_changed": {
+          "type": "object",
+          "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "note": {"type": "string"}},
+          "required": ["from", "to", "note"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["placed", "failed", "unknown_nets", "unknown_layers"],
+      "additionalProperties": false
+    },
+    "mutation-reply": {
+      "oneOf": [
+        {"$ref": "evidence-types.v1.json#/$defs/create-reply"},
+        {"$ref": "evidence-types.v1.json#/$defs/write-reply"},
+        {"$ref": "evidence-types.v1.json#/$defs/delete-reply"},
+        {"$ref": "evidence-types.v1.json#/$defs/via-reply"}
+      ]
+    },
+    "save-reply": {
+      "type": "object",
+      "properties": {
+        "saved": {"type": "boolean"},
+        "was_modified": {"type": "boolean"},
+        "reason": {"type": "string"},
+        "file_path": {"type": "string"},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "success": {"type": "boolean"},
+        "next_step": {"type": "string"},
+        "session_document": {
+          "type": "object",
+          "properties": {
+            "restored": {"type": "string"},
+            "from": {"type": "string"},
+            "missing": {"type": "string"},
+            "not_restored": {"type": "string"},
+            "kept": {"type": "string"},
+            "note": {"type": "string"}
+          },
+          "required": [],
+          "additionalProperties": false
+        },
+        "active_document_changed": {
+          "type": "object",
+          "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "note": {"type": "string"}},
+          "required": ["from", "to", "note"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["saved", "was_modified", "reason", "file_path"],
+      "additionalProperties": false
+    },
+    "write-entry": {
+      "type": "object",
+      "properties": {
+        "index": {"type": "integer"},
+        "verb": {"enum": ["rows.create_rows", "rows.write_rows", "rows.delete_rows", "pcb.place_vias"]},
+        "targets": {"type": "array", "items": {"type": "string"}},
+        "addresses": {"type": "array", "items": {"type": "string"}},
+        "native_result": {"$ref": "evidence-types.v1.json#/$defs/mutation-reply"}
+      },
+      "required": ["index", "verb", "targets", "addresses", "native_result"],
+      "additionalProperties": false
+    },
+    "summary": {
+      "type": "object",
+      "properties": {
+        "fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
+        "geometry_fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
+        "rule_fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
+        "net_hashes": {
+          "type": "array",
+          "items": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
+          "minItems": 0
+        }
+      },
+      "required": ["fingerprint", "geometry_fingerprint", "rule_fingerprint", "net_hashes"],
+      "additionalProperties": false
+    },
+    "step-capture": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "capture"},
+        "status": {"const": "CAPTURED"},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-capture"}
+      },
+      "required": ["action", "status", "receipt"],
+      "additionalProperties": false
+    },
+    "step-capture-stopped": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "capture"},
+        "status": {"enum": ["REJECTED", "IN_DOUBT"]},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-capture-stopped"},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "error": {"$ref": "evidence-types.v1.json#/$defs/error"}
+      },
+      "required": ["action", "status"],
+      "additionalProperties": false
+    },
+    "step-compile": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "compile"},
+        "status": {"const": "COMPILED"},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-capture"}
+      },
+      "required": ["action", "status", "receipt"],
+      "additionalProperties": false
+    },
+    "step-compile-stopped": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "compile"},
+        "status": {"enum": ["REJECTED", "IN_DOUBT"]},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-capture-stopped"},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "error": {"$ref": "evidence-types.v1.json#/$defs/error"}
+      },
+      "required": ["action", "status"],
+      "additionalProperties": false
+    },
+    "step-apply-patch": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "apply_patch"},
+        "status": {"const": "ACCEPTED"},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-apply-patch"},
+        "verification": {"$ref": "evidence-types.v1.json#/$defs/patch-proof"}
+      },
+      "required": ["action", "status", "receipt", "verification"],
+      "additionalProperties": false
+    },
+    "step-apply-patch-fixture": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "apply_patch"},
+        "status": {"const": "APPLIED_UNVERIFIED"},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-apply-patch-fixture"}
+      },
+      "required": ["action", "status", "receipt"],
+      "additionalProperties": false
+    },
+    "step-apply-patch-stopped": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "apply_patch"},
+        "status": {"enum": ["REJECTED", "IN_DOUBT", "READBACK_VERIFIED"]},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-apply-patch-stopped"},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "error": {"$ref": "evidence-types.v1.json#/$defs/error"},
+        "verification": {"$ref": "evidence-types.v1.json#/$defs/partial-patch-proof"}
+      },
+      "required": ["action", "status"],
+      "additionalProperties": false
+    },
+    "step-verify": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "verify"},
+        "status": {"const": "NATIVE_CHECKED"},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-verify"},
+        "verification": {"$ref": "evidence-types.v1.json#/$defs/verify-proof"}
+      },
+      "required": ["action", "status", "receipt", "verification"],
+      "additionalProperties": false
+    },
+    "step-verify-stopped": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "verify"},
+        "status": {"enum": ["REJECTED", "IN_DOUBT", "READBACK_VERIFIED"]},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-verify-stopped"},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "error": {"$ref": "evidence-types.v1.json#/$defs/error"},
+        "verification": {"$ref": "evidence-types.v1.json#/$defs/partial-verify-proof"}
+      },
+      "required": ["action", "status"],
+      "additionalProperties": false
+    },
+    "step-drc": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "drc"},
+        "status": {"const": "NATIVE_CHECKED"},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-drc"},
+        "verification": {"$ref": "evidence-types.v1.json#/$defs/observation"}
+      },
+      "required": ["action", "status", "receipt", "verification"],
+      "additionalProperties": false
+    },
+    "step-drc-stopped": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "drc"},
+        "status": {"enum": ["REJECTED", "IN_DOUBT"]},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-drc-stopped"},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "error": {"$ref": "evidence-types.v1.json#/$defs/error"},
+        "verification": {"$ref": "evidence-types.v1.json#/$defs/observation"}
+      },
+      "required": ["action", "status"],
+      "additionalProperties": false
+    },
+    "step-save": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "save"},
+        "status": {"const": "SAVED"},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-save"},
+        "verification": {"$ref": "evidence-types.v1.json#/$defs/saved-disk"},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"}
+      },
+      "required": ["action", "status", "receipt", "verification", "checks"],
+      "additionalProperties": false
+    },
+    "step-save-stopped": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "save"},
+        "status": {"enum": ["REJECTED", "IN_DOUBT"]},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-save-stopped"},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "error": {"$ref": "evidence-types.v1.json#/$defs/error"},
+        "verification": {"$ref": "evidence-types.v1.json#/$defs/saved-disk"}
+      },
+      "required": ["action", "status"],
+      "additionalProperties": false
+    },
+    "step-reopen": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "reopen"},
+        "status": {"const": "REOPEN_VERIFIED"},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-reopen"},
+        "verification": {"$ref": "evidence-types.v1.json#/$defs/reopened"},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"}
+      },
+      "required": ["action", "status", "receipt", "verification", "checks"],
+      "additionalProperties": false
+    },
+    "step-reopen-stopped": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "reopen"},
+        "status": {"enum": ["REJECTED", "IN_DOUBT"]},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-reopen-stopped"},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "error": {"$ref": "evidence-types.v1.json#/$defs/error"},
+        "verification": {"$ref": "evidence-types.v1.json#/$defs/reopened"}
+      },
+      "required": ["action", "status"],
+      "additionalProperties": false
+    },
+    "step-reconcile-report": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "reconcile_report"},
+        "status": {"const": "REPORTED"},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-reconcile-report"}
+      },
+      "required": ["action", "status", "receipt"],
+      "additionalProperties": false
+    },
+    "step-reconcile-report-stopped": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "reconcile_report"},
+        "status": {"enum": ["REJECTED", "IN_DOUBT"]},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-capture-stopped"},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "error": {"$ref": "evidence-types.v1.json#/$defs/error"}
+      },
+      "required": ["action", "status"],
+      "additionalProperties": false
+    },
+    "full-native-payload": {
+      "type": "object",
+      "properties": {
+        "job_id": {"$ref": "common.json#/$defs/operation-id"},
+        "job_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "executor_version": {"type": "string", "minLength": 1},
+        "upstream_pin": {
+          "type": "object",
+          "properties": {
+            "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+            "script_version": {"type": "string", "minLength": 1},
+            "protocol_version": {"type": "integer"}
+          },
+          "required": ["commit", "script_version", "protocol_version"],
+          "additionalProperties": false
+        },
+        "ping": {
+          "oneOf": [
+            {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+            {
+              "type": "object",
+              "properties": {
+                "protocol_version": {"type": "integer"},
+                "altium_version": {"type": "string"},
+                "script_version": {"type": "string"}
+              },
+              "required": ["protocol_version", "altium_version", "script_version"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "status": {"enum": ["COMPLETED", "STOPPED", "IN_DOUBT"]},
+        "steps": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {"$ref": "evidence-types.v1.json#/$defs/step-capture"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-capture-stopped"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-compile"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-compile-stopped"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-apply-patch"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-apply-patch-stopped"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-verify"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-verify-stopped"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-drc"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-drc-stopped"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-save"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-save-stopped"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-reopen"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-reopen-stopped"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-reconcile-report"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-reconcile-report-stopped"}
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 8
+        },
+        "before": {"$ref": "evidence-types.v1.json#/$defs/normalized-capture"},
+        "after": {"$ref": "evidence-types.v1.json#/$defs/normalized-capture"},
+        "journal": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "sequence": {"type": "integer"},
+                  "phase": {"const": "JOB_REQUEST"},
+                  "job_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "job_sha256": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                },
+                "required": ["sequence", "phase", "job_id", "job_sha256"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "sequence": {"type": "integer"},
+                  "phase": {"const": "JOB_STEP"},
+                  "job_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "step_sha256": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                },
+                "required": ["sequence", "phase", "job_id", "step_sha256"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "REQUEST"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "action": {"const": "patch"},
+                  "payload": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+                  "board_digest": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+                  "patch_sha256": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                },
+                "required": ["phase", "sequence", "operation_id", "action", "payload", "board_digest", "patch_sha256"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "REQUEST"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "action": {"const": "verify"},
+                  "payload": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+                  "board_digest": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                },
+                "required": ["phase", "sequence", "operation_id", "action", "payload", "board_digest"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "REQUEST"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "action": {"const": "drc"},
+                  "payload": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+                  "board_digest": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                },
+                "required": ["phase", "sequence", "operation_id", "action", "payload", "board_digest"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "REQUEST"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "action": {"const": "save"},
+                  "payload": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+                  "board_digest": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                },
+                "required": ["phase", "sequence", "operation_id", "action", "payload", "board_digest"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "REQUEST"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "action": {"const": "reopen"},
+                  "payload": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+                  "board_digest": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+                  "raw_before": {"$ref": "evidence-types.v1.json#/$defs/raw-capture"}
+                },
+                "required": ["phase", "sequence", "operation_id", "action", "payload", "board_digest", "raw_before"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "CHECKPOINT_REQUEST"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"}
+                },
+                "required": ["phase", "sequence", "operation_id"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "PREPARED"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "before_fingerprint": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+                  "disk_before": {"$ref": "evidence-types.v1.json#/$defs/disk"},
+                  "checkpoint": {"type": "string"}
+                },
+                "required": ["phase", "sequence", "operation_id", "before_fingerprint", "disk_before", "checkpoint"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "BASELINE_CHECKS"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+                  "observation_sha256": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                },
+                "required": ["phase", "sequence", "operation_id", "checks", "observation_sha256"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "STEP_PREPARED"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "index": {"const": 0},
+                  "before_fingerprint": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+                  "step_sha256": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                },
+                "required": ["phase", "sequence", "operation_id", "index", "before_fingerprint", "step_sha256"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "STEP_PREPARED"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "index": {"type": "integer", "minimum": 1},
+                  "before_fingerprint": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+                  "step_sha256": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+                  "raw_before": {"$ref": "evidence-types.v1.json#/$defs/raw-capture"}
+                },
+                "required": ["phase", "sequence", "operation_id", "index", "before_fingerprint", "step_sha256", "raw_before"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "STEP_VERIFIED"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "index": {"type": "integer"},
+                  "board_digest": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+                  "entry": {"$ref": "evidence-types.v1.json#/$defs/write-entry"},
+                  "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"}
+                },
+                "required": ["phase", "sequence", "operation_id", "index", "board_digest", "entry", "checks"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "READBACK_VERIFIED"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "board_digest": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                },
+                "required": ["phase", "sequence", "operation_id", "board_digest"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "CHECK_REPORT"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"}
+                },
+                "required": ["phase", "sequence", "operation_id", "checks"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "NATIVE_CHECKED"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "fingerprint": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                },
+                "required": ["phase", "sequence", "operation_id", "fingerprint"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "ACCEPTED"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"}
+                },
+                "required": ["phase", "sequence", "operation_id"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "OUTCOME"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "receipt_sha256": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                },
+                "required": ["phase", "sequence", "operation_id", "receipt_sha256"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "OUTCOME"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "receipt_sha256": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+                  "disk_sha256": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                },
+                "required": ["phase", "sequence", "operation_id", "receipt_sha256", "disk_sha256"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "OUTCOME"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "receipt_sha256": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+                  "board_digest": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                },
+                "required": ["phase", "sequence", "operation_id", "receipt_sha256", "board_digest"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "OUTCOME"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "receipt_sha256": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+                  "verification_sha256": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                },
+                "required": ["phase", "sequence", "operation_id", "receipt_sha256", "verification_sha256"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "SENT"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "index": {"type": "integer"}
+                },
+                "required": ["phase", "sequence", "operation_id", "index"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "SENT"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "stage": {"enum": ["save", "close", "open", "activate"]}
+                },
+                "required": ["phase", "sequence", "operation_id", "stage"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "ACK"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "index": {"type": "integer"},
+                  "reply": {"$ref": "evidence-types.v1.json#/$defs/mutation-reply"}
+                },
+                "required": ["phase", "sequence", "operation_id", "index", "reply"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "ACK"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "stage": {"const": "save"},
+                  "reply": {"$ref": "evidence-types.v1.json#/$defs/save-reply"}
+                },
+                "required": ["phase", "sequence", "operation_id", "stage", "reply"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "reports": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
+              "content_base64": {"type": "string", "minLength": 1}
+            },
+            "required": ["sha256"],
+            "additionalProperties": false
+          },
+          "minItems": 0
+        },
+        "reporting": {
+          "type": "object",
+          "properties": {
+            "native_write": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "native_readback": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "target_connectivity": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "protected_geometry": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "native_drc": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "required_rule_coverage": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "save_reload": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "release_acceptance": {"enum": ["BLOCKED", "INCOMPLETE"]}
+          },
+          "required": [
+            "native_write",
+            "native_readback",
+            "target_connectivity",
+            "protected_geometry",
+            "native_drc",
+            "required_rule_coverage",
+            "save_reload",
+            "release_acceptance"
+          ],
+          "additionalProperties": false
+        },
+        "redacted": {"const": false}
+      },
+      "required": [
+        "job_id",
+        "job_sha256",
+        "backend",
+        "executor_version",
+        "upstream_pin",
+        "ping",
+        "status",
+        "steps",
+        "journal",
+        "reports",
+        "reporting",
+        "redacted"
+      ],
+      "additionalProperties": false
+    },
+    "full-fixture-payload": {
+      "type": "object",
+      "properties": {
+        "job_id": {"$ref": "common.json#/$defs/operation-id"},
+        "job_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
+        "backend": {"const": "fixture"},
+        "executor_version": {"type": "string", "minLength": 1},
+        "upstream_pin": {
+          "type": "object",
+          "properties": {
+            "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+            "script_version": {"type": "string", "minLength": 1},
+            "protocol_version": {"type": "integer"}
+          },
+          "required": ["commit", "script_version", "protocol_version"],
+          "additionalProperties": false
+        },
+        "ping": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+        "status": {"enum": ["COMPLETED", "STOPPED", "IN_DOUBT"]},
+        "steps": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {"$ref": "evidence-types.v1.json#/$defs/step-capture"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-compile"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-apply-patch-fixture"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-reconcile-report"},
+              {
+                "type": "object",
+                "properties": {
+                  "action": {"enum": ["apply_patch", "capture", "compile", "reconcile_report"]},
+                  "status": {"const": "REJECTED"},
+                  "error": {"$ref": "evidence-types.v1.json#/$defs/error"}
+                },
+                "required": ["action", "status", "error"],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 4
+        },
+        "before": {"$ref": "evidence-types.v1.json#/$defs/board"},
+        "after": {"$ref": "evidence-types.v1.json#/$defs/board"},
+        "journal": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sequence": {"type": "integer"},
+              "phase": {"const": "OUTCOME"},
+              "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+              "receipt_sha256": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+            },
+            "required": ["sequence", "phase", "operation_id", "receipt_sha256"],
+            "additionalProperties": false
+          },
+          "maxItems": 1
+        },
+        "reports": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
+              "content_base64": {"type": "string", "minLength": 1}
+            },
+            "required": ["sha256"],
+            "additionalProperties": false
+          },
+          "minItems": 0
+        },
+        "reporting": {
+          "type": "object",
+          "properties": {
+            "native_write": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "native_readback": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "target_connectivity": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "protected_geometry": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "native_drc": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "required_rule_coverage": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "save_reload": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "release_acceptance": {"enum": ["BLOCKED", "INCOMPLETE"]}
+          },
+          "required": [
+            "native_write",
+            "native_readback",
+            "target_connectivity",
+            "protected_geometry",
+            "native_drc",
+            "required_rule_coverage",
+            "save_reload",
+            "release_acceptance"
+          ],
+          "additionalProperties": false
+        },
+        "redacted": {"const": false}
+      },
+      "required": [
+        "job_id",
+        "job_sha256",
+        "backend",
+        "executor_version",
+        "upstream_pin",
+        "ping",
+        "status",
+        "steps",
+        "journal",
+        "reports",
+        "reporting",
+        "redacted"
+      ],
+      "additionalProperties": false
+    },
+    "step-capture-redacted": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "capture"},
+        "status": {"const": "CAPTURED"},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-capture"}
+      },
+      "required": ["action", "status", "receipt"],
+      "additionalProperties": false
+    },
+    "step-capture-stopped-redacted": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "capture"},
+        "status": {"enum": ["REJECTED", "IN_DOUBT"]},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-capture-stopped"},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "error": {"$ref": "evidence-types.v1.json#/$defs/error"}
+      },
+      "required": ["action", "status"],
+      "additionalProperties": false
+    },
+    "step-compile-redacted": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "compile"},
+        "status": {"const": "COMPILED"},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-capture"}
+      },
+      "required": ["action", "status", "receipt"],
+      "additionalProperties": false
+    },
+    "step-compile-stopped-redacted": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "compile"},
+        "status": {"enum": ["REJECTED", "IN_DOUBT"]},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-capture-stopped"},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "error": {"$ref": "evidence-types.v1.json#/$defs/error"}
+      },
+      "required": ["action", "status"],
+      "additionalProperties": false
+    },
+    "step-apply-patch-redacted": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "apply_patch"},
+        "status": {"const": "ACCEPTED"},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-apply-patch-redacted"}
+      },
+      "required": ["action", "status", "receipt"],
+      "additionalProperties": false
+    },
+    "step-apply-patch-fixture-redacted": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "apply_patch"},
+        "status": {"const": "APPLIED_UNVERIFIED"},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-apply-patch-fixture-redacted"}
+      },
+      "required": ["action", "status", "receipt"],
+      "additionalProperties": false
+    },
+    "step-apply-patch-stopped-redacted": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "apply_patch"},
+        "status": {"enum": ["REJECTED", "IN_DOUBT", "READBACK_VERIFIED"]},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-apply-patch-stopped-redacted"},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "error": {"$ref": "evidence-types.v1.json#/$defs/error"}
+      },
+      "required": ["action", "status"],
+      "additionalProperties": false
+    },
+    "step-verify-redacted": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "verify"},
+        "status": {"const": "NATIVE_CHECKED"},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-verify"}
+      },
+      "required": ["action", "status", "receipt"],
+      "additionalProperties": false
+    },
+    "step-verify-stopped-redacted": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "verify"},
+        "status": {"enum": ["REJECTED", "IN_DOUBT", "READBACK_VERIFIED"]},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-verify-stopped"},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "error": {"$ref": "evidence-types.v1.json#/$defs/error"}
+      },
+      "required": ["action", "status"],
+      "additionalProperties": false
+    },
+    "step-drc-redacted": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "drc"},
+        "status": {"const": "NATIVE_CHECKED"},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-drc"}
+      },
+      "required": ["action", "status", "receipt"],
+      "additionalProperties": false
+    },
+    "step-drc-stopped-redacted": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "drc"},
+        "status": {"enum": ["REJECTED", "IN_DOUBT"]},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-drc-stopped"},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "error": {"$ref": "evidence-types.v1.json#/$defs/error"}
+      },
+      "required": ["action", "status"],
+      "additionalProperties": false
+    },
+    "step-save-redacted": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "save"},
+        "status": {"const": "SAVED"},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-save-redacted"},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"}
+      },
+      "required": ["action", "status", "receipt", "checks"],
+      "additionalProperties": false
+    },
+    "step-save-stopped-redacted": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "save"},
+        "status": {"enum": ["REJECTED", "IN_DOUBT"]},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-save-stopped-redacted"},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "error": {"$ref": "evidence-types.v1.json#/$defs/error"}
+      },
+      "required": ["action", "status"],
+      "additionalProperties": false
+    },
+    "step-reopen-redacted": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "reopen"},
+        "status": {"const": "REOPEN_VERIFIED"},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-reopen-redacted"},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"}
+      },
+      "required": ["action", "status", "receipt", "checks"],
+      "additionalProperties": false
+    },
+    "step-reopen-stopped-redacted": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "reopen"},
+        "status": {"enum": ["REJECTED", "IN_DOUBT"]},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-reopen-stopped-redacted"},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "error": {"$ref": "evidence-types.v1.json#/$defs/error"}
+      },
+      "required": ["action", "status"],
+      "additionalProperties": false
+    },
+    "step-reconcile-report-redacted": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "reconcile_report"},
+        "status": {"const": "REPORTED"},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-reconcile-report"}
+      },
+      "required": ["action", "status", "receipt"],
+      "additionalProperties": false
+    },
+    "step-reconcile-report-stopped-redacted": {
+      "type": "object",
+      "properties": {
+        "action": {"const": "reconcile_report"},
+        "status": {"enum": ["REJECTED", "IN_DOUBT"]},
+        "receipt": {"$ref": "evidence-types.v1.json#/$defs/receipt-capture-stopped"},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "error": {"$ref": "evidence-types.v1.json#/$defs/error"}
+      },
+      "required": ["action", "status"],
+      "additionalProperties": false
+    },
+    "redacted-native-payload": {
+      "type": "object",
+      "properties": {
+        "job_id": {"$ref": "common.json#/$defs/operation-id"},
+        "job_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "executor_version": {"type": "string", "minLength": 1},
+        "upstream_pin": {
+          "type": "object",
+          "properties": {
+            "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+            "script_version": {"type": "string", "minLength": 1},
+            "protocol_version": {"type": "integer"}
+          },
+          "required": ["commit", "script_version", "protocol_version"],
+          "additionalProperties": false
+        },
+        "ping": {
+          "oneOf": [
+            {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+            {
+              "type": "object",
+              "properties": {
+                "protocol_version": {"type": "integer"},
+                "altium_version": {"type": "string"},
+                "script_version": {"type": "string"}
+              },
+              "required": ["protocol_version", "altium_version", "script_version"],
+              "additionalProperties": false
+            }
+          ]
+        },
+        "status": {"enum": ["COMPLETED", "STOPPED", "IN_DOUBT"]},
+        "steps": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {"$ref": "evidence-types.v1.json#/$defs/step-capture-redacted"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-capture-stopped-redacted"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-compile-redacted"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-compile-stopped-redacted"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-apply-patch-redacted"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-apply-patch-stopped-redacted"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-verify-redacted"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-verify-stopped-redacted"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-drc-redacted"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-drc-stopped-redacted"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-save-redacted"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-save-stopped-redacted"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-reopen-redacted"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-reopen-stopped-redacted"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-reconcile-report-redacted"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-reconcile-report-stopped-redacted"}
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 8
+        },
+        "before": {"$ref": "evidence-types.v1.json#/$defs/summary"},
+        "after": {"$ref": "evidence-types.v1.json#/$defs/summary"},
+        "journal": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "sequence": {"type": "integer"},
+                  "phase": {"const": "JOB_REQUEST"},
+                  "job_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "job_sha256": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                },
+                "required": ["sequence", "phase", "job_id", "job_sha256"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "sequence": {"type": "integer"},
+                  "phase": {"const": "JOB_STEP"},
+                  "job_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "step_sha256": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                },
+                "required": ["sequence", "phase", "job_id", "step_sha256"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "REQUEST"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "action": {"const": "patch"},
+                  "payload": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+                  "board_digest": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+                  "patch_sha256": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                },
+                "required": ["phase", "sequence", "operation_id", "action", "payload", "board_digest", "patch_sha256"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "REQUEST"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "action": {"const": "verify"},
+                  "payload": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+                  "board_digest": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                },
+                "required": ["phase", "sequence", "operation_id", "action", "payload", "board_digest"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "REQUEST"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "action": {"const": "drc"},
+                  "payload": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+                  "board_digest": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                },
+                "required": ["phase", "sequence", "operation_id", "action", "payload", "board_digest"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "REQUEST"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "action": {"const": "save"},
+                  "payload": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+                  "board_digest": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                },
+                "required": ["phase", "sequence", "operation_id", "action", "payload", "board_digest"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "REQUEST"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "action": {"const": "reopen"},
+                  "payload": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+                  "board_digest": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                },
+                "required": ["phase", "sequence", "operation_id", "action", "payload", "board_digest"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "CHECKPOINT_REQUEST"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"}
+                },
+                "required": ["phase", "sequence", "operation_id"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "PREPARED"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"}
+                },
+                "required": ["phase", "sequence", "operation_id"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "BASELINE_CHECKS"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"}
+                },
+                "required": ["phase", "sequence", "operation_id"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "STEP_PREPARED"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "index": {"type": "integer"},
+                  "step_sha256": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                },
+                "required": ["phase", "sequence", "operation_id", "index", "step_sha256"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "STEP_VERIFIED"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "index": {"type": "integer"},
+                  "board_digest": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                },
+                "required": ["phase", "sequence", "operation_id", "index", "board_digest"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "READBACK_VERIFIED"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "board_digest": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                },
+                "required": ["phase", "sequence", "operation_id", "board_digest"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "CHECK_REPORT"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"}
+                },
+                "required": ["phase", "sequence", "operation_id"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "NATIVE_CHECKED"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"}
+                },
+                "required": ["phase", "sequence", "operation_id"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "ACCEPTED"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"}
+                },
+                "required": ["phase", "sequence", "operation_id"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "OUTCOME"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "receipt_sha256": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                },
+                "required": ["phase", "sequence", "operation_id", "receipt_sha256"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "OUTCOME"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "receipt_sha256": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+                  "board_digest": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                },
+                "required": ["phase", "sequence", "operation_id", "receipt_sha256", "board_digest"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "SENT"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "index": {"type": "integer"}
+                },
+                "required": ["phase", "sequence", "operation_id", "index"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "SENT"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "stage": {"enum": ["save", "close", "open", "activate"]}
+                },
+                "required": ["phase", "sequence", "operation_id", "stage"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "ACK"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "index": {"type": "integer"}
+                },
+                "required": ["phase", "sequence", "operation_id", "index"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "phase": {"const": "ACK"},
+                  "sequence": {"type": "integer"},
+                  "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+                  "stage": {"const": "save"}
+                },
+                "required": ["phase", "sequence", "operation_id", "stage"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "reports": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
+              "content_base64": {"type": "string", "minLength": 1}
+            },
+            "required": ["sha256"],
+            "additionalProperties": false
+          },
+          "minItems": 0
+        },
+        "reporting": {
+          "type": "object",
+          "properties": {
+            "native_write": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "native_readback": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "target_connectivity": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "protected_geometry": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "native_drc": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "required_rule_coverage": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "save_reload": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "release_acceptance": {"enum": ["BLOCKED", "INCOMPLETE"]}
+          },
+          "required": [
+            "native_write",
+            "native_readback",
+            "target_connectivity",
+            "protected_geometry",
+            "native_drc",
+            "required_rule_coverage",
+            "save_reload",
+            "release_acceptance"
+          ],
+          "additionalProperties": false
+        },
+        "redacted": {"const": true}
+      },
+      "required": [
+        "job_id",
+        "job_sha256",
+        "backend",
+        "executor_version",
+        "upstream_pin",
+        "ping",
+        "status",
+        "steps",
+        "journal",
+        "reports",
+        "reporting",
+        "redacted"
+      ],
+      "additionalProperties": false
+    },
+    "redacted-fixture-payload": {
+      "type": "object",
+      "properties": {
+        "job_id": {"$ref": "common.json#/$defs/operation-id"},
+        "job_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
+        "backend": {"const": "fixture"},
+        "executor_version": {"type": "string", "minLength": 1},
+        "upstream_pin": {
+          "type": "object",
+          "properties": {
+            "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$"},
+            "script_version": {"type": "string", "minLength": 1},
+            "protocol_version": {"type": "integer"}
+          },
+          "required": ["commit", "script_version", "protocol_version"],
+          "additionalProperties": false
+        },
+        "ping": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+        "status": {"enum": ["COMPLETED", "STOPPED", "IN_DOUBT"]},
+        "steps": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {"$ref": "evidence-types.v1.json#/$defs/step-capture-redacted"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-compile-redacted"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-apply-patch-fixture-redacted"},
+              {"$ref": "evidence-types.v1.json#/$defs/step-reconcile-report-redacted"},
+              {
+                "type": "object",
+                "properties": {
+                  "action": {"enum": ["apply_patch", "capture", "compile", "reconcile_report"]},
+                  "status": {"const": "REJECTED"},
+                  "error": {"$ref": "evidence-types.v1.json#/$defs/error"}
+                },
+                "required": ["action", "status", "error"],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 4
+        },
+        "before": {"$ref": "evidence-types.v1.json#/$defs/summary"},
+        "after": {"$ref": "evidence-types.v1.json#/$defs/summary"},
+        "journal": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sequence": {"type": "integer"},
+              "phase": {"const": "OUTCOME"},
+              "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+              "receipt_sha256": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+            },
+            "required": ["sequence", "phase", "operation_id", "receipt_sha256"],
+            "additionalProperties": false
+          },
+          "maxItems": 1
+        },
+        "reports": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
+              "content_base64": {"type": "string", "minLength": 1}
+            },
+            "required": ["sha256"],
+            "additionalProperties": false
+          },
+          "minItems": 0
+        },
+        "reporting": {
+          "type": "object",
+          "properties": {
+            "native_write": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "native_readback": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "target_connectivity": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "protected_geometry": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "native_drc": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "required_rule_coverage": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "save_reload": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+            "release_acceptance": {"enum": ["BLOCKED", "INCOMPLETE"]}
+          },
+          "required": [
+            "native_write",
+            "native_readback",
+            "target_connectivity",
+            "protected_geometry",
+            "native_drc",
+            "required_rule_coverage",
+            "save_reload",
+            "release_acceptance"
+          ],
+          "additionalProperties": false
+        },
+        "redacted": {"const": true}
+      },
+      "required": [
+        "job_id",
+        "job_sha256",
+        "backend",
+        "executor_version",
+        "upstream_pin",
+        "ping",
+        "status",
+        "steps",
+        "journal",
+        "reports",
+        "reporting",
+        "redacted"
+      ],
+      "additionalProperties": false
+    },
+    "receipt-capture": {
+      "type": "object",
+      "properties": {
+        "schema": {"const": "eda-ai-agent.receipt.v1"},
+        "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+        "backend": {"enum": ["fixture", "native", "contract_fake"]},
+        "payload_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "ok": {"type": "boolean"},
+        "status": {"const": "PRECHECKED"},
+        "after_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"}
+      },
+      "required": ["schema", "operation_id", "backend", "payload_fingerprint", "ok", "status", "after_fingerprint", "checks"],
+      "additionalProperties": false
+    },
+    "receipt-capture-stopped": {
+      "type": "object",
+      "properties": {
+        "schema": {"const": "eda-ai-agent.receipt.v1"},
+        "backend": {"enum": ["fixture", "native", "contract_fake"]},
+        "status": {"enum": ["REJECTED", "IN_DOUBT"]},
+        "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+        "payload_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "ok": {"type": "boolean"},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"}
+      },
+      "required": ["schema", "operation_id", "backend", "payload_fingerprint", "ok", "status"],
+      "additionalProperties": false
+    },
+    "receipt-apply-patch": {
+      "type": "object",
+      "properties": {
+        "schema": {"const": "eda-ai-agent.receipt.v1"},
+        "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+        "backend": {"enum": ["native", "contract_fake"]},
+        "payload_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "ok": {"type": "boolean"},
+        "status": {"const": "ACCEPTED"},
+        "before_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "after_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "checkpoint_id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "replayed": {"const": false}
+      },
+      "required": [
+        "schema",
+        "operation_id",
+        "backend",
+        "payload_fingerprint",
+        "ok",
+        "status",
+        "before_fingerprint",
+        "after_fingerprint",
+        "checks",
+        "checkpoint_id",
+        "replayed"
+      ],
+      "additionalProperties": false
+    },
+    "receipt-apply-patch-fixture": {
+      "type": "object",
+      "properties": {
+        "schema": {"const": "eda-ai-agent.receipt.v1"},
+        "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+        "backend": {"const": "fixture"},
+        "payload_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "ok": {"type": "boolean"},
+        "status": {"const": "APPLIED_UNVERIFIED"},
+        "before_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "after_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "checkpoint_id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "replayed": {"type": "boolean"},
+        "effect_current": {"type": "boolean"}
+      },
+      "required": [
+        "schema",
+        "operation_id",
+        "backend",
+        "payload_fingerprint",
+        "ok",
+        "status",
+        "before_fingerprint",
+        "after_fingerprint",
+        "checks",
+        "checkpoint_id",
+        "replayed",
+        "effect_current"
+      ],
+      "additionalProperties": false
+    },
+    "receipt-apply-patch-stopped": {
+      "type": "object",
+      "properties": {
+        "schema": {"const": "eda-ai-agent.receipt.v1"},
+        "backend": {"enum": ["fixture", "native", "contract_fake"]},
+        "status": {"enum": ["REJECTED", "IN_DOUBT", "READBACK_VERIFIED"]},
+        "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+        "payload_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "ok": {"type": "boolean"},
+        "before_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "after_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "checkpoint_id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "replayed": {"const": false}
+      },
+      "required": ["schema", "operation_id", "backend", "payload_fingerprint", "ok", "status"],
+      "additionalProperties": false
+    },
+    "receipt-verify": {
+      "type": "object",
+      "properties": {
+        "schema": {"const": "eda-ai-agent.receipt.v1"},
+        "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+        "backend": {"enum": ["native", "contract_fake"]},
+        "payload_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "ok": {"type": "boolean"},
+        "status": {"const": "NATIVE_CHECKED"},
+        "after_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "replayed": {"const": false}
+      },
+      "required": [
+        "schema",
+        "operation_id",
+        "backend",
+        "payload_fingerprint",
+        "ok",
+        "status",
+        "after_fingerprint",
+        "checks",
+        "replayed"
+      ],
+      "additionalProperties": false
+    },
+    "receipt-verify-stopped": {
+      "type": "object",
+      "properties": {
+        "schema": {"const": "eda-ai-agent.receipt.v1"},
+        "backend": {"enum": ["fixture", "native", "contract_fake"]},
+        "status": {"enum": ["REJECTED", "IN_DOUBT", "READBACK_VERIFIED"]},
+        "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+        "payload_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "ok": {"type": "boolean"},
+        "after_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "replayed": {"const": false}
+      },
+      "required": ["schema", "operation_id", "backend", "payload_fingerprint", "ok", "status"],
+      "additionalProperties": false
+    },
+    "receipt-drc": {
+      "type": "object",
+      "properties": {
+        "schema": {"const": "eda-ai-agent.receipt.v1"},
+        "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+        "backend": {"enum": ["native", "contract_fake"]},
+        "payload_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "ok": {"type": "boolean"},
+        "status": {"const": "NATIVE_CHECKED"},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "replayed": {"const": false}
+      },
+      "required": ["schema", "operation_id", "backend", "payload_fingerprint", "ok", "status", "checks", "replayed"],
+      "additionalProperties": false
+    },
+    "receipt-drc-stopped": {
+      "type": "object",
+      "properties": {
+        "schema": {"const": "eda-ai-agent.receipt.v1"},
+        "backend": {"enum": ["fixture", "native", "contract_fake"]},
+        "status": {"enum": ["REJECTED", "IN_DOUBT"]},
+        "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+        "payload_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "ok": {"type": "boolean"},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "replayed": {"const": false}
+      },
+      "required": ["schema", "operation_id", "backend", "payload_fingerprint", "ok", "status"],
+      "additionalProperties": false
+    },
+    "receipt-save": {
+      "type": "object",
+      "properties": {
+        "schema": {"const": "eda-ai-agent.receipt.v1"},
+        "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+        "backend": {"enum": ["native", "contract_fake"]},
+        "payload_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "ok": {"type": "boolean"},
+        "status": {"const": "SAVED"},
+        "before_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "checkpoint_id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "replayed": {"const": false}
+      },
+      "required": [
+        "schema",
+        "operation_id",
+        "backend",
+        "payload_fingerprint",
+        "ok",
+        "status",
+        "before_fingerprint",
+        "checkpoint_id",
+        "replayed"
+      ],
+      "additionalProperties": false
+    },
+    "receipt-save-stopped": {
+      "type": "object",
+      "properties": {
+        "schema": {"const": "eda-ai-agent.receipt.v1"},
+        "backend": {"enum": ["fixture", "native", "contract_fake"]},
+        "status": {"enum": ["REJECTED", "IN_DOUBT"]},
+        "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+        "payload_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "ok": {"type": "boolean"},
+        "before_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "checkpoint_id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "replayed": {"const": false}
+      },
+      "required": ["schema", "operation_id", "backend", "payload_fingerprint", "ok", "status"],
+      "additionalProperties": false
+    },
+    "receipt-reopen": {
+      "type": "object",
+      "properties": {
+        "schema": {"const": "eda-ai-agent.receipt.v1"},
+        "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+        "backend": {"enum": ["native", "contract_fake"]},
+        "payload_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "ok": {"type": "boolean"},
+        "status": {"const": "REOPEN_VERIFIED"},
+        "before_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "after_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "checkpoint_id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "replayed": {"const": false}
+      },
+      "required": [
+        "schema",
+        "operation_id",
+        "backend",
+        "payload_fingerprint",
+        "ok",
+        "status",
+        "before_fingerprint",
+        "after_fingerprint",
+        "checkpoint_id",
+        "replayed"
+      ],
+      "additionalProperties": false
+    },
+    "receipt-reopen-stopped": {
+      "type": "object",
+      "properties": {
+        "schema": {"const": "eda-ai-agent.receipt.v1"},
+        "backend": {"enum": ["fixture", "native", "contract_fake"]},
+        "status": {"enum": ["REJECTED", "IN_DOUBT"]},
+        "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+        "payload_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "ok": {"type": "boolean"},
+        "before_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "after_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "checkpoint_id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "replayed": {"const": false}
+      },
+      "required": ["schema", "operation_id", "backend", "payload_fingerprint", "ok", "status"],
+      "additionalProperties": false
+    },
+    "receipt-reconcile-report": {
+      "type": "object",
+      "properties": {
+        "schema": {"const": "eda-ai-agent.receipt.v1"},
+        "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+        "backend": {"enum": ["fixture", "native", "contract_fake"]},
+        "payload_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "ok": {"type": "boolean"},
+        "status": {"const": "ACCEPTED"},
+        "after_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"}
+      },
+      "required": ["schema", "operation_id", "backend", "payload_fingerprint", "ok", "status", "after_fingerprint", "checks"],
+      "additionalProperties": false
+    },
+    "receipt-apply-patch-redacted": {
+      "type": "object",
+      "properties": {
+        "schema": {"const": "eda-ai-agent.receipt.v1"},
+        "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+        "backend": {"enum": ["native", "contract_fake"]},
+        "payload_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "ok": {"type": "boolean"},
+        "status": {"const": "ACCEPTED"},
+        "before_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "after_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "replayed": {"const": false}
+      },
+      "required": [
+        "schema",
+        "operation_id",
+        "backend",
+        "payload_fingerprint",
+        "ok",
+        "status",
+        "before_fingerprint",
+        "after_fingerprint",
+        "checks",
+        "replayed"
+      ],
+      "additionalProperties": false
+    },
+    "receipt-apply-patch-fixture-redacted": {
+      "type": "object",
+      "properties": {
+        "schema": {"const": "eda-ai-agent.receipt.v1"},
+        "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+        "backend": {"const": "fixture"},
+        "payload_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "ok": {"type": "boolean"},
+        "status": {"const": "APPLIED_UNVERIFIED"},
+        "before_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "after_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "replayed": {"type": "boolean"},
+        "effect_current": {"type": "boolean"}
+      },
+      "required": [
+        "schema",
+        "operation_id",
+        "backend",
+        "payload_fingerprint",
+        "ok",
+        "status",
+        "before_fingerprint",
+        "after_fingerprint",
+        "checks",
+        "replayed",
+        "effect_current"
+      ],
+      "additionalProperties": false
+    },
+    "receipt-apply-patch-stopped-redacted": {
+      "type": "object",
+      "properties": {
+        "schema": {"const": "eda-ai-agent.receipt.v1"},
+        "backend": {"enum": ["fixture", "native", "contract_fake"]},
+        "status": {"enum": ["REJECTED", "IN_DOUBT", "READBACK_VERIFIED"]},
+        "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+        "payload_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "ok": {"type": "boolean"},
+        "before_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "after_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "replayed": {"const": false}
+      },
+      "required": ["schema", "operation_id", "backend", "payload_fingerprint", "ok", "status"],
+      "additionalProperties": false
+    },
+    "receipt-save-redacted": {
+      "type": "object",
+      "properties": {
+        "schema": {"const": "eda-ai-agent.receipt.v1"},
+        "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+        "backend": {"enum": ["native", "contract_fake"]},
+        "payload_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "ok": {"type": "boolean"},
+        "status": {"const": "SAVED"},
+        "before_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "replayed": {"const": false}
+      },
+      "required": [
+        "schema",
+        "operation_id",
+        "backend",
+        "payload_fingerprint",
+        "ok",
+        "status",
+        "before_fingerprint",
+        "replayed"
+      ],
+      "additionalProperties": false
+    },
+    "receipt-save-stopped-redacted": {
+      "type": "object",
+      "properties": {
+        "schema": {"const": "eda-ai-agent.receipt.v1"},
+        "backend": {"enum": ["fixture", "native", "contract_fake"]},
+        "status": {"enum": ["REJECTED", "IN_DOUBT"]},
+        "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+        "payload_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "ok": {"type": "boolean"},
+        "before_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "replayed": {"const": false}
+      },
+      "required": ["schema", "operation_id", "backend", "payload_fingerprint", "ok", "status"],
+      "additionalProperties": false
+    },
+    "receipt-reopen-redacted": {
+      "type": "object",
+      "properties": {
+        "schema": {"const": "eda-ai-agent.receipt.v1"},
+        "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+        "backend": {"enum": ["native", "contract_fake"]},
+        "payload_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "ok": {"type": "boolean"},
+        "status": {"const": "REOPEN_VERIFIED"},
+        "before_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "after_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "replayed": {"const": false}
+      },
+      "required": [
+        "schema",
+        "operation_id",
+        "backend",
+        "payload_fingerprint",
+        "ok",
+        "status",
+        "before_fingerprint",
+        "after_fingerprint",
+        "replayed"
+      ],
+      "additionalProperties": false
+    },
+    "receipt-reopen-stopped-redacted": {
+      "type": "object",
+      "properties": {
+        "schema": {"const": "eda-ai-agent.receipt.v1"},
+        "backend": {"enum": ["fixture", "native", "contract_fake"]},
+        "status": {"enum": ["REJECTED", "IN_DOUBT"]},
+        "operation_id": {"$ref": "common.json#/$defs/operation-id"},
+        "payload_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "ok": {"type": "boolean"},
+        "before_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "after_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "replayed": {"const": false}
+      },
+      "required": ["schema", "operation_id", "backend", "payload_fingerprint", "ok", "status"],
+      "additionalProperties": false
+    }
+  }
+}

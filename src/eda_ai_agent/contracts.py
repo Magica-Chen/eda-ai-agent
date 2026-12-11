@@ -12,6 +12,7 @@ from functools import cache
 from importlib.resources import files
 from pathlib import Path
 
+from .storage import strict_loads
 from .errors import EdaError, require
 
 
@@ -28,7 +29,7 @@ def schema(name):
         directory = Path(__file__).resolve().parents[2] / "schemas"
     path = directory.joinpath(name + ".json")
     if path.is_file():
-        return json.loads(path.read_text(encoding="utf-8"))
+        return strict_loads(path.read_text(encoding="utf-8"))
     definitions = schema("commands.v1")["$defs"]
     require(name in definitions, "INVALID_SCHEMA", "Unknown contract identifier", schema=name)
     return definitions[name]
@@ -42,6 +43,7 @@ def _matches(value, spec):
         return False
 
 
+@cache
 def resolve_ref(ref):
     filename, _, fragment = ref.partition("#")
     target = schema(filename.removesuffix(".json"))
@@ -105,9 +107,16 @@ def _check(v, spec, path):
         check(set(spec.get("required", ())) <= v.keys(), "missing required fields")
         check(len(v) >= spec.get("minProperties", 0), "empty object")
         for key, value in v.items():
-            field = spec.get("properties", {}).get(key, spec.get("additionalProperties", True))
-            check(field is not False, f"unknown field {key}")
-            _check(value, field, f"{path}.{key}")
+            field = spec.get("properties", {}).get(key)
+            patterns = spec.get("patternProperties", {})
+            matches = [rule for pattern, rule in patterns.items() if re.search(pattern, key)] if patterns else ()
+            if field is None and not matches:
+                field = spec.get("additionalProperties", True)
+            if field is not None:
+                check(field is not False, f"unknown field {key}")
+                _check(value, field, f"{path}.{key}")
+            for rule in matches:
+                _check(value, rule, f"{path}.{key}")
     elif kind == "array":
         check(isinstance(v, list), "expected a list")
         check(spec.get("minItems", 0) <= len(v) <= spec.get("maxItems", len(v)), "invalid list length")

@@ -23,7 +23,7 @@ Stage B supplies actual native evidence and any corrective iterations.
 | A12 | Component placement and silkscreen operations | A05/A10 | No movement of protected parts; copper consequences handled, not ignored | Planned |
 | A13 | Library evidence and construction | A03/A06 | Symbol pin to footprint pad mapping; sources and pin 1 verified | Planned |
 | A14 | Pours, output jobs and deliverables | A10/A11 | Fresh fills, explicit save, output checksums and manifest | Planned |
-| A15 | Native job bundles and thin B executor | A06/A10 | Integrity, board/rule preconditions, bounded commands, durable receipts, no speculative continuation | Fixture replay implemented; native bundle executor planned |
+| A15 | Native job bundles and thin B executor | A06/A10 | Integrity, board/rule preconditions, bounded commands, durable receipts, no speculative continuation | Implemented offline with the contract fake; Machine B qualification NOT_RUN |
 | A16 | Optional authenticated A-to-B relay | A15 | Least privilege, authenticated client, local IPC only, no raw command endpoint | Planned, not a first offline-validation prerequisite |
 | A17 | Adversarial fixtures, replay and error injection | All affected modules | All promised features have success/refusal/interruption cases | Core fixture/probe suite implemented |
 | A18 | Packaging, pinned artifacts and operator documentation | A02/A03/A17 | Installable on clean A/B environments; dependency/license inventory; no customer data | Source/wheel starter and guides; full release packaging remains |

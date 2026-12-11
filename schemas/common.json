@@ -480,8 +480,14 @@
         "kind": {"type": "string", "minLength": 1, "pattern": "\\S"}
       },
       "required": ["kind"],
-      "if": {"type": "object", "not": {"type": "object", "required": ["address"]}},
-      "then": {"type": "object", "properties": {"editable": {"const": false}}, "required": ["editable"]},
+      "if": {
+        "type": "object", "properties": {"kind": {"type": "string"}, "editable": {"type": "boolean"}},
+        "additionalProperties": false
+      },
+      "then": {
+        "type": "object", "properties": {"kind": {"type": "string"}, "editable": {"const": false}},
+        "required": ["editable"], "additionalProperties": false
+      },
       "additionalProperties": false
     },
     "rect": {"type": "array", "items": {"type": "integer"}, "minItems": 4, "maxItems": 4},

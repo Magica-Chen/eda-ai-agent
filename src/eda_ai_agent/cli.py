@@ -11,7 +11,7 @@ from .capabilities import visible
 from .contracts import schema
 from .errors import EdaError, internal_error, require
 from .service import Service
-from .storage import atomic_json, read_json
+from .storage import atomic_json, read_json, strict_loads
 
 
 class Parser(argparse.ArgumentParser):
@@ -27,9 +27,16 @@ def host_options(p):
     p.add_argument("--board-path", default=argparse.SUPPRESS, help="Operator-selected native board")
 
 
+def hmac_options(p):
+    p.add_argument("--hmac-key", default=argparse.SUPPRESS, help="Operator-local shared key file")
+    p.add_argument("--require-hmac", action="store_true", default=argparse.SUPPRESS)
+
+
 def parser():
     root = Parser(prog="eda-ai-agent", allow_abbrev=False)
     root.add_argument("--workspace", default=".eda-ai-agent")
+    root.set_defaults(hmac_key=None, require_hmac=False)
+    hmac_options(root)
     host_options(root)
     groups = {(): root.add_subparsers(required=True)}
     for command in visible("cli"):
@@ -50,6 +57,8 @@ def parser():
                 type=int if spec.get("type") == "integer" else str,
                 metavar="FILE" if is_file else None,
             )
+        if command.name in ("bundle.native_export", "bundle.evidence_import", "bundle.export", "bundle.run"):
+            hmac_options(p)
         if command.output_field:
             p.add_argument("--out", help="Atomically write the result document to this path")
         if command.native_host or command.effect == "native_write":
@@ -60,6 +69,7 @@ def parser():
     for transport in ("mcp", "mcp-sdk"):
         p = groups[()].add_parser(transport)
         p.set_defaults(transport=transport)
+        hmac_options(p)
         host_options(p)
     return root
 
@@ -70,7 +80,7 @@ def arguments(args, command):
     if args.args is not None:
         require(not named, "INVALID_SCHEMA", "Use inline arguments or individual flags")
         try:
-            return json.loads(args.args, parse_constant=reject_constant)
+            return strict_loads(args.args)
         except ValueError as exc:
             raise EdaError("INVALID_SCHEMA", "Expected inline JSON arguments") from exc
     for key in named:
@@ -79,15 +89,11 @@ def arguments(args, command):
     return named
 
 
-def reject_constant(value):
-    raise ValueError(f"Invalid JSON constant {value}")
-
-
 def main(argv=None):
     try:
         args = parser().parse_args(argv)
         service = Service(
-            args.workspace,
+            args.workspace, hmac_key=args.hmac_key, require_hmac=args.require_hmac,
             upstream_checkout=getattr(args, "upstream_checkout", None),
             board_path=getattr(args, "board_path", None),
         )

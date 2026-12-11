@@ -14,7 +14,7 @@ from ..geometry import Solid, expand, half, near, point_segment, stroke, touches
 from ..shapes import pad_face, contour_face
 from .native_geometry import loop
 
-from ..storage import canonical
+from ..storage import canonical, strict_loads
 from .document_files import DocumentFiles
 import json
 import re
@@ -469,7 +469,7 @@ class FakeDocumentFiles(DocumentFiles):
         data = checkpoint.read_bytes()
         if hashlib.sha256(data).hexdigest() != expected:
             raise ValueError("Changed checkpoint")
-        self.store(board, json.loads(data))
+        self.store(board, strict_loads(data))
 
 
 def document_command(peer, wire, p):

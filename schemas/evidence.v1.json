@@ -1,0 +1,20 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eda-ai-agent.invalid/schemas/evidence.v1.json",
+  "type": "object",
+  "properties": {
+    "schema": {"const": "eda-ai-agent.evidence.v1"},
+    "payload": {
+      "oneOf": [
+        {"$ref": "evidence-types.v1.json#/$defs/full-native-payload"},
+        {"$ref": "evidence-types.v1.json#/$defs/full-fixture-payload"},
+        {"$ref": "evidence-types.v1.json#/$defs/redacted-native-payload"},
+        {"$ref": "evidence-types.v1.json#/$defs/redacted-fixture-payload"}
+      ]
+    },
+    "sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
+    "hmac_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64}
+  },
+  "required": ["schema", "payload", "sha256"],
+  "additionalProperties": false
+}

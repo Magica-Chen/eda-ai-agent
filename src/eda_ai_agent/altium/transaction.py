@@ -149,7 +149,20 @@ class Transactions:
         else:
             await release()
 
-    async def run(self, action, operation_id, *, break_lease=False, reason=None, **args):
+    @contextlib.contextmanager
+    def locked(self, *, writing_patch):
+        workspace = self.journal.directory.parent
+        lock = exclusive(workspace) if writing_patch and (workspace / "state.json").is_file() else contextlib.nullcontext()
+        with lock, self.journal.locked():
+            yield
+
+    async def run(self, action, operation_id, **args):
+        require(not (args.keys() & {"inspection", "expected_capture"}), "INVALID_SCHEMA", "Internal job context")
+        with self.locked(writing_patch=action == "patch"):
+            return await self._run_locked(action, operation_id, **args)
+
+    async def _run_locked(self, action, operation_id, *, inspection=None, expected_capture=None,
+                          break_lease=False, reason=None, **args):
         require(
             isinstance(operation_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,80}", operation_id),
             "INVALID_SCHEMA",
@@ -185,75 +198,71 @@ class Transactions:
         args = deepcopy(args)
         payload = digest(dict(action=action, **args))
         j = self.journal
+        operations = j.operations()
+        events = operations.get(operation_id, [])
+        if events:
+            require(
+                events[0]["backend"] == self.adapter.backend,
+                "BACKEND_MISMATCH",
+                "Recorded checkpoint and bound adapter have different provenance",
+            )
+        if events and not recovery:
+            require(
+                events[0]["payload"] == payload,
+                "IDEMPOTENCY_CONFLICT",
+                "ID bound to another request",
+            )
+        if recovery:
+            require(events, "OPERATION_NOT_FOUND", "Operation is absent from the bound document journal")
+        if events and events[-1]["phase"] == "OUTCOME":
+            outcome = events[-1]["result"]
+            if (
+                not recovery
+                or (action == "reconcile" and not blocked(events))
+                or (
+                    action in ("resolve", "restore")
+                    and outcome.get("classification")
+                    == {"resolve": "RESOLVED", "restore": "RESTORED"}[action]
+                )
+            ):
+                return {**outcome, "receipt": {**outcome["receipt"], "replayed": True}}
+        for ident, stream in operations.items():
+            if blocked(stream) and not (recovery and ident == operation_id):
+                raise EdaError(
+                    "DOCUMENT_IN_DOUBT",
+                    "Recover the outstanding document operation",
+                    operation_id=ident,
+                )
+        if action == "restore":
+            require(last(events, "PREPARED"), "NO_CHECKPOINT", "Operation has no verified checkpoint")
+            require(
+                not any(
+                    stream[0]["sequence"] > events[0]["sequence"]
+                    and stream[0]["action"] not in ("drc", "verify")
+                    for stream in operations.values()
+                ),
+                "STALE_CHECKPOINT",
+                "A newer document operation exists",
+            )
+        if action == "resolve":
+            require(blocked(events), "ALREADY_SETTLED", "Operation already has a definitive outcome")
         workspace = j.directory.parent
-        has_workspace = (workspace / "state.json").is_file()
-        lock = exclusive(workspace) if action == "patch" and has_workspace else contextlib.nullcontext()
-        with lock, j.locked():
-            operations = j.operations()
-            events = operations.get(operation_id, [])
-            if events:
-                require(
-                    events[0]["backend"] == self.adapter.backend,
-                    "BACKEND_MISMATCH",
-                    "Recorded checkpoint and bound adapter have different provenance",
-                )
-            if events and not recovery:
-                require(
-                    events[0]["payload"] == payload,
-                    "IDEMPOTENCY_CONFLICT",
-                    "ID bound to another request",
-                )
-            if recovery:
-                require(events, "OPERATION_NOT_FOUND", "Operation is absent from the bound document journal")
-            if events and events[-1]["phase"] == "OUTCOME":
-                outcome = events[-1]["result"]
-                if (
-                    not recovery
-                    or (action == "reconcile" and not blocked(events))
-                    or (
-                        action in ("resolve", "restore")
-                        and outcome.get("classification")
-                        == {"resolve": "RESOLVED", "restore": "RESTORED"}[action]
-                    )
-                ):
-                    return {**outcome, "receipt": {**outcome["receipt"], "replayed": True}}
-            for ident, stream in operations.items():
-                if blocked(stream) and not (recovery and ident == operation_id):
-                    raise EdaError(
-                        "DOCUMENT_IN_DOUBT",
-                        "Recover the outstanding document operation",
-                        operation_id=ident,
-                    )
-            if action == "restore":
-                require(last(events, "PREPARED"), "NO_CHECKPOINT", "Operation has no verified checkpoint")
-                require(
-                    not any(
-                        stream[0]["sequence"] > events[0]["sequence"]
-                        and stream[0]["action"] not in ("drc", "verify")
-                        for stream in operations.values()
-                    ),
-                    "STALE_CHECKPOINT",
-                    "A newer document operation exists",
-                )
+        if inspection is None and action == "patch" and (workspace / "state.json").is_file():
+            from ..service import Service
+            service = Service(workspace)
+            state = service._state()
+            if state.get("plans") and state["board"]["board_id"] == j.document["board_id"]:
+                inspection = service._inspection_options(state, args["patch"])
+        with j.lease(break_lease, reason) as stale_session:
             if action == "resolve":
-                require(blocked(events), "ALREADY_SETTLED", "Operation already has a definitive outcome")
-            inspection = None
-            if action == "patch" and has_workspace:
-                from ..service import Service
-                service = Service(workspace)
-                state = service._state()
-                if state.get("plans") and state["board"]["board_id"] == j.document["board_id"]:
-                    inspection = service._inspection_options(state, args["patch"])
-            with j.lease(break_lease, reason) as stale_session:
-                if action == "resolve":
-                    j.record("RESOLVE", operation_id=operation_id, reason=reason, board=self.path)
-                    return self.finish(events, "IN_DOUBT", classification="RESOLVED", reason=reason)
-                async with self.claim(stale_session, recovery):
-                    if action == "reconcile":
-                        return await self.reconcile(events)
-                    if action == "restore":
-                        return await self.restore(events, args["production_override"])
-                    return await self.start(action, operation_id, payload, args, inspection)
+                j.record("RESOLVE", operation_id=operation_id, reason=reason, board=self.path)
+                return self.finish(events, "IN_DOUBT", classification="RESOLVED", reason=reason)
+            async with self.claim(stale_session, recovery):
+                if action == "reconcile":
+                    return await self.reconcile(events)
+                if action == "restore":
+                    return await self.restore(events, args["production_override"])
+                return await self.start(action, operation_id, payload, args, inspection, expected_capture)
 
     def finish(self, events, status, *, result=None, **fields):
         first = events[0]
@@ -391,9 +400,13 @@ class Transactions:
         result["verification"]["patch_operation_id"] = args["patch_operation_id"]
         return result
 
-    async def start(self, action, ident, payload, args, inspection=None):
+    async def start(self, action, ident, payload, args, inspection=None, expected_capture=None):
         j = self.journal
         live = await self.observe()
+        if expected_capture is not None:
+            check_session(live["raw_geometry"]["session"], expected_capture["raw_geometry"]["session"])
+            require(live["rule_fingerprint"] == expected_capture["rule_fingerprint"], "STALE_CONSTRAINTS", "Job rules changed")
+            require(digest(live["board"]) == digest(expected_capture["board"]), "STALE_SNAPSHOT", "Job board changed")
         baseline = args.get("baseline", live)
         patch = args.get("patch")
         j.record(

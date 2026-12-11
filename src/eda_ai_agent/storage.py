@@ -17,11 +17,23 @@ def digest(value) -> str:
     return hashlib.sha256(canonical(value)).hexdigest()
 
 
-def read_json(path: str | Path):
+def strict_loads(data):
+    def unique_object(pairs):
+        obj = {}
+        for key, value in pairs:
+            if key in obj:
+                raise ValueError(f"Duplicate JSON key: {key}")
+            obj[key] = value
+        return obj
+
     def bad_number(value):
         raise ValueError(f"Non-finite JSON number: {value}")
+    return json.loads(data, object_pairs_hook=unique_object, parse_constant=bad_number)
+
+
+def read_json(path: str | Path):
     try:
-        return json.loads(Path(path).read_text(encoding="utf-8-sig"), parse_constant=bad_number)
+        return strict_loads(Path(path).read_text(encoding="utf-8-sig"))
     except (ValueError, OSError) as exc:
         raise EdaError("INVALID_FILE", str(exc), path=str(path)) from exc
 

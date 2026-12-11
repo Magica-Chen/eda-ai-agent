@@ -10,6 +10,7 @@
         "backend": {"const": "fixture"},
         "version": {"type": "string", "minLength": 1, "pattern": "\\S"},
         "board": {"$ref": "board.v2.json"},
+        "job": {"$ref": "job.v1.json"},
         "patch": {"$ref": "patch.v2.json"}
       },
       "required": ["backend", "version", "board", "patch"],

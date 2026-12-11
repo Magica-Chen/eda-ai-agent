@@ -9,6 +9,7 @@ import json
 import sys
 from . import __version__
 from .capabilities import visible
+from .storage import strict_loads
 from .errors import EdaError
 
 
@@ -93,7 +94,7 @@ def serve(service, reader=None, writer=None):
             # Close the connection rather than process a truncated request.
             print("MCP message too large", file=sys.stderr); break
         try:
-            msg = json.loads(line, parse_constant=lambda x: (_ for _ in ()).throw(ValueError(x)))
+            msg = strict_loads(line)
             response = protocol.dispatch(msg)
         except (ValueError, TypeError):
             response = {"jsonrpc": "2.0", "id": None, "error": {"code": -32700, "message": "Parse error"}}

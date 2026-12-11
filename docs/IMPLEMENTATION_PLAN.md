@@ -255,7 +255,7 @@ Exit gate B: the exact Altium version and bridge revision pass the agreed matrix
 
 ## 9. Two-machine execution modes
 
-**Default: offline exchange.** B captures observations; transfer them to A; the AI plans a bounded operation; transfer the job to B; B executes and returns evidence; A decides the next move. This is useful without SSH and without an AI installation on B. An offline executor must stop on unexpected results rather than fabricate the AI's next decision. The alpha's fixture replay bundles exercise transport integrity, not a complete native job format.
+**Default: offline exchange.** B captures observations; transfer them to A; the AI plans a bounded operation; transfer the job to B; B executes and returns evidence; A decides the next move. This is useful without SSH and without an AI installation on B. An offline executor must stop on unexpected results rather than fabricate the AI's next decision. The offline job and evidence contracts support fixture replay and bounded native execution. [Operator workflow](JOB_BUNDLES.md)
 
 **Later: authenticated live relay.** A's CLI/MCP client talks to B's thin host through an authorized SSH tunnel or authenticated endpoint. Keep DelphiScript IPC local to B. The AI stays on A and can react to real feedback interactively. Do not assume SSH is installed or expose an unauthenticated bridge port.
 

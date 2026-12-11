@@ -2,6 +2,96 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://eda-ai-agent.invalid/schemas/commands.v1.json",
   "$defs": {
+    "native-export.v1": {
+      "type": "object",
+      "properties": {
+        "job_id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "not": {
+            "type": "string",
+            "pattern": "[^A-Za-z0-9_-]"
+          }
+        },
+        "capture": {
+          "$ref": "normalized-capture.v1.json"
+        },
+        "patch": {
+          "$ref": "patch.v2.json"
+        },
+        "durability": {
+          "enum": [
+            "none",
+            "save",
+            "save_and_reopen"
+          ]
+        },
+        "connection_id": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "job_id",
+        "capture",
+        "patch"
+      ],
+      "additionalProperties": false
+    },
+    "job-result.v1": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "const": true
+        },
+        "job": {
+          "$ref": "job.v1.json"
+        }
+      },
+      "required": [
+        "ok",
+        "job"
+      ],
+      "additionalProperties": false
+    },
+    "evidence-import.v1": {
+      "type": "object",
+      "properties": {
+        "evidence": {
+          "$ref": "evidence.v1.json"
+        }
+      },
+      "required": [
+        "evidence"
+      ],
+      "additionalProperties": false
+    },
+    "evidence-import-result.v1": {
+      "type": "object",
+      "properties": {
+        "ok": {
+          "const": true
+        },
+        "job_id": {
+          "$ref": "common.json#/$defs/operation-id"
+        },
+        "status": {
+          "type": "string",
+          "minLength": 1
+        },
+        "advanced": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "ok",
+        "job_id",
+        "status",
+        "advanced"
+      ],
+      "additionalProperties": false
+    },
     "plan-create.v1": {
       "type": "object",
       "properties": {"plan": {"$ref": "plan.v1.json#/$defs/spec"}},

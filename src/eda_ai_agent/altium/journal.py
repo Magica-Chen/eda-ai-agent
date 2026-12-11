@@ -2,14 +2,13 @@
 
 import contextlib
 import datetime
-import json
 import ntpath
 import os
 import socket
 from pathlib import Path
 
 from ..errors import EdaError, require
-from ..storage import canonical, digest
+from ..storage import canonical, digest, strict_loads
 from .abi import board_path
 
 
@@ -119,7 +118,7 @@ class DocumentJournal:
             with self.path.open("rb") as journal:
                 for line in journal:
                     try:
-                        event = json.loads(line)
+                        event = strict_loads(line)
                         require(
                             line.endswith(b"\n")
                             and event["document"] == self.document

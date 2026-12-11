@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import importlib
-import json
 import subprocess
 import sys
 from dataclasses import dataclass
@@ -11,6 +10,7 @@ from importlib.resources import files
 from pathlib import Path
 
 from .document_files import DocumentFiles
+from ..storage import strict_loads
 from ..errors import EdaError, require
 
 
@@ -19,7 +19,7 @@ def load_pin():
         directory = files("eda_ai_agent.config")
     except ModuleNotFoundError:
         directory = Path(__file__).resolve().parents[3] / "config"
-    return json.loads(directory.joinpath("upstream-pin.json").read_text(encoding="utf-8"))
+    return strict_loads(directory.joinpath("upstream-pin.json").read_text(encoding="utf-8"))
 
 
 PIN = load_pin()

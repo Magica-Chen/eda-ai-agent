@@ -58,6 +58,18 @@ TYPES = {
 }
 
 
+# Raw capture keys and their pinned, argument-free read commands.
+CAPTURE_PROBES = {
+    "layer_info": "pcb.layer_info",
+    "stackup": "pcb.get_layer_stackup",
+    "design_rules": "pcb.get_design_rules",
+    "drill_pairs": "pcb.get_drill_pairs",
+    "differential_pairs": "pcb.get_differential_pairs",
+    "diff_pair_rules": "pcb.get_diff_pair_rules",
+    "room_rules": "pcb.get_room_rules",
+}
+
+
 def parse(verb, params, raw):
     # Application.pas:127-197 returns the array itself. Bridge envelope notes
     # preserve lists unchanged (altium_bridge.py:804-823).
@@ -120,6 +132,65 @@ def parse(verb, params, raw):
                 )
             records.append(record)
         fields["rows"] = records
+    return fields
+
+
+def parse_reply(key, params, raw, path):
+    """Validate one pinned response identically at dispatch and during offline replay."""
+    verb = ABI[key]
+    if isinstance(raw, dict) and (raw.get("success") is False or raw.get("error")):
+        error = raw.get("error")
+        raise EdaError(
+            "NATIVE_COMMAND_FAILED",
+            "Upstream refused native operation",
+            verb=verb.wire,
+            upstream_code=error.get("code") if isinstance(error, dict) else None,
+            upstream_details=raw,
+        )
+    if key == "application.ping":
+        require(
+            isinstance(raw, dict)
+            and all(
+                type(raw.get(k)) is type(PIN[k]) and raw[k] == PIN[k]
+                for k in ("script_version", "protocol_version")
+            ),
+            "VERSION_MISMATCH",
+            "Pinned script and protocol are required",
+            ping=raw,
+        )
+    try:
+        fields = parse(verb, params, raw)
+    except EdaError as exc:
+        if verb.effect == "write":
+            raise EdaError(
+                "IN_DOUBT", "Write returned an invalid acknowledgement", verb=verb.wire, raw=raw
+            ) from exc
+        raise
+    for field in ("board_path", "file_path", "board", "file", "open_board_path", "source", "document"):
+        if field in fields:
+            require(
+                same_path(fields[field], path),
+                "WRONG_DOCUMENT",
+                "Native reply names a different board",
+                field=field,
+                actual=fields[field],
+                expected=path,
+            )
+    if key == "pcb.save_copy_as":
+        require(
+            same_path(fields["target"], params["target_path"]),
+            "IN_DOUBT",
+            "Copy was acknowledged at a different destination",
+            raw=raw,
+            expected=params["target_path"],
+        )
+        if fields["written"] and fields["target_existed"]:
+            require(
+                same_path(fields["backup"], params["backup_path"]),
+                "IN_DOUBT",
+                "Copy was overwritten without the expected backup acknowledgement",
+                raw=raw,
+            )
     return fields
 
 
@@ -222,59 +293,7 @@ class AltiumAdapter:
             raw = reply.data
         except Exception as exc:
             raise native_failure(exc, verb.wire, verb.effect == "write") from exc
-        if isinstance(raw, dict) and (raw.get("success") is False or raw.get("error")):
-            error = raw.get("error")
-            raise EdaError(
-                "NATIVE_COMMAND_FAILED",
-                "Upstream refused native operation",
-                verb=verb.wire,
-                upstream_code=error.get("code") if isinstance(error, dict) else None,
-                upstream_details=raw,
-            )
-        if key == "application.ping":
-            require(
-                isinstance(raw, dict)
-                and all(
-                    type(raw.get(k)) is type(PIN[k]) and raw[k] == PIN[k]
-                    for k in ("script_version", "protocol_version")
-                ),
-                "VERSION_MISMATCH",
-                "Pinned script and protocol are required",
-                ping=raw,
-            )
-        try:
-            fields = parse(verb, params, raw)
-        except EdaError as exc:
-            if verb.effect == "write":
-                raise EdaError(
-                    "IN_DOUBT", "Write returned an invalid acknowledgement", verb=verb.wire, raw=raw
-                ) from exc
-            raise
-        for field in ("board_path", "file_path", "board", "file", "open_board_path", "source", "document"):
-            if field in fields:
-                require(
-                    same_path(fields[field], self._path),
-                    "WRONG_DOCUMENT",
-                    "Native reply names a different board",
-                    field=field,
-                    actual=fields[field],
-                    expected=self._path,
-                )
-        if key == "pcb.save_copy_as":
-            require(
-                same_path(fields["target"], params["target_path"]),
-                "IN_DOUBT",
-                "Copy was acknowledged at a different destination",
-                raw=raw,
-                expected=params["target_path"],
-            )
-            if fields["written"] and fields["target_existed"]:
-                require(
-                    same_path(fields["backup"], params["backup_path"]),
-                    "IN_DOUBT",
-                    "Copy was overwritten without the expected backup acknowledgement",
-                    raw=raw,
-                )
+        fields = parse_reply(key, params, raw, self._path)
         return Result(reply.backend, raw, fields)
 
     async def read_sections(self, sections, page=1500):
@@ -363,16 +382,8 @@ class AltiumAdapter:
                         break
                     offset += count
                 raw["rows"][kind] = pages
-            for name, read in (
-                ("layer_info", self.layer_info),
-                ("stackup", self.stackup),
-                ("design_rules", self.read_rules),
-                ("drill_pairs", self.drill_pairs),
-                ("differential_pairs", self.differential_pairs),
-                ("diff_pair_rules", self.diff_pair_rules),
-                ("room_rules", self.room_rules),
-            ):
-                raw[name] = (await read()).raw
+            for name, key in CAPTURE_PROBES.items():
+                raw[name] = (await self._dispatch(key)).raw
             raw["rule_properties"] = {}
             for rule in raw["design_rules"]["rules"]:
                 require(

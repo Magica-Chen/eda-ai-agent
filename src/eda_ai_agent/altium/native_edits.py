@@ -134,6 +134,10 @@ def check_target(kind, board, mutation, net, address=None):
 
 
 def compile_patch(patch, capture, session=None, *, inspection=None):
+    return compile_with_after(patch, capture, session, inspection=inspection)[0]
+
+
+def compile_with_after(patch, capture, session=None, *, inspection=None):
     require(
         isinstance(capture, dict) and isinstance(capture.get("raw_geometry"), dict),
         "CAPTURE_INCOMPLETE",
@@ -231,7 +235,7 @@ def compile_patch(patch, capture, session=None, *, inspection=None):
         session_instance=observed["instance"],
         steps=steps,
         native_drc="NOT_RUN",
-    )
+    ), after
 
 
 def geometry_fields(kind):
