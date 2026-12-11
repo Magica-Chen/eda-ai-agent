@@ -112,12 +112,21 @@
           "additionalProperties": false
         },
         "via_count": {"type": "integer", "minimum": 0},
+        "cost_model": {
+          "type": "object", "additionalProperties": false,
+          "properties": {
+            "axial": {"const": 1000}, "diagonal": {"const": 1414},
+            "bend": {"type": "integer", "minimum": 0}, "via": {"type": "integer", "minimum": 0}
+          }, "required": ["axial", "diagonal", "bend", "via"]
+        },
         "search_cost": {"type": "number"},
         "native_drc": {"const": "NOT_RUN"},
         "optimality_scope": {"type": "string", "minLength": 1, "pattern": "\\S"},
         "legacy_length_ratio": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2},
         "legacy_search_cost": {"type": "number"}
       },
+      "if": {"type": "object", "required": ["cost_model"]},
+      "then": {"type": "object", "required": ["search_cost"], "properties": {"search_cost": {"type": "integer", "minimum": 0}}},
       "required": [],
       "additionalProperties": false
     }

@@ -9,9 +9,9 @@ report for the actual test count; do not infer native qualification from it.
 | CLI JSON input/output and failure codes | Shared registry, inline arguments and atomic file output | Subprocess parity and error-envelope tests | Not applicable to editor semantics |
 | Versioned contract schemas and capability registry | Seven contracts, strict validation, CLI and MCP discovery | Schema agreement, refusals and exact-unit migration | NOT_RUN |
 | Board v2 fixture snapshot | Rich geometry, layer order, coverage, rule provenance | Shape, scope, identity and unit tests | Capture implemented, Machine B NOT_RUN |
-| Local A*/Dijkstra route proposal | Yes, bounded subset | Yes | Not qualified |
-| Yen alternatives / Prim topology | Generic graph helpers | Yes | Not integrated native routing |
-| Trace width/clearance/edge capsule checks | Restricted geometry | Yes | Not Altium DRC |
+| Local A*/Dijkstra route proposal | Integer octile costs, deterministic ties and expansion, heap and corridor budgets | 240 seeded A*/Dijkstra comparisons, candidate inspection and byte-for-byte replay | Not qualified |
+| Yen alternatives / Prim topology | Generic integer-weight helpers | Loopless alternatives and Euclidean MST edge ordering | Not integrated native routing |
+| Trace width/clearance/edge capsule checks | Exact squared-distance comparisons and half-unit radii | Sampled geometry oracle, exact tangencies and one-unit violations | Not Altium DRC |
 | Through vias in local search | Track layers and via spans authorized separately | Intermediate-layer blocker tested | NOT_RUN |
 | Guarded same-net replacement | Fixture track/via delete and create, deterministic candidate IDs | Old values, mutation budget and expected pad-pair delta | NOT_RUN |
 | Native patch compilation and execution | Guarded track/arc create, update, delete and replacement. Through-via creation with style and drill-pair evidence | Contract fake, including partial writes, unrelated changes and independent readback | NOT_RUN |
@@ -40,7 +40,7 @@ report for the actual test count; do not infer native qualification from it.
 
 ## Geometry limitations
 
-Board v2 preserves native integer coordinates or integer micrometres, together with pad stacks, arcs, cutouts, regions, fills, polygons and rule scopes. The fixture solver checks a narrower subset comprising rectangular outlines/keepouts, round pads, straight tracks and uniform through vias. Search terminals must align to the selected grid. Unsupported task geometry and mandatory rules produce explicit refusals. See [the contract formats](CONTRACTS.md), [native edit coverage](NATIVE_EDITS.md), [native verification](NATIVE_VERIFICATION.md) and [Machine B recovery](NATIVE_RECOVERY.md).
+Board v2 preserves native integer coordinates or integer micrometres, together with pad stacks, arcs, cutouts, regions, fills, polygons and rule scopes. The fixture solver checks a narrower subset comprising rectangular outlines/keepouts, round pads, straight tracks and uniform through vias. Search terminals must align to the selected grid. Unsupported task geometry and mandatory rules produce explicit refusals. See [the solver and budgets](SOLVER.md), [the contract formats](CONTRACTS.md), [native edit coverage](NATIVE_EDITS.md), [native verification](NATIVE_VERIFICATION.md) and [Machine B recovery](NATIVE_RECOVERY.md).
 
 The geometric connectivity model regards touching same-net copper on a shared
 layer as connected and supported vias/pads as joining their declared layers. It

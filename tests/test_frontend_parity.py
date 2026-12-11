@@ -145,6 +145,9 @@ def lifecycle(call, workspace):
     step("route.propose", {"task": {**task, "mode": "autoroute"}, "unknown_arg": 1}, "INVALID_SCHEMA")
     step("route.propose", {"task": task, "algorithm": "other"}, "UNSUPPORTED_ALGORITHM")
     step("route.propose", {"task": task, "max_expansions": 200001}, "BUDGET_EXCEEDED")
+    for budget in ("max_open_set", "max_corridor_cells"):
+        result = step("route.propose", {"task": task, budget: 1}, "SEARCH_BUDGET_EXHAUSTED")
+        assert result["error"]["details"]["budget_status"] == budget
     patch = step("route.propose", {"task": task})["candidate"]
     step("route.apply", {"patch": {**patch, "unknown": True}}, "UNSUPPORTED_PATCH_FIELD")
     step("route.preview", {"patch": {**patch, "base_fingerprint": "0" * 64}}, "STALE_SNAPSHOT")

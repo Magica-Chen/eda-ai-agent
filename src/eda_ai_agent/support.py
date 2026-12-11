@@ -1,6 +1,7 @@
 """Certify the projection into the existing capsule/rectangle fixture kernel."""
 
 from .errors import require
+from .geometry import half
 from .model import GROUPS, RULE_KINDS, excluded_rule_names, span_layers, stack_order
 
 
@@ -225,11 +226,10 @@ def kernel_board(board, task=None, *, native_edits=False):
                     )
                     and (len(occupied) == 1 or (set(occupied) == set(layers) and item.get("plated", True)))
                 )
-                # TODO(A08): use exact clearance predicates for half-unit pad and via radii.
                 projected = {
                     **item,
                     "layers": [layer for layer in occupied if layer not in non_signal],
-                    "radius": item["size_x"] / 2,
+                    "radius": half(item["size_x"]),
                 }
             elif group == "vias":
                 supported = item["span"] == through and (
@@ -240,7 +240,7 @@ def kernel_board(board, task=None, *, native_edits=False):
                         and all(s["diameter"] == item["diameter"] for s in item["stack"])
                     )
                 )
-                projected = {**item, "layers": signal_layers, "radius": item["diameter"] / 2}
+                projected = {**item, "layers": signal_layers, "radius": half(item["diameter"])}
             elif group == "keepouts":
                 supported = "rect" in item and set(item["restrictions"]) == {
                     "track",

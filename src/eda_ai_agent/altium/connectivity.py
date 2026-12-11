@@ -1,9 +1,11 @@
 """Bind physical walk results to the objects in a specific pinned capture."""
 
 from collections import Counter, defaultdict
+from fractions import Fraction
 from itertools import combinations
 from math import floor
 
+from ..geometry import half
 from ..errors import EdaError, require
 from .native_geometry import identified_records, pad_base, copper_base
 from .native_policy import arc_projection
@@ -23,14 +25,14 @@ def bounds(points, xpad=0, ypad=0):
 
 def object_box(kind, obj):
     if kind == "track":
-        return bounds([obj["a"], obj["b"]], obj["width"] / 2, obj["width"] / 2)
+        return bounds([obj["a"], obj["b"]], half(obj["width"]), half(obj["width"]))
     if kind == "arc":
         if (obj["end_angle"] - obj["start_angle"]) % 360:
-            return bounds(arc_projection(obj)["arc_extents"], obj["width"] / 2, obj["width"] / 2)
-        radius = obj["radius"] + obj["width"] / 2
+            return bounds(arc_projection(obj)["arc_extents"], half(obj["width"]), half(obj["width"]))
+        radius = obj["radius"] + half(obj["width"])
         return bounds([obj["center"]], radius, radius)
     if kind == "via":
-        radius = max([obj["diameter"], *(c["diameter"] for c in obj.get("stack", []))]) / 2
+        radius = half(max([obj["diameter"], *(c["diameter"] for c in obj.get("stack", []))]))
         return bounds([obj["at"]], radius, radius)
     if kind == "pad":
         if obj["rotation"] % 90 or any(c["shape"] == "custom" or any(c["offset"]) for c in obj["stack"]):
@@ -38,7 +40,7 @@ def object_box(kind, obj):
         sx, sy = (max(c[k] for c in obj["stack"]) for k in ("size_x", "size_y"))
         if obj["rotation"] % 180:
             sx, sy = sy, sx
-        return bounds([obj["at"]], sx / 2, sy / 2)
+        return bounds([obj["at"]], half(sx), half(sy))
     if kind == "fill" and obj["rotation"] == 0:
         return obj["rect"]
     if kind == "region" and all(p["kind"] == "line" for p in obj["contours"]["outer"]):
@@ -97,14 +99,14 @@ def map_object(row, object_index):
     index, unresolved = object_index
     coords = [row.get(k) for k in EDGES]
     known(all(type(n) in (int, float) and abs(n) < 2**31 for n in coords), "Malformed walk bounds")
-    coord = [round(v * 10000) for v in coords]
+    coord = [round(Fraction(str(v)) * 10000) for v in coords]
     key = row["kind"], row["net"], row["layer"].replace(" ", "").casefold()
     known(key not in unresolved, "Unresolved bounding rectangle in walk")
     masked = row["kind"] in ("pad", "via")
     left, bottom, right, top = coord
-    x = (left + right) / 2 if masked else left
+    x = (left + right) // 2 if masked else left
     candidates = (
-        item for bucket in range(floor(x) - 1, floor(x) + 2) for item in index.get((key, bucket), ())
+        item for bucket in range(x - 1, x + 2) for item in index.get((key, bucket), ())
     )
     if masked:
         # Utils.pas:2264-2268,2314-2318. Symmetric unoffset copper retains its centre
@@ -117,7 +119,9 @@ def map_object(row, object_index):
         known(len(matches) == 1, "Walk object has no unique center match")
         ident, (x0, y0, x1, y1) = matches[0]
         dx, dy = right - left - (x1 - x0), top - bottom - (y1 - y0)
-        known(dx == dy and dx >= -2, "Walk bounds do not show uniform mask expansion")
+        # PCB.pas:14721,14842-14847 emits four integer TCoordRect edges.
+        # Each rounded extent can differ by one TCoord from its ideal diameter.
+        known(abs(dx - dy) <= 2 and min(dx, dy) >= -2, "Walk bounds do not show uniform mask expansion")
         return ident
     matches = [ident for ident, box in candidates if all(abs(a - b) <= 1 for a, b in zip(coord, box))]
     known(len(matches) == 1, "Walk object has no unique geometry match")

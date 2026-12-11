@@ -49,7 +49,10 @@ one-shot seed policy is available.
 
 Permit A*/Dijkstra for a named bounded local task. Use Yen/Prim only as graph
 proposal helpers, not as evidence of PCB legality or electrical topology.
-Follow `references/algorithms.md` for limits.
+On a search refusal, read `budget_status`, `expanded_bounds`, `blockers` and
+`cheapest_frontier` before changing the task. If the queue emptied, use
+`closest_reached_cost` to see how close the search came. Follow
+`references/algorithms.md` for budget choices and replanning.
 
 Never modify design rules, netlist connectivity, board outline, protected signals
 or locked copper to make a task easier without new operator authority. Never

@@ -5,21 +5,27 @@ blind vias, pad stacks, teardrops, differential coupling, or SI/PI inference.
 """
 from __future__ import annotations
 import math
-from .errors import require
-
-EPS = 1e-7
+from fractions import Fraction
 
 
-def distance(a, b):
-    return math.hypot(a[0] - b[0], a[1] - b[1])
+def half(value):
+    return Fraction(value, 2) if value % 2 else value // 2
 
 
-def point_segment(p, a, b):
+def squared_distance(a, b):
+    return (a[0] - b[0]) ** 2 + (a[1] - b[1]) ** 2
+
+
+def point_segment_squared(p, a, b):
+    """Squared Euclidean distance. Clamp the dot product before dividing."""
     dx, dy = b[0] - a[0], b[1] - a[1]
-    if dx == dy == 0:
-        return distance(p, a)
-    t = max(0.0, min(1.0, ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / (dx * dx + dy * dy)))
-    return distance(p, (a[0] + t * dx, a[1] + t * dy))
+    length2 = dx * dx + dy * dy
+    dot = (p[0] - a[0]) * dx + (p[1] - a[1]) * dy
+    if dot <= 0:
+        return squared_distance(p, a)
+    if dot >= length2:
+        return squared_distance(p, b)
+    return Fraction(cross(a, b, p) ** 2, length2)
 
 
 def cross(a, b, p):
@@ -27,27 +33,48 @@ def cross(a, b, p):
 
 
 def intersects(a, b, c, d):
-    ca, cb, cc, cd = cross(a, b, c), cross(a, b, d), cross(c, d, a), cross(c, d, b)
-    if ((ca > EPS and cb < -EPS) or (ca < -EPS and cb > EPS)) and \
-       ((cc > EPS and cd < -EPS) or (cc < -EPS and cd > EPS)):
-        return True
-    return any(abs(v) <= EPS and point_segment(p, x, y) <= EPS
-               for v, p, x, y in ((ca, c, a, b), (cb, d, a, b), (cc, a, c, d), (cd, b, c, d)))
+    for axis in (0, 1):
+        if (max(a[axis], b[axis]) < min(c[axis], d[axis]) or
+                max(c[axis], d[axis]) < min(a[axis], b[axis])):
+            return False
+    return cross(a, b, c) * cross(a, b, d) <= 0 and cross(c, d, a) * cross(c, d, b) <= 0
+
+
+def segment_distance_squared(a, b, c, d):
+    if a[0] == b[0] and a[1] == b[1]:
+        return point_segment_squared(a, c, d)
+    if c[0] == d[0] and c[1] == d[1]:
+        return point_segment_squared(c, a, b)
+    if intersects(a, b, c, d):
+        return 0
+    return min(point_segment_squared(a, c, d), point_segment_squared(b, c, d),
+               point_segment_squared(c, a, b), point_segment_squared(d, a, b))
+
+
+def inside(point, rect, margin=0):
+    return (rect[0] + margin <= point[0] <= rect[2] - margin and
+            rect[1] + margin <= point[1] <= rect[3] - margin)
+
+
+def segment_rectangle_squared(a, b, rect):
+    if inside(a, rect) or inside(b, rect):
+        return 0
+    x0, y0, x1, y1 = rect
+    corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
+    return min(segment_distance_squared(a, b, corners[i - 1], corners[i]) for i in range(4))
+
+
+def point_segment(p, a, b):
+    """Length for the native fake's circular arc model, including projected endpoints."""
+    return math.sqrt(point_segment_squared(*[tuple(map(Fraction, pt)) for pt in (p, a, b)]))
 
 
 def segment_distance(a, b, c, d):
-    if intersects(a, b, c, d):
-        return 0.0
-    return min(point_segment(a, c, d), point_segment(b, c, d),
-               point_segment(c, a, b), point_segment(d, a, b))
+    return math.sqrt(segment_distance_squared(a, b, c, d))
 
 
 def segment_rectangle(a, b, rect):
-    x0, y0, x1, y1 = rect
-    if any(x0 <= p[0] <= x1 and y0 <= p[1] <= y1 for p in (a, b)):
-        return 0.0
-    corners = [(x0, y0), (x1, y0), (x1, y1), (x0, y1)]
-    return min(segment_distance(a, b, corners[i], corners[(i + 1) % 4]) for i in range(4))
+    return math.sqrt(segment_rectangle_squared(a, b, rect))
 
 
 def occupied_layers(item):
@@ -56,7 +83,7 @@ def occupied_layers(item):
 
 def capsule(item):
     if "a" in item:
-        return item["a"], item["b"], item["width"] / 2
+        return item["a"], item["b"], half(item["width"])
     return item["at"], item["at"], item["radius"]
 
 
@@ -73,18 +100,17 @@ def check_capsule(board, a, b, radius, net, layer, ignore_ids=frozenset()):
     blocked = []
     o = board["outline"]
     margin = radius + board["rules"]["edge_clearance"]
-    if any(not (o[0] + margin <= p[0] <= o[2] - margin and
-                o[1] + margin <= p[1] <= o[3] - margin) for p in (a, b)):
+    if any(not inside(p, o, margin) for p in (a, b)):
         blocked.append("board_edge")
     clearance = board["rules"]["clearance"]
     for item in copper(board):
         if item["id"] in ignore_ids or layer not in occupied_layers(item) or same_net(item["net"], net):
             continue
         c, d, other_radius = capsule(item)
-        if segment_distance(a, b, c, d) + EPS < radius + other_radius + clearance:
+        if segment_distance_squared(a, b, c, d) < (radius + other_radius + clearance) ** 2:
             blocked.append(item["id"])
     for item in board["keepouts"]:
-        if layer in item["layers"] and segment_rectangle(a, b, item["rect"]) + EPS < radius + clearance:
+        if layer in item["layers"] and segment_rectangle_squared(a, b, item["rect"]) < (radius + clearance) ** 2:
             blocked.append(item["id"])
     return blocked
 
@@ -116,7 +142,7 @@ def connected_pad_pairs(board):
             if not same_net(first["net"], second["net"]) or not set(occupied_layers(first)) & set(occupied_layers(second)):
                 continue
             c, d, rb = capsule(second)
-            if segment_distance(a, b, c, d) <= ra + rb + EPS:
+            if touches(a, b, ra, c, d, rb):
                 parent[root(i)] = root(j)
     pads = {p["id"] for p in board["pads"]}
     indices = [i for i, p in enumerate(items) if p["id"] in pads]
@@ -136,14 +162,15 @@ def octilinear(a, b):
     return dx == 0 or dy == 0 or dx == dy
 
 
-def overlap_length(first, second):
-    a, b, c, d = first["a"], first["b"], second["a"], second["b"]
-    if abs(cross(a, b, c)) > EPS or abs(cross(a, b, d)) > EPS:
-        return 0.0
-    length = distance(a, b)
-    if length <= EPS:
-        return 0.0
-    unit = ((b[0] - a[0]) / length, (b[1] - a[1]) / length)
-    project = lambda p: (p[0] - a[0]) * unit[0] + (p[1] - a[1]) * unit[1]
-    lo, hi = sorted((project(c), project(d)))
-    return max(0.0, min(length, hi) - max(0.0, lo))
+def touches(a, b, ra, c, d, rb):
+    return segment_distance_squared(a, b, c, d) <= (ra + rb) ** 2
+
+
+def collinear_overlap(a, b, c, d):
+    """Positive common length, excluding a single endpoint contact."""
+    if cross(a, b, c) or cross(a, b, d):
+        return False
+    axis = 0 if a[0] != b[0] else 1
+    lo, hi = sorted((a[axis], b[axis]))
+    other_lo, other_hi = sorted((c[axis], d[axis]))
+    return max(lo, other_lo) < min(hi, other_hi)

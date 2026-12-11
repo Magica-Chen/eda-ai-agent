@@ -5,7 +5,7 @@ import re
 from fractions import Fraction
 
 from ..errors import require
-from ..geometry import EPS, capsule, copper, occupied_layers, point_segment
+from ..geometry import capsule, copper, occupied_layers, point_segment_squared
 from ..support import distant, kernel_board
 
 
@@ -63,7 +63,7 @@ def arc_projection(arc):
         x, y = math.cos(math.radians(deg)), math.sin(math.radians(deg))
         if deg % 90 == 0:
             x, y = round(x), round(y)
-        return (cx + arc["radius"] * x, cy + arc["radius"] * y)
+        return (cx + arc["radius"] * Fraction(x), cy + arc["radius"] * Fraction(y))
 
     a, b = point(start), point(end)
     points = [a, b, *(point(q) for q in (0, 90, 180, 270) if (q - start) % 360 <= (end - start) % 360)]
@@ -116,7 +116,7 @@ def project(board, task):
             require(
                 same
                 and "arc_extents" not in other
-                and min(point_segment(p, c, d) for p in (a, b)) <= r + radius + EPS,
+                and min(point_segment_squared(p, c, d) for p in (a, b)) <= (r + radius) ** 2,
                 "UNSUPPORTED_GEOMETRY",
                 "Arc interaction outside the certified endpoint subset",
                 object_ids=[arc["id"], other["id"]],

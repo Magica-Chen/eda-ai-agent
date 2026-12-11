@@ -10,7 +10,7 @@ from html import escape
 import ntpath
 from pathlib import PureWindowsPath
 
-from ..geometry import point_segment, segment_distance
+from ..geometry import half, point_segment, touches
 
 from ..storage import canonical
 from .document_files import DocumentFiles
@@ -729,7 +729,7 @@ def strokes_touch(a, b):
         return False
     margin = a.half_width + b.half_width
     if not a.arc and not b.arc:
-        return segment_distance(*a.ends, *b.ends) <= margin
+        return touches(*a.ends, a.half_width, *b.ends, b.half_width)
     if not a.arc:
         a, b = b, a
     if any(a.distance(p) <= margin for p in b.ends) or any(b.distance(p) <= margin for p in a.ends):
@@ -798,7 +798,7 @@ def mask_margin(peer, kind, obj, diameter, layers):
     for side, layer in enumerate(("TopLayer", "BottomLayer")):
         if layer in layers and not tent[side]:
             expansion = manual[side] if manual is not None else rule_mask_expansion(peer, kind)
-            margin = max(margin, (base - diameter) / 2 + expansion)
+            margin = max(margin, half(base - diameter) + expansion)
     return margin
 
 
@@ -820,18 +820,18 @@ def walk_shapes(peer):
             p["layer"],
             p["net"],
             (point, point),
-            sx / 2,
+            half(sx),
             f"Component={p['comp']}|Name={p['name']}",
             mask_margin=mask_margin(peer, "pad", p, sx, {c[0] for c in p["copper"]}),
         )
     for t in peer.rows["track"].values():
         if t["layer"] in layers:
             yield Stroke(
-                "track", t["layer"], t["net"], ((t["x1"], t["y1"]), (t["x2"], t["y2"])), t["width"] / 2
+                "track", t["layer"], t["net"], ((t["x1"], t["y1"]), (t["x2"], t["y2"])), half(t["width"])
             )
     for arc in peer.rows["arc"].values():
         if arc["layer"] in layers:
-            stroke = Stroke("arc", arc["layer"], arc["net"], (), arc["width"] / 2, arc=arc)
+            stroke = Stroke("arc", arc["layer"], arc["net"], (), half(arc["width"]), arc=arc)
             stroke.ends = tuple(stroke.at(arc[k]) for k in ("start_angle", "end_angle"))
             yield stroke
     for v in peer.rows["via"].values():
@@ -843,7 +843,7 @@ def walk_shapes(peer):
             "MultiLayer",
             v["net"],
             (p, p),
-            v["size"] / 2,
+            half(v["size"]),
             mask_margin=mask_margin(peer, "via", v, v["size"], {v["low_layer"], v["high_layer"]}),
         )
     if peer.sections["copper"]:

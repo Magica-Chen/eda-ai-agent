@@ -10,13 +10,14 @@ import pytest
 
 from eda_ai_agent.altium import journal
 from eda_ai_agent.altium.adapter import AltiumAdapter
-from eda_ai_agent.altium.connectivity import connectivity
+from eda_ai_agent.altium.connectivity import EDGES, connectivity, map_object, object_box
 from eda_ai_agent.altium.drc import rule_coverage, violation_delta
 from eda_ai_agent.altium.fake_boards import pad
 from eda_ai_agent.altium.fake_encoders import copper_walk
 from eda_ai_agent.altium.native_executor import MachineBExecutor
 from eda_ai_agent.altium.verification import CHECKS
 from eda_ai_agent.contracts import structure
+from eda_ai_agent.errors import EdaError
 from eda_ai_agent.native import capture
 from test_native_edits import TRACK, setup, patch
 from test_native_recovery import BOARD, RECOVER, Crash, CrashAfter, operation, records, refused
@@ -732,3 +733,27 @@ def test_fresh_html_cannot_confirm_a_non_batch_reply(tmp_path, monkeypatch):
     r = host.native_drc("mode", BOARD)
     assert not r["ok"] and r["native_drc"] == "UNKNOWN"
     assert "Unconfirmed batch source" in r["verification"]["drc"]["error"]
+
+
+@pytest.mark.parametrize("sx,sy,delta,accepted", [
+    (393701, 196850, (0, 0, 0, 0), True),    # odd by even, observed expansions differ by one
+    (393701, 196851, (0, 0, 0, 0), True),    # opposite half-to-even rounding gives two
+    (393701, 196850, (1, 0, -1, 0), False),  # same centre but expansions differ by three
+])
+def test_mask_match_tcoord_rect_rounding(sx, sy, delta, accepted):
+    # PCB.pas:14721,14842-14847 exports each integral edge of R, in mils.
+    # The normalized pad retains its copper diameter in integer native coordinates.
+    center = [200000, 300000]
+    box = object_box("pad", dict(at=center, rotation=0, stack=[
+        dict(shape="rect", size_x=sx, size_y=sy, offset=[0, 0])
+    ]))
+    mask = 40000
+    edges = [round(edge + sign*mask) + adjustment
+             for edge, sign, adjustment in zip(box, (-1, -1, 1, 1), delta)]
+    row = dict(kind="pad", net="SIGNAL", layer="TopLayer", **dict(zip(EDGES, (v/10000 for v in edges))))
+    idx = ({(("pad", "SIGNAL", "toplayer"), center[0]): [("J1.1", box)]}, set())
+    if accepted:
+        assert map_object(row, idx) == "J1.1"
+    else:
+        with pytest.raises(EdaError, match="uniform mask expansion"):
+            map_object(row, idx)

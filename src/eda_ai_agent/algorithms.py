@@ -5,37 +5,37 @@ are useful for small topology/alternative-plan graphs, not board-level autorouti
 """
 from __future__ import annotations
 import heapq
-import itertools
 import math
 from .errors import require
+from .geometry import squared_distance
 
 
 def dijkstra(graph: dict, start: str, goal: str, banned_edges=frozenset(), banned_nodes=frozenset()):
-    counter = itertools.count()
-    queue = [(0.0, next(counter), start, (start,))]
-    costs = {start: 0.0}
+    require(all(type(w) is int and w >= 0 for neighbors in graph.values() for w in neighbors.values()),
+            "INVALID_GRAPH", "Nonnegative integer weights required")
+    queue = [(0, start, (start,))]
+    costs = {start: 0}
     if start in banned_nodes or goal in banned_nodes:
         return None
     while queue:
-        cost, _, node, path = heapq.heappop(queue)
+        cost, node, path = heapq.heappop(queue)
         if cost != costs.get(node):
             continue
         if node == goal:
             return cost, list(path)
         for other, weight in graph.get(node, {}).items():
-            require(math.isfinite(weight) and weight >= 0, "INVALID_GRAPH", "Nonnegative finite weights required")
             if other in banned_nodes or (node, other) in banned_edges:
                 continue
             updated = cost + weight
-            if updated < costs.get(other, math.inf):
+            if other not in costs or updated < costs[other]:
                 costs[other] = updated
-                heapq.heappush(queue, (updated, next(counter), other, path + (other,)))
+                heapq.heappush(queue, (updated, other, path + (other,)))
     return None
 
 
 def yen_k_paths(graph: dict, start: str, goal: str, k: int = 3):
     """Yen's K shortest loopless paths for a small directed weighted graph."""
-    require(1 <= k <= 32, "BUDGET_EXCEEDED", "k must be 1..32")
+    require(type(k) is int and 1 <= k <= 32, "BUDGET_EXCEEDED", "k must be 1..32")
     first = dijkstra(graph, start, goal)
     if first is None:
         return []
@@ -66,11 +66,13 @@ def prim_topology(points: dict[str, list[int]]):
     """Euclidean MST proposal, NOT obstacle-aware/Steiner/electrical topology."""
     if not points:
         return []
-    done = {sorted(points)[0]}
+    require(all(len(p) == 2 and all(type(v) is int for v in p) for p in points.values()),
+            "INVALID_GRAPH", "Expected integer XY coordinates")
+    done = {min(points)}
     result = []
     while len(done) < len(points):
-        cost, a, b = min((math.dist(points[a], points[b]), a, b)
+        cost, a, b = min((squared_distance(points[a], points[b]), a, b)
                          for a in done for b in points if b not in done)
-        result.append({"source": a, "target": b, "distance_um": cost})
+        result.append({"source": a, "target": b, "weight_squared": cost, "distance_um": math.sqrt(cost)})
         done.add(b)
     return result

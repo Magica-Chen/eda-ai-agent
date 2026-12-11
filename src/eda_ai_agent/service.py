@@ -12,11 +12,11 @@ from pathlib import Path
 from . import __version__
 from .errors import EdaError, internal_error, require
 from .geometry import (capsule, collisions, connected_pad_pairs, copper,
-                       occupied_layers, octilinear, overlap_length, same_net, segment_distance)
+                       occupied_layers, octilinear, collinear_overlap, same_net, touches)
 from .model import GROUPS, check_bundle_fields, validate_board, validate_patch, with_copper_edits
 from .contracts import Lifecycle, check_report, command_envelope, structure, validate_receipt
 from .support import check_patch_support, editable_copper, kernel_board
-from .routing import propose
+from .routing import DEFAULT_CORRIDOR_CELLS, DEFAULT_EXPANSIONS, DEFAULT_OPEN_SET, propose
 from .storage import atomic_json, canonical, digest, exclusive, read_json
 
 
@@ -80,7 +80,7 @@ def inspect_patch(board: dict, patch: dict, *, native=False) -> tuple[dict, dict
                 "INVALID_ROUTE_GEOMETRY", "Width/angle not permitted by task")
         for other in after["tracks"]:
             if other["id"] != track["id"] and other["net"] == track["net"] and other["layer"] == track["layer"]:
-                require(overlap_length(track, other) < 1e-7, "OVERLAPPING_COPPER", "Delete/replace old copper; do not stack duplicate segments")
+                require(not collinear_overlap(track["a"], track["b"], other["a"], other["b"]), "OVERLAPPING_COPPER", "Delete/replace old copper; do not stack duplicate segments")
     require(len(patch["add_vias"]) <= task["max_vias"], "VIA_BUDGET_EXCEEDED", "Too many vias")
     for via in patch["add_vias"]:
         require(via["diameter"] == task.get("via_diameter") and via["drill"] == task.get("via_drill")
@@ -106,7 +106,7 @@ def inspect_patch(board: dict, patch: dict, *, native=False) -> tuple[dict, dict
             if identity in reachable or not set(occupied_layers(item)) & set(occupied_layers(other)):
                 continue
             d, e, rb = capsule(other)
-            if segment_distance(a, b, d, e) <= ra + rb + 1e-7:
+            if touches(a, b, ra, d, e, rb):
                 reachable.add(identity); queue.append(identity)
     require(changed <= reachable, "STRAY_COPPER", "Candidate includes disconnected extra copper")
     after["revision"] = board["revision"] + 1
@@ -232,9 +232,10 @@ class Service:
             state["events"].append(event); atomic_json(self.file, state)
         return {"ok": True, "event": event}
 
-    def propose(self, task: dict, algorithm: str = "astar", max_expansions: int = 50000):
+    def propose(self, task: dict, algorithm: str = "astar", max_expansions: int = DEFAULT_EXPANSIONS,
+                max_open_set: int = DEFAULT_OPEN_SET, max_corridor_cells: int = DEFAULT_CORRIDOR_CELLS):
         board = self._state()["board"]
-        patch = propose(board, task, algorithm, max_expansions)
+        patch = propose(board, task, algorithm, max_expansions, max_open_set, max_corridor_cells)
         _, report = inspect_patch(board, patch)
         return {"ok": True, "candidate": patch, "checks": report, "applied": False}
 

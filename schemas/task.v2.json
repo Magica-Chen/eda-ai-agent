@@ -19,6 +19,8 @@
     "via_spans": {"type": "array", "items": {"$ref": "common.json#/$defs/span"}, "uniqueItems": true},
     "width": {"type": "integer", "minimum": 1},
     "grid": {"type": "integer", "minimum": 1},
+    "bend_cost": {"type": "integer", "minimum": 0, "default": 200},
+    "via_cost": {"type": "integer", "minimum": 0, "default": 12000},
     "max_vias": {"type": "integer", "minimum": 0},
     "corridor": {"$ref": "common.json#/$defs/rect"},
     "allow_delete_ids": {"type": "array", "items": {"type": "string", "minLength": 1, "pattern": "\\S"}, "uniqueItems": true},

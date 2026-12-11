@@ -11,7 +11,7 @@ Run the CLI with the workspace selected by the operator. File flags read JSON lo
 | `upgrade --input FILE [--board FILE] [--out FILE]` | `eda_upgrade` | implemented |
 | `snapshot` | `eda_snapshot` | implemented |
 | `decision --summary SUMMARY [--task-id TASK_ID]` | `eda_decision_record` | implemented |
-| `route propose --task FILE [--algorithm ALGORITHM] [--max-expansions MAX_EXPANSIONS] [--out FILE]` | `eda_route_propose` | partial |
+| `route propose --task FILE [--algorithm ALGORITHM] [--max-expansions MAX_EXPANSIONS] [--max-open-set MAX_OPEN_SET] [--max-corridor-cells MAX_CORRIDOR_CELLS] [--out FILE]` | `eda_route_propose` | partial |
 | `route preview --patch FILE` | `eda_patch_preview` | implemented |
 | `route apply --patch FILE` | `eda_patch_apply` | partial |
 | `verify` | `eda_verify` | partial |
