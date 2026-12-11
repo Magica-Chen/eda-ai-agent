@@ -1,0 +1,226 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eda-ai-agent.invalid/schemas/plan.v1.json",
+  "type": "object",
+  "properties": {
+    "schema": {"const": "eda-ai-agent.plan.v1"},
+    "id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+    "board_id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+    "base_fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
+    "units": {"$ref": "common.json#/$defs/units"},
+    "order": {
+      "type": "array",
+      "items": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+      "maxItems": 256,
+      "uniqueItems": true
+    },
+    "budgets": {"$ref": "plan.v1.json#/$defs/budgets"},
+    "connections": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+          "net": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+          "source": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+          "target": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+          "status": {"enum": ["pending", "proposed", "applied", "verified", "failed", "blocked", "skipped"]},
+          "attempts": {
+            "type": "array",
+            "items": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
+            "maxItems": 1000,
+            "uniqueItems": true
+          },
+          "last_failure": {
+            "type": "object",
+            "properties": {
+              "code": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+              "message": {"type": "string"},
+              "details": {"type": "object"}
+            },
+            "required": ["code", "message", "details"],
+            "additionalProperties": false
+          },
+          "receipt_ids": {
+            "type": "array",
+            "items": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+            "maxItems": 256,
+            "uniqueItems": true
+          },
+          "proposal_ids": {
+            "type": "array",
+            "items": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+            "maxItems": 1000,
+            "uniqueItems": true
+          },
+          "skip_reason": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+          "verification": {"$ref": "check-report.v1.json"}
+        },
+        "required": ["id", "net", "source", "target", "status", "attempts", "receipt_ids", "proposal_ids"],
+        "additionalProperties": false
+      },
+      "maxItems": 256,
+      "minItems": 1
+    },
+    "reservations": {"type": "array", "items": {"$ref": "plan.v1.json#/$defs/reservation"}, "maxItems": 256},
+    "authorizations": {"type": "array", "items": {"$ref": "plan.v1.json#/$defs/authorization"}, "maxItems": 256},
+    "ripped_by": {"type": "array", "items": {"$ref": "common.json#/$defs/pad-pair"}, "maxItems": 10000, "uniqueItems": true},
+    "topology_suggestions": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "net": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+          "label": {"const": "non-electrical Prim suggestion"},
+          "edges": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "source": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+                "target": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+                "weight_squared": {"type": "integer", "minimum": 0}
+              },
+              "required": ["source", "target", "weight_squared"],
+              "additionalProperties": false
+            },
+            "maxItems": 256
+          }
+        },
+        "required": ["net", "label", "edges"],
+        "additionalProperties": false
+      },
+      "maxItems": 256
+    },
+    "released_reservation_ids": {"type": "array", "items": {"type": "string", "minLength": 1}, "uniqueItems": true}
+  },
+  "required": [
+    "schema",
+    "id",
+    "board_id",
+    "base_fingerprint",
+    "units",
+    "order",
+    "budgets",
+    "connections",
+    "reservations",
+    "authorizations",
+    "ripped_by",
+    "topology_suggestions",
+    "released_reservation_ids"
+  ],
+  "additionalProperties": false,
+  "$defs": {
+    "connection": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+        "net": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+        "source": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+        "target": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"}
+      },
+      "required": ["id", "net", "source", "target"],
+      "additionalProperties": false
+    },
+    "budgets": {
+      "type": "object",
+      "properties": {
+        "max_attempts_per_connection": {"type": "integer", "minimum": 1, "maximum": 1000},
+        "max_total_attempts": {"type": "integer", "minimum": 1, "maximum": 10000},
+        "max_repair_depth": {"type": "integer", "minimum": 0, "maximum": 32}
+      },
+      "required": ["max_attempts_per_connection", "max_total_attempts", "max_repair_depth"],
+      "additionalProperties": false
+    },
+    "spec": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+        "board_id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+        "base_fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
+        "units": {"$ref": "common.json#/$defs/units"},
+        "order": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+          "maxItems": 256,
+          "uniqueItems": true
+        },
+        "budgets": {"$ref": "plan.v1.json#/$defs/budgets"},
+        "connections": {"type": "array", "items": {"$ref": "plan.v1.json#/$defs/connection"}, "maxItems": 256, "minItems": 1}
+      },
+      "required": ["id", "board_id", "base_fingerprint", "units", "order", "budgets", "connections"],
+      "additionalProperties": false
+    },
+    "reservation": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+        "owner": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+        "layers": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+          "maxItems": 256,
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "rect": {"$ref": "common.json#/$defs/rect"},
+        "polygon": {"type": "array", "items": {"$ref": "common.json#/$defs/point"}, "maxItems": 128, "minItems": 3},
+        "expiry": {"type": "string", "const": "owner_verified_or_skipped", "default": "owner_verified_or_skipped"}
+      },
+      "required": ["id", "owner", "layers"],
+      "additionalProperties": false,
+      "oneOf": [{"type": "object", "required": ["rect"]}, {"type": "object", "required": ["polygon"]}]
+    },
+    "authorization": {
+      "type": "object",
+      "properties": {
+        "id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+        "connection_id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+        "region": {"$ref": "common.json#/$defs/rect"},
+        "layers": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+          "maxItems": 256,
+          "minItems": 1,
+          "uniqueItems": true
+        },
+        "object_ids": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+          "maxItems": 256,
+          "uniqueItems": true
+        },
+        "nets": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+          "maxItems": 256,
+          "uniqueItems": true
+        },
+        "reservation_ids": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+          "maxItems": 256,
+          "uniqueItems": true
+        },
+        "max_deletions": {"type": "integer", "minimum": 0, "maximum": 32},
+        "max_mutations": {"type": "integer", "minimum": 1, "maximum": 288},
+        "expires_on_fingerprint_change": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
+        "operator_approval": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"}
+      },
+      "required": [
+        "id",
+        "connection_id",
+        "region",
+        "layers",
+        "object_ids",
+        "nets",
+        "reservation_ids",
+        "max_deletions",
+        "max_mutations",
+        "expires_on_fingerprint_change",
+        "operator_approval"
+      ],
+      "additionalProperties": false
+    }
+  }
+}

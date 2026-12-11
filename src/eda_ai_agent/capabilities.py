@@ -6,7 +6,7 @@ from dataclasses import dataclass
 
 from . import __version__
 from .contracts import schema, tool_schema
-from .model import check_board_fields, check_bundle_fields, check_patch_fields
+from .model import check_board_fields, check_bundle_fields, check_patch_fields, check_task_fields
 from .native import native_args
 from .routing import check_proposal_args
 from .service import Service, check_decision_args
@@ -47,7 +47,7 @@ class Command:
         args = schema(self.input_id)
         parts = [self.name.replace(".", " ")]
         for key, spec in args["properties"].items():
-            kind = "FILE" if "$ref" in spec or spec.get("type") == "object" else key.upper()
+            kind = "FILE" if "$ref" in spec or spec.get("type") in ("array", "object") else key.upper()
             flag = f"{self.cli_flag(key)} {kind}"
             parts.append(flag if key in args["required"] else f"[{flag}]")
         if self.output_field:
@@ -81,9 +81,27 @@ COMMANDS = (
     Command("decision", "workflow", "decision.v1", "decision-result.v1", "fixture_write", Service.decision,
             "Record a design decision.", ("fixture_workspace",), features=("decision_log",), tool_alias="decision_record",
             check_args=check_decision_args),
-    Command("route.propose", "route", "propose-args.v1", "propose-result.v1", "plan", Service.propose,
+    Command("route.propose", "route", "propose-args.v1", "propose-result.v1", "fixture_write", Service.propose,
             "Generate a bounded local routing candidate.", ("supported_geometry", "supported_constraints"),
-            "partial", ("local_astar", "local_dijkstra"), output_field="candidate", check_args=check_proposal_args),
+            "partial", ("local_astar", "local_dijkstra"), output_field="candidate", check_args=lambda task, plan_id=None, connection_id=None, authorization_id=None, **options: check_proposal_args(task, **options)),
+    Command("plan.create", "workflow", "plan-create.v1", "plan-result.v1", "fixture_write", Service.plan_create,
+            "Create a bounded connection plan."),
+    Command("plan.status", "workflow", "plan-id.v1", "plan-result.v1", "read", Service.plan_status,
+            "Read the durable plan."),
+    Command("plan.next", "workflow", "plan-id.v1", "plan-next.v1", "read", Service.plan_next,
+            "Select the next pending connection."),
+    Command("plan.reserve", "workflow", "plan-reserve.v1", "plan-result.v1", "fixture_write", Service.plan_reserve,
+            "Reserve copper space for a connection."),
+    Command("plan.release", "workflow", "plan-release.v1", "plan-result.v1", "fixture_write", Service.plan_release,
+            "Release a named reservation."),
+    Command("plan.authorize", "workflow", "plan-authorize.v1", "plan-result.v1", "fixture_write", Service.plan_authorize,
+            "Record an operator-granted neighbourhood and budgets."),
+    Command("plan.record", "workflow", "plan-record.v1", "plan-result.v1", "fixture_write", Service.plan_record,
+            "Link a proposal, receipt or failure to its connection."),
+    Command("route.repair_propose", "route", "repair-args.v1", "propose-result.v1", "fixture_write", Service.repair_propose,
+            "Propose and inspect a bounded repair for fixture execution. Native compound repair is deferred.",
+            ("failed_connection", "current_operator_grant", "fixture_execution"), "partial", output_field="candidate",
+            check_args=lambda task, **scope: check_task_fields(task)),
     Command("route.preview", "route", "patch-args.v1", "preview-result.v1", "plan", Service.preview,
             "Check a fixture patch before applying it.", ("current_board_and_rules",),
             features=("patch_preview",), tool_alias="patch_preview", check_args=check_patch_fields),
@@ -159,7 +177,8 @@ def visible(interface):
 
 
 def registry():
-    commands, supported, unavailable_features = [], [], []
+    commands, supported = [], []
+    unavailable_features = ["route.alternatives", "native_compound_repair"]
     for c in COMMANDS:
         row = {
             "name": c.name, "family": c.family, "input_schema": "eda-ai-agent." + c.input_id,

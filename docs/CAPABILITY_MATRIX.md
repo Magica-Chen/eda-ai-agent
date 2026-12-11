@@ -7,10 +7,12 @@ report for the actual test count; do not infer native qualification from it.
 | Capability | Implemented | Tested here | Actual Altium |
 |---|---|---|---|
 | CLI JSON input/output and failure codes | Shared registry, inline arguments and atomic file output | Subprocess parity and error-envelope tests | Not applicable to editor semantics |
-| Versioned contract schemas and capability registry | Seven contracts, strict validation, CLI and MCP discovery | Schema agreement, refusals and exact-unit migration | NOT_RUN |
+| Versioned contract schemas and capability registry | Published schemas, strict validation, CLI and MCP discovery | Schema agreement, refusals and exact-unit migration | NOT_RUN |
 | Board v2 fixture snapshot | Rich geometry, layer order, coverage, rule provenance | Shape, scope, identity and unit tests | Capture implemented, Machine B NOT_RUN |
 | Local A*/Dijkstra route proposal | Integer octile costs, deterministic ties and expansion, heap and corridor budgets | 240 seeded A*/Dijkstra comparisons, candidate inspection and byte-for-byte replay | Not qualified |
-| Yen alternatives / Prim topology | Generic integer-weight helpers | Loopless alternatives and Euclidean MST edge ordering | Not integrated native routing |
+| Connection plans and reservations | Durable host order, Prim suggestions, layer-specific hard reservations, scoped grants and receipt-driven verification | CLI, legacy MCP and SDK state parity, stale grants, native journal checks | Contract fake, Machine B NOT_RUN |
+| Bounded neighbourhood repair | Compound fixture patch routes the target and restores broken pad pairs within the grant | Authorized crossing detour, scope refusals, attempt budgets and checkpointed displacement history | **Round-1 deferral**. Native compound repair execution requires multi-net readback and verification |
+| Physical route alternatives | **Round-1 deferral**. `route.alternatives` requires waypoint routing and independent inspection of each candidate | Yen enumerates loopless paths on a supplied graph | Deferred |
 | Trace width/clearance/edge capsule checks | Exact squared-distance comparisons and half-unit radii | Sampled geometry oracle, exact tangencies and one-unit violations | Not Altium DRC |
 | Through, blind and buried vias in local search | Separate track layers, drill spans and per-layer copper | Intermediate-layer blockers, removed lands and hole spacing | NOT_RUN |
 | Guarded same-net replacement | Fixture track/via delete and create, deterministic candidate IDs | Old values, mutation budget and expected pad-pair delta | NOT_RUN |

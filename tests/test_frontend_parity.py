@@ -336,3 +336,70 @@ def test_skill_machine_b_examples_match_operator_parser():
     parsed = [machine_b.parser().parse_args(shlex.split(prefix + " " + example)) for example in examples]
     assert {args.action for args in parsed} == {"patch", "reconcile", "restore", "resolve", "save", "reopen", "drc", "verify"}
     assert all(args.operation_id == "OPERATION_ID" for args in parsed if args.action != "patch")
+
+
+def planning_lifecycle(call, workspace):
+    from test_planning import crossing, example_plan, grant, repair_task
+
+    board = crossing(json.loads((ROOT / "examples/board.json").read_text()))
+    task = json.loads((ROOT / "examples/task.json").read_text())
+    results = []
+
+    def step(name, args, error=None):
+        r = call(name, args)
+        assert r["ok"] == (error is None), r
+        if error:
+            assert r["error"]["code"] == error
+        structure("error.v1" if error else COMMANDS[name].output_id, r)
+        results.append(r)
+        return r
+
+    step("init", dict(board=board))
+    step("plan.create", dict(plan=example_plan(board)))
+    p = dict(plan_id="job")
+    step("plan.status", p)
+    step(
+        "plan.reserve",
+        {**p, "reservation": dict(id="lane", owner="b", layers=["Top"], rect=[5700, 3000, 6400, 5100])},
+    )
+    step("plan.next", p)
+    t = dict(task, corridor=[500, 3400, 11500, 4600])
+    step("route.propose", dict(task=t), "RESERVATION_CONFLICT")
+    step("route.propose", dict(task=t), "REPEATED_ATTEMPT")
+    step("plan.release", {**p, "reservation_id": "lane"})
+    step("plan.authorize", {**p, "authorization": grant(board)})
+    scoped = {**p, "connection_id": "a", "authorization_id": "local"}
+    step("route.repair_propose", {**scoped, "task": {**task, "mode": "autoroute"}}, "POLICY_DENIED")
+    step("route.repair_propose", {**scoped, "task": {**task, "unknown": True}}, "UNSUPPORTED_CONSTRAINT")
+    cand = step(
+        "route.repair_propose",
+        {**p, "connection_id": "a", "authorization_id": "local", "task": repair_task(task)},
+    )["candidate"]
+    step("route.preview", dict(patch=cand))
+    step("route.apply", dict(patch=cand))
+    result = step("plan.record", {**p, "connection_id": "a", "operation_id": cand["operation_id"]})
+    assert result["plan"]["connections"][0]["status"] == "verified"
+    return normalize(results), normalize(json.loads((workspace / "state.json").read_text()))
+
+
+@pytest.fixture(scope="module")
+def planning_cli(tmp_path_factory):
+    ws = tmp_path_factory.mktemp("planning-cli")
+    return planning_lifecycle(
+        lambda name, args: run_cli(ws, *name.split("."), "--args", json.dumps(args)), ws
+    )
+
+
+@pytest.mark.parametrize("transport", ["mcp", "mcp-sdk"])
+def test_planning_subprocess_parity(tmp_path, transport, planning_cli):
+    if transport == "mcp-sdk":
+        pytest.importorskip("mcp.server")
+        pytest.importorskip("mcp_types")
+    with rpc(tmp_path, transport) as send:
+
+        def call(name, args):
+            result = send("tools/call", dict(name=COMMANDS[name].tool_name, arguments=args))
+            assert result["structuredContent"] == json.loads(result["content"][0]["text"])
+            return result["structuredContent"]
+
+        assert planning_lifecycle(call, tmp_path) == planning_cli

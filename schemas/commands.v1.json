@@ -2,6 +2,94 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://eda-ai-agent.invalid/schemas/commands.v1.json",
   "$defs": {
+    "plan-create.v1": {
+      "type": "object",
+      "properties": {"plan": {"$ref": "plan.v1.json#/$defs/spec"}},
+      "required": ["plan"],
+      "additionalProperties": false
+    },
+    "plan-id.v1": {
+      "type": "object",
+      "properties": {"plan_id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"}},
+      "required": ["plan_id"],
+      "additionalProperties": false
+    },
+    "plan-reserve.v1": {
+      "type": "object",
+      "properties": {
+        "plan_id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+        "reservation": {"$ref": "plan.v1.json#/$defs/reservation"}
+      },
+      "required": ["plan_id", "reservation"],
+      "additionalProperties": false
+    },
+    "plan-release.v1": {
+      "type": "object",
+      "properties": {
+        "plan_id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+        "reservation_id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"}
+      },
+      "required": ["plan_id", "reservation_id"],
+      "additionalProperties": false
+    },
+    "plan-authorize.v1": {
+      "type": "object",
+      "properties": {
+        "plan_id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+        "authorization": {"$ref": "plan.v1.json#/$defs/authorization"}
+      },
+      "required": ["plan_id", "authorization"],
+      "additionalProperties": false
+    },
+    "plan-record.v1": {
+      "type": "object",
+      "properties": {
+        "capture": {"$ref": "normalized-capture.v1.json"},
+        "verification_id": {"type": "string", "minLength": 1},
+        "plan_id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+        "connection_id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+        "operation_id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+        "attempt_key": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
+        "skip_reason": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"}
+      },
+      "required": ["plan_id", "connection_id"],
+      "additionalProperties": false
+    },
+    "repair-args.v1": {
+      "type": "object",
+      "properties": {
+        "plan_id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+        "connection_id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+        "authorization_id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+        "task": {"$ref": "task.v2.json"},
+        "object_ids": {
+          "type": "array",
+          "items": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+          "maxItems": 256,
+          "uniqueItems": true
+        }
+      },
+      "required": ["plan_id", "connection_id", "authorization_id", "task"],
+      "additionalProperties": false
+    },
+    "plan-result.v1": {
+      "type": "object",
+      "properties": {"ok": {"const": true}, "plan": {"$ref": "plan.v1.json"}},
+      "required": ["ok", "plan"],
+      "additionalProperties": false
+    },
+    "plan-next.v1": {
+      "type": "object",
+      "properties": {
+        "ok": {"const": true},
+        "plan_id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+        "connection": {"oneOf": [{"$ref": "plan.v1.json#/$defs/connection"}, {"const": null}]},
+        "reservations": {"type": "array", "items": {"$ref": "plan.v1.json#/$defs/reservation"}, "maxItems": 256},
+        "authorizations": {"type": "array", "items": {"$ref": "plan.v1.json#/$defs/authorization"}, "maxItems": 256}
+      },
+      "required": ["ok", "plan_id", "connection", "reservations", "authorizations"],
+      "additionalProperties": false
+    },
     "empty.v1": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
     "init-args.v1": {
       "type": "object", "properties": {"board": {"$ref": "board.v2.json"}},
@@ -10,6 +98,9 @@
     "propose-args.v1": {
       "type": "object",
       "properties": {
+        "plan_id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+        "connection_id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+        "authorization_id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
         "task": {"$ref": "task.v2.json"},
         "algorithm": {"type": "string", "enum": ["astar", "dijkstra"], "default": "astar"},
         "max_expansions": {"type": "integer", "minimum": 1, "maximum": 200000, "default": 50000},

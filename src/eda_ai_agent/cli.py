@@ -42,7 +42,7 @@ def parser():
         p.set_defaults(command=command)
         p.add_argument("--args", help="Inline JSON object of command arguments")
         for field, spec in schema(command.input_id)["properties"].items():
-            is_file = "$ref" in spec or spec.get("type") == "object"
+            is_file = "$ref" in spec or spec.get("type") in ("array", "object")
             p.add_argument(
                 command.cli_flag(field),
                 dest=field,
@@ -74,7 +74,7 @@ def arguments(args, command):
         except ValueError as exc:
             raise EdaError("INVALID_SCHEMA", "Expected inline JSON arguments") from exc
     for key in named:
-        if "$ref" in fields[key] or fields[key].get("type") == "object":
+        if "$ref" in fields[key] or fields[key].get("type") in ("array", "object"):
             named[key] = read_json(named[key])
     return named
 

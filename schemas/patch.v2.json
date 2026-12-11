@@ -3,6 +3,43 @@
   "$id": "https://eda-ai-agent.invalid/schemas/patch.v2.json",
   "type": "object",
   "properties": {
+    "plan_ref": {
+      "type": "object",
+      "properties": {"plan_id": {"type": "string"}, "connection_id": {"type": "string"}},
+      "required": ["plan_id", "connection_id"],
+      "additionalProperties": false
+    },
+    "repair": {
+      "type": "object",
+      "properties": {
+        "plan_id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+        "connection_id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+        "authorization_id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+        "legs": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "source": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+              "target": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+              "object_ids": {
+                "type": "array",
+                "items": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+                "maxItems": 256,
+                "minItems": 1,
+                "uniqueItems": true
+              }
+            },
+            "required": ["source", "target", "object_ids"],
+            "additionalProperties": false
+          },
+          "maxItems": 33,
+          "minItems": 1
+        }
+      },
+      "required": ["plan_id", "connection_id", "authorization_id", "legs"],
+      "additionalProperties": false
+    },
     "schema": {"const": "eda-ai-agent.patch.v2"},
     "operation_id": {"$ref": "common.json#/$defs/operation-id"},
     "board_id": {"type": "string", "minLength": 1, "pattern": "\\S"},

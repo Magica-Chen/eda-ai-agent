@@ -342,11 +342,13 @@ def propose(
     max_expansions: int = DEFAULT_EXPANSIONS,
     max_open_set: int = DEFAULT_OPEN_SET,
     max_corridor_cells: int = DEFAULT_CORRIDOR_CELLS,
+    *, reservations=(),
 ) -> dict:
     validate_board(board)
     validate_task(board, task)
     check_proposal_args(task, algorithm, max_expansions, max_open_set, max_corridor_cells)
     work = kernel_board(board, task)
+    work["keepouts"].extend(reservations)
     source, target = (find_pad(work, task[k]) for k in ("source", "target"))
     # Never erase arbitrary copper to make search easier.
     deletable = {t["id"]: t for t in work["tracks"] + work["vias"]}

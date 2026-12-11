@@ -70,12 +70,12 @@ def verify_delta(patch, baseline, final):
     return delta
 
 
-async def _execute_patch(adapter, patch, baseline, journal, *, on_verified=None):
+async def _execute_patch(adapter, patch, baseline, journal, *, on_verified=None, inspection=None):
     """Accept a patch and its evidence, never a caller-supplied dispatch plan."""
     # Freeze input across awaits. The caller can retain both Python objects.
     patch, baseline = deepcopy(patch), deepcopy(baseline)
     try:
-        plan = compile_patch(patch, baseline, await adapter.session_info(refresh=True))
+        plan = compile_patch(patch, baseline, await adapter.session_info(refresh=True), inspection=inspection)
     except EdaError as exc:
         journal.record(
             dict(

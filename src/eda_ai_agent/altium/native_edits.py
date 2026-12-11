@@ -133,7 +133,7 @@ def check_target(kind, board, mutation, net, address=None):
     return item
 
 
-def compile_patch(patch, capture, session=None):
+def compile_patch(patch, capture, session=None, *, inspection=None):
     require(
         isinstance(capture, dict) and isinstance(capture.get("raw_geometry"), dict),
         "CAPTURE_INCOMPLETE",
@@ -214,7 +214,7 @@ def compile_patch(patch, capture, session=None):
         "STALE_SNAPSHOT",
         "Patch does not match the captured board",
     )
-    after, _ = inspect_patch(board, {**patch, "base_fingerprint": digest(board)}, native=True)
+    after, _ = inspect_patch(board, {**patch, "base_fingerprint": digest(board)}, native=True, **(inspection or {}))
     for via in patch["add_vias"]:
         require(
             sum(other["at"] == via["at"] for other in after["vias"]) == 1,

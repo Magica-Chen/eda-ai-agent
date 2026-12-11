@@ -156,8 +156,12 @@ def distant(item, task, gap):
     return box[2] < x0 - gap or box[0] > x1 + gap or box[3] < y0 - gap or box[1] > y1 + gap
 
 
-def kernel_board(board, task=None, *, native_edits=False):
+def kernel_board(board, task=None, *, native_edits=False, full_geometry=False):
     rules = rule_limits(board, task, native_edits=native_edits)
+    if full_geometry:
+        # Repair compares every pad pair, including remote branches. Width and
+        # routing permissions still apply on the layers being edited.
+        task = None
     gap = max(rules["clearance"], rules.get("hole_clearance", 0))
     layers = stack_order(board)
     through = [layers[0], layers[-1]]

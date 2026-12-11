@@ -72,4 +72,4 @@ All limits are positive integers. `SEARCH_BUDGET_EXHAUSTED` identifies the first
 
 ## Graph helpers
 
-Yen enumerates loopless paths on a supplied graph with nonnegative integer edge weights. Prim selects Euclidean MST edges using squared integer distances and reports their lengths separately. Integrated alternatives are deferred to A09. Realizing a Yen path would require a channel graph and an A* waypoint interface that carries heading and remaining vias across channel boundaries, followed by inspection of each assembled patch.
+Yen enumerates loopless paths on a supplied graph with nonnegative integer edge weights. Prim selects Euclidean MST edges using squared integer distances and reports their lengths separately. A09 uses Prim for labelled plan suggestions. Integrated Yen alternatives remain deferred. Realizing a Yen path would require a channel graph and an A* waypoint interface that carries heading and remaining vias across channel boundaries, followed by inspection of each assembled patch.

@@ -37,6 +37,8 @@ that can change execution policy.
 6. Stop when the task is satisfied, the budget is spent, required data is missing,
    the editor state is uncertain, or the next change requires new permission.
 
+For several connections, create a plan and use `plan.next` for selection. Read the active reservations. Obtain operator approval for each new repair scope before calling `plan.authorize`. Preview a bounded repair and link its receipt using `plan.record`. Stop on a repair cycle or exhausted plan budget.
+
 Batch segments belonging to one connection; do not make a model turn for every
 small segment. Retain per-object provenance in the mutation record.
 

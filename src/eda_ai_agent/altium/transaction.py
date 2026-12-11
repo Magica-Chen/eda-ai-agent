@@ -9,7 +9,7 @@ from ..contracts import Lifecycle, validate_receipt
 from ..errors import EdaError, require
 from ..model import GROUPS
 from ..native import capture
-from ..storage import digest
+from ..storage import digest, exclusive
 from . import verification as verify
 from .abi import same_path
 from .journal import DocumentJournal, sync_directory
@@ -185,7 +185,10 @@ class Transactions:
         args = deepcopy(args)
         payload = digest(dict(action=action, **args))
         j = self.journal
-        with j.locked():
+        workspace = j.directory.parent
+        has_workspace = (workspace / "state.json").is_file()
+        lock = exclusive(workspace) if action == "patch" and has_workspace else contextlib.nullcontext()
+        with lock, j.locked():
             operations = j.operations()
             events = operations.get(operation_id, [])
             if events:
@@ -234,6 +237,13 @@ class Transactions:
                 )
             if action == "resolve":
                 require(blocked(events), "ALREADY_SETTLED", "Operation already has a definitive outcome")
+            inspection = None
+            if action == "patch" and has_workspace:
+                from ..service import Service
+                service = Service(workspace)
+                state = service._state()
+                if state.get("plans") and state["board"]["board_id"] == j.document["board_id"]:
+                    inspection = service._inspection_options(state, args["patch"])
             with j.lease(break_lease, reason) as stale_session:
                 if action == "resolve":
                     j.record("RESOLVE", operation_id=operation_id, reason=reason, board=self.path)
@@ -243,7 +253,7 @@ class Transactions:
                         return await self.reconcile(events)
                     if action == "restore":
                         return await self.restore(events, args["production_override"])
-                    return await self.start(action, operation_id, payload, args)
+                    return await self.start(action, operation_id, payload, args, inspection)
 
     def finish(self, events, status, *, result=None, **fields):
         first = events[0]
@@ -381,7 +391,7 @@ class Transactions:
         result["verification"]["patch_operation_id"] = args["patch_operation_id"]
         return result
 
-    async def start(self, action, ident, payload, args):
+    async def start(self, action, ident, payload, args, inspection=None):
         j = self.journal
         live = await self.observe()
         baseline = args.get("baseline", live)
@@ -403,7 +413,7 @@ class Transactions:
         try:
             plan = None
             if action == "patch":
-                plan = compile_patch(patch, baseline, live["raw_geometry"]["session"])
+                plan = compile_patch(patch, baseline, live["raw_geometry"]["session"], inspection=inspection)
                 require(
                     digest(baseline["board"]) == digest(live["board"]),
                     "STALE_SNAPSHOT",
@@ -444,7 +454,7 @@ class Transactions:
                     )
 
                 result = await _execute_patch(
-                    self.adapter, patch, baseline, PatchLog(j), on_verified=verified
+                    self.adapter, patch, baseline, PatchLog(j), on_verified=verified, inspection=inspection
                 )
                 if result["ok"]:
                     record("READBACK_VERIFIED", result=result, board_digest=verified_digest)

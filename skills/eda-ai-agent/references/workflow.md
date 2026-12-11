@@ -7,7 +7,7 @@ policy and state. A fixture result is never a native editor result.
 
 Use `eda-ai-agent.task.v2` with the board's unit descriptor, task ID, net, pad IDs, route layers, via spans, width, grid, corridor, budgets, deletion IDs and decision summary. For authorized vias, provide diameter and drill. The through span includes intermediate layers even when new tracks may use only its outer layers.
 
-Keep the complete v2 geometry and rule set in the snapshot. The solver checks the supported shapes and returns IDs for geometry it cannot model in scope. Native integer coordinates and integer micrometres are distinct units. Source and target centers must align to the selected grid for search.
+Keep the complete v2 geometry and rule set in the snapshot. The solver checks the supported shapes and returns IDs for geometry it cannot model in scope. Native integer coordinates and integer micrometres are distinct units. Off-grid terminals use checked access tracks to the search grid.
 
 ## Candidate patch
 
@@ -40,3 +40,9 @@ RECOVERY_REQUIRED / IN_DOUBT: stop writes and reconcile native state.
 A decision summary explains the intended action and evidence; it is not a request
 for private internal reasoning. Ask for expanded authority only when the next
 useful operation exceeds the existing scope.
+
+## Multi-connection workflow
+
+OBSERVE → FORM_TASK → PROPOSE → COMPARE → PRECHECK → APPLY → READBACK + CHECK → NEXT_TASK. Initialize the board, create the host-ordered plan and use `plan.next` to select a pending connection. Reserve scarce corridors with `plan.reserve`. Record the decision summary, then use `route.propose`, `route.preview` and the authorized executor. Link its receipt with `plan.record` and read the verification evidence before taking the next connection.
+
+On failure, inspect the attempt key, blockers and remaining budgets in `plan.status`. Ask the operator before granting a new rip-up neighbourhood, expanding layers or object/net scope, releasing a protected corridor early, or permitting an overlap. Record the grant with `plan.authorize`. Use `route.repair_propose` only for the failed connection, preview the combined target and neighbour restoration, then apply separately. Stop on `REPAIR_CYCLE` or `PLAN_STALLED`. For native verification, supply the observed capture and journal operation ID to `plan.record`.

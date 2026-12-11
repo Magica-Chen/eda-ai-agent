@@ -17,7 +17,7 @@ Stage B supplies actual native evidence and any corrective iterations.
 | A06 | Native transaction, recovery and receipt manager | A05 | Interrupted write reconciles; partial replacement never silently accepted; saved checkpoints recover | Fixture atomic store implemented; native uncertain-write guard only |
 | A07 | Local solver library and geometry kernel | A01 | A*/Dijkstra oracle comparisons, finite-width geometry, budgets, deterministic seed/ordering | Restricted A*/Dijkstra plus generic Yen/Prim implemented |
 | A08 | Exact pad access, richer geometry and efficient spatial indexing | A04/A07 | Off-grid/rotated pads and obstacles tested; no rounding-based clearance gaps | Not implemented |
-| A09 | Multi-connection plan registry and bounded repair | A06/A08 | Preserved corridor reservations; explicitly authorized neighborhood only; cycle/stall detection | Host workflow documented; automatic repair not implemented |
+| A09 | Multi-connection plan registry and bounded repair | A06/A08 | Preserved corridor reservations; explicitly authorized neighborhood only; cycle/stall detection | Workspace registry, checked bounded fixture repair and receipt-driven transitions implemented |
 | A10 | Native DRC, connectivity and save/reopen verification | A04/A06 | Report sources and covered rules; unknown never pass; baseline regressions identified | Fixture subset only |
 | A11 | Schematic/PCB consistency and schematic read/write | A03/A06 | Pin/net identities preserved; ERC, crossref and ECO behavior checked | Planned |
 | A12 | Component placement and silkscreen operations | A05/A10 | No movement of protected parts; copper consequences handled, not ignored | Planned |

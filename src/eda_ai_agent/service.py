@@ -9,7 +9,8 @@ import asyncio
 import ntpath
 from datetime import datetime, timezone
 from pathlib import Path
-from . import __version__
+from . import __version__, planning, repair
+from .plan_service import PlanningService
 from .access import access_layers, is_access_track
 from .errors import EdaError, internal_error, require
 from .geometry import (collisions, connected_pad_pairs, copper,
@@ -17,7 +18,7 @@ from .geometry import (collisions, connected_pad_pairs, copper,
 from .model import GROUPS, check_bundle_fields, validate_board, validate_patch, with_copper_edits
 from .contracts import Lifecycle, check_report, command_envelope, structure, validate_receipt
 from .support import check_patch_support, editable_copper, kernel_board
-from .routing import DEFAULT_CORRIDOR_CELLS, DEFAULT_EXPANSIONS, DEFAULT_OPEN_SET, propose
+from .routing import DEFAULT_CORRIDOR_CELLS, DEFAULT_EXPANSIONS, DEFAULT_OPEN_SET
 from .storage import atomic_json, canonical, digest, exclusive, read_json
 
 
@@ -25,12 +26,19 @@ def now():
     return datetime.now(timezone.utc).isoformat()
 
 
-def inspect_patch(board: dict, patch: dict, *, native=False) -> tuple[dict, dict]:
+def inspect_patch(board: dict, patch: dict, *, native=False, reservations=(), plan_context=None) -> tuple[dict, dict]:
     validate_board(board)
     validate_patch(board, patch)
     require(patch["board_id"] == board["board_id"], "WRONG_BOARD", "Patch targets another board")
     require(patch["base_fingerprint"] == digest(board), "STALE_SNAPSHOT", "Re-read before replanning")
     require(patch["constraint_fingerprint"] == digest(board["constraints"]), "STALE_CONSTRAINTS", "Rule set changed")
+    if "plan_ref" in patch:
+        ref = patch["plan_ref"]
+        require(plan_context and (ref["plan_id"], ref["connection_id"]) == (plan_context[0]["id"], plan_context[1]["id"]),
+                "OUT_OF_SCOPE", "Planned patch requires its workspace registry")
+    if "repair" in patch:
+        require(plan_context and not native, "OUT_OF_SCOPE", "Compound repair requires a workspace authorization")
+        return repair.inspect_repair(board, patch, *plan_context)
     if native:
         from .altium.native_policy import project as project_board
     else:
@@ -75,6 +83,7 @@ def inspect_patch(board: dict, patch: dict, *, native=False) -> tuple[dict, dict
         "Invalid recorded terminal access",
     )
     changed = {x["id"] for x in additions + updated}
+    planning.inspect_reservations(modeled, [t for t in copper(modeled) if t["id"] in changed], reservations)
     c = task["corridor"]
     for item in [t for t in copper(modeled) if t["id"] in changed] + [
         t for t in copper(before) if t["id"] in mutated
@@ -149,6 +158,16 @@ def save_checkpoint(state):
     board = state["board"]
     identity = digest([digest(board), len(state["checkpoints"])])
     state["checkpoints"][identity] = copy.deepcopy(board)
+    if state.get("plans"):
+        state.setdefault("plan_checkpoints", {})[identity] = {
+            "owners": copy.deepcopy(state.get("plan_owners", {})),
+            "ripped_by": {pid: copy.deepcopy(plan["ripped_by"]) for pid, plan in state["plans"].items()},
+            "cycles": {
+                pid: {c["id"]: copy.deepcopy(c["last_failure"]) for c in plan["connections"]
+                      if c["status"] == "blocked" and c.get("last_failure", {}).get("code") == "REPAIR_CYCLE"}
+                for pid, plan in state["plans"].items()
+            },
+        }
     return identity
 
 
@@ -157,7 +176,7 @@ def check_decision_args(summary, task_id=""):
             "INVALID_DECISION", "Use a concise decision summary")
 
 
-class Service:
+class Service(PlanningService):
     def __init__(self, workspace: str | Path, *, upstream_checkout=None, board_path=None):
         self.root = Path(workspace).resolve()
         self.file = self.root / "state.json"
@@ -240,7 +259,12 @@ class Service:
 
     def native_compile(self, patch, capture):
         from .altium.native_edits import compile_patch
-        return {"ok": True, "plan": compile_patch(patch, capture)}
+        options = {}
+        if self.file.exists():
+            state = self._state()
+            if state.get("plans") and state["board"]["board_id"] == capture["board"]["board_id"]:
+                options = self._inspection_options(state, patch)
+        return {"ok": True, "plan": compile_patch(patch, capture, inspection=options)}
 
     def native_preview(self, request):
         from .native import native_args, retire_waypoints
@@ -263,14 +287,14 @@ class Service:
         return {"ok": True, "event": event}
 
     def propose(self, task: dict, algorithm: str = "astar", max_expansions: int = DEFAULT_EXPANSIONS,
-                max_open_set: int = DEFAULT_OPEN_SET, max_corridor_cells: int = DEFAULT_CORRIDOR_CELLS):
-        board = self._state()["board"]
-        patch = propose(board, task, algorithm, max_expansions, max_open_set, max_corridor_cells)
-        _, report = inspect_patch(board, patch)
-        return {"ok": True, "candidate": patch, "checks": report, "applied": False}
+                max_open_set: int = DEFAULT_OPEN_SET, max_corridor_cells: int = DEFAULT_CORRIDOR_CELLS,
+                plan_id=None, connection_id=None, authorization_id=None):
+        options = dict(algorithm=algorithm, max_expansions=max_expansions, max_open_set=max_open_set,
+                       max_corridor_cells=max_corridor_cells)
+        return self._plan_proposal(task, plan_id, connection_id, authorization_id, options)
 
     def preview(self, patch: dict):
-        _, report = inspect_patch(self._state()["board"], patch)
+        _, report = self._inspect_workspace(self._state(), patch)
         return {"ok": True, "checks": report, "applied": False}
 
     def apply(self, patch: dict):
@@ -285,7 +309,9 @@ class Service:
                 require(existing["payload_fingerprint"] == payload, "IDEMPOTENCY_CONFLICT", "ID reused with different content")
                 return {**existing, "replayed": True,
                         "effect_current": existing["after_fingerprint"] == digest(state["board"])}
-            after, report = inspect_patch(state["board"], patch)
+            require(not (state["board"].get("backend") and identity in state.get("plan_candidates",{})),
+                    "NATIVE_EXECUTOR_REQUIRED","Record the native executor receipt for this connection")
+            after, report = self._inspect_workspace(state, patch)
             checkpoint_id = save_checkpoint(state)
             receipt = {"schema": "eda-ai-agent.receipt.v1", "backend": "fixture",
                        "ok": True, "status": Lifecycle.APPLIED_UNVERIFIED.value, "operation_id": identity,
@@ -294,6 +320,7 @@ class Service:
                        "checks": report, "replayed": False, "effect_current": True}
             validate_receipt(receipt)
             state["board"] = after
+            self._plan_applied(state, patch, receipt)
             state["receipts"][identity] = receipt
             state["events"].append({"kind": "apply", "time": now(), "receipt": receipt,
                                     "decision_summary": patch["task"]["decision_summary"]})
@@ -331,6 +358,22 @@ class Service:
             require(checkpoint_id in state["checkpoints"], "NOT_FOUND", "Unknown checkpoint")
             restored = copy.deepcopy(state["checkpoints"][checkpoint_id])
             restored["revision"] = state["board"]["revision"] + 1
+            lineage = state.get("plan_checkpoints", {}).get(checkpoint_id, {})
+            if state.get("plans"):
+                state["plan_owners"] = copy.deepcopy(lineage.get("owners", {}))
+            for plan in state.get("plans", {}).values():
+                plan["ripped_by"] = copy.deepcopy(lineage.get("ripped_by", {}).get(plan["id"], []))
+                cycles = lineage.get("cycles", {}).get(plan["id"], {})
+                for c in plan["connections"]:
+                    if c["id"] in cycles:
+                        c.update(status="blocked", last_failure=copy.deepcopy(cycles[c["id"]]))
+                        c.pop("verification", None)
+                        continue
+                    cycle_blocked = (c["status"] == "blocked"
+                                     and c.get("last_failure", {}).get("code") == "REPAIR_CYCLE")
+                    if c["status"] in {"applied", "verified", "proposed"} or cycle_blocked:
+                        c["status"] = "pending"
+                        c.pop("verification", None)
             state["board"] = restored
             state["events"].append({"kind": "restore", "time": now(), "checkpoint_id": checkpoint_id})
             atomic_json(self.file, state)
@@ -340,8 +383,9 @@ class Service:
         return {"ok": True, "events": self._state()["events"]}
 
     def export_bundle(self, patch: dict):
-        board = self._state()["board"]
-        inspect_patch(board, patch)
+        state = self._state()
+        board = state["board"]
+        self._inspect_workspace(state, patch)
         payload = {"backend": "fixture", "version": __version__, "board": board, "patch": patch}
         return {"schema": "eda-ai-agent.bundle.v1", "payload": payload, "sha256": digest(payload)}
 
@@ -354,7 +398,11 @@ class Service:
         payload = bundle["payload"]
         require(bundle["sha256"] == digest(payload), "INTEGRITY_FAILURE", "Bundle changed in transit")
         require(payload["version"] == __version__, "VERSION_MISMATCH", "Use the same runtime release")
-        inspect_patch(payload["board"], payload["patch"])
+        if "plan_ref" in payload["patch"] or "repair" in payload["patch"]:
+            require(self.file.exists() and digest(payload["board"])==payload["patch"]["base_fingerprint"],
+                    "OUT_OF_SCOPE", "Planned replay requires the matching board and workspace registry")
+        else:
+            inspect_patch(payload["board"], payload["patch"])
         if not self.file.exists():
             self.init(payload["board"])
         return self.apply(payload["patch"])

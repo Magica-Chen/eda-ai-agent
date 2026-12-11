@@ -12,8 +12,7 @@ proposals. A required chain, pair or sense topology takes precedence over a
 shorter arbitrary tree.
 
 Do not silently enable whole-board negotiation, automated rip-up or shove.
-Bounded rip-up/reroute is a planned feature; the current runtime can replace an
-explicitly authorized set of same-net fixture tracks through a new proposal.
+Use `route.repair_propose` for a failed plan connection with an operator-granted local scope. The fixture stages the requested deletions, routes the target and restores broken neighbour pairs before inspection.
 
 Use A* first for ordinary local tasks. Use Dijkstra as a small-case oracle or to
 inspect heuristic behavior. Stop before very fine grids or excessive search

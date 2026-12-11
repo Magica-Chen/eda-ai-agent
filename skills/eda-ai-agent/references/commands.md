@@ -11,7 +11,15 @@ Run the CLI with the workspace selected by the operator. File flags read JSON lo
 | `upgrade --input FILE [--board FILE] [--out FILE]` | `eda_upgrade` | implemented |
 | `snapshot` | `eda_snapshot` | implemented |
 | `decision --summary SUMMARY [--task-id TASK_ID]` | `eda_decision_record` | implemented |
-| `route propose --task FILE [--algorithm ALGORITHM] [--max-expansions MAX_EXPANSIONS] [--max-open-set MAX_OPEN_SET] [--max-corridor-cells MAX_CORRIDOR_CELLS] [--out FILE]` | `eda_route_propose` | partial |
+| `route propose [--plan-id PLAN_ID] [--connection-id CONNECTION_ID] [--authorization-id AUTHORIZATION_ID] --task FILE [--algorithm ALGORITHM] [--max-expansions MAX_EXPANSIONS] [--max-open-set MAX_OPEN_SET] [--max-corridor-cells MAX_CORRIDOR_CELLS] [--out FILE]` | `eda_route_propose` | partial |
+| `plan create --plan FILE` | `eda_plan_create` | implemented |
+| `plan status --plan-id PLAN_ID` | `eda_plan_status` | implemented |
+| `plan next --plan-id PLAN_ID` | `eda_plan_next` | implemented |
+| `plan reserve --plan-id PLAN_ID --reservation FILE` | `eda_plan_reserve` | implemented |
+| `plan release --plan-id PLAN_ID --reservation-id RESERVATION_ID` | `eda_plan_release` | implemented |
+| `plan authorize --plan-id PLAN_ID --authorization FILE` | `eda_plan_authorize` | implemented |
+| `plan record [--capture FILE] [--verification-id VERIFICATION_ID] --plan-id PLAN_ID --connection-id CONNECTION_ID [--operation-id OPERATION_ID] [--attempt-key ATTEMPT_KEY] [--skip-reason SKIP_REASON]` | `eda_plan_record` | implemented |
+| `route repair_propose --plan-id PLAN_ID --connection-id CONNECTION_ID --authorization-id AUTHORIZATION_ID --task FILE [--object-ids FILE] [--out FILE]` | `eda_route_repair_propose` | partial |
 | `route preview --patch FILE` | `eda_patch_preview` | implemented |
 | `route apply --patch FILE` | `eda_patch_apply` | partial |
 | `verify` | `eda_verify` | partial |
