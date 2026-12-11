@@ -30,7 +30,7 @@ service applies bounded changes. `agent_only` is the only implemented mode.
 | Writes/recovery | Atomic fixture edits, same-net replacement, freshness checks, receipts, idempotency and checkpoints |
 | MCP | Dependency-free stdio subset for legacy protocol 2025-11-25; optional official SDK v2 adapter |
 | Skill | `skills/eda-ai-agent/SKILL.md`, references and an installed-runtime wrapper |
-| Native Altium | Experimental capture and waypoint preview on an operator-configured board. Native writes require the planned Machine B executor. |
+| Native Altium | Pinned session inspection and native-coordinate capture on an operator-configured board. Native writes require the planned Machine B executor. |
 
 Not included: whole-board autorouting, PCBWorld Engine, pretrained model weights,
 arbitrary script execution, a native rule-normalization pipeline, full native
@@ -172,20 +172,10 @@ eda-ai-agent native capture `
   --out native-evidence\before.json
 ```
 
-Prepare `examples/native-waypoints.template.json` from actual inspected data;
-never use its placeholder coordinates. The capture is **raw upstream geometry**,
-not the fixture schema. The probe request explicitly uses integer micrometres;
-the adapter converts to the upstream mil interface.
-
-```powershell
-eda-ai-agent --workspace native-evidence\runtime native preview `
-  --upstream-checkout C:\src\eda-agent --request native-request.json `
-  --board-path C:\EDA-tests\tiny_eda_ai_test.PcbDoc
-```
-
-The preview checks single-layer waypoints. Native write commands return
-`NATIVE_EXECUTOR_REQUIRED` on the CLI and both MCP servers. Work package A15
-owns Machine B execution and exact-path operator acknowledgement.
+The capture contains raw layout-model sections with integer native lengths at 10,000 coordinates per mil.
+Use `native session` with the same host flags to inspect the protocol, script, Altium version, workspace and instance.
+The legacy waypoint preview returns `NATIVE_PROBE_DEPRECATED`. Native writes require the Machine B executor.
+See the [adapter ABI](docs/ADAPTER_ABI.md) for the supported operations and qualification status.
 
 Read [Machine B validation](docs/MACHINE_B_VALIDATION.md) before native use.
 

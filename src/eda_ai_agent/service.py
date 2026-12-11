@@ -170,26 +170,32 @@ class Service:
         from .migration import upgrade
         return {"ok": True, "document": upgrade(document, board)}
 
-    def _native_port(self, requested_board=None):
-        from .native import UpstreamPort
+    def _check_native_host(self, requested_board=None):
         require(self.upstream_checkout and self.board_path and ntpath.isabs(self.board_path),
                 "NATIVE_HOST_REQUIRED", "Configure the host checkout and absolute board path at launch")
         if requested_board is not None:
             require(ntpath.normcase(ntpath.normpath(requested_board)) ==
                     ntpath.normcase(ntpath.normpath(self.board_path)),
                     "WRONG_BOARD", "Request differs from the configured native document")
-        return UpstreamPort(self.upstream_checkout)
+
+    def _native_adapter(self):
+        from .native import open_adapter
+        self._check_native_host()
+        return open_adapter(self.upstream_checkout, self.board_path)
+
+    def native_session(self):
+        return {"ok": True, "session": asyncio.run(self._native_adapter().session_info())}
 
     def native_capture(self):
-        port = self._native_port()
-        return {"ok": True, "capture": asyncio.run(port.capture(self.board_path))}
+        from .native import capture
+        return {"ok": True, "capture": asyncio.run(capture(self._native_adapter()))}
 
     def native_preview(self, request):
-        from .native import native_args, preview_result
-        args = native_args(request)
+        from .native import native_args, retire_waypoints
+        native_args(request)
         structure("native-waypoints.v1", request)
-        port = self._native_port(request["board_path"])
-        return asyncio.run(preview_result(port, request, args))
+        self._check_native_host(request["board_path"])
+        retire_waypoints()
 
     def snapshot(self):
         board = self._state()["board"]

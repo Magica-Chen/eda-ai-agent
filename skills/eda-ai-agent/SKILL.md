@@ -97,8 +97,7 @@ eda-agent installation and follows its DelphiScript file-IPC execution path.
 Do not invent Pascal APIs, assume native shove from primitive creation, or
 convert raw native snapshots to fixture snapshots by renaming schema fields.
 
-The operator selects the pinned checkout and board at launch. Capture that board
-and use measured coordinates for waypoint preview. A native write returns
+The operator selects the pinned checkout and board at launch. Inspect the session and capture the board in native coordinates. The legacy waypoint preview is retired. A native write returns
 `NATIVE_EXECUTOR_REQUIRED`. A15 owns execution and exact-path acknowledgement
 on Machine B.
 

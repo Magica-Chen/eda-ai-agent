@@ -60,18 +60,6 @@ def test_cli_subprocess(service):
     assert json.loads(result.stdout)["fingerprint"]==service.snapshot()["fingerprint"]
 
 
-class FakePort:
-    def __init__(self, fail=False):
-        self.changed=False; self.writes=0; self.fail=fail
-    async def capture(self, board_path):
-        return {"geometry_fingerprint":digest({"changed":self.changed}),"raw_geometry":{"changed":self.changed},"board_path":board_path}
-    async def route_waypoints(self,args,dry_run):
-        if dry_run: return {"tracks":[{}],"vias":[],"clashes":[],"written":False}
-        self.writes+=1; self.changed=True
-        if self.fail: raise TimeoutError("write may already have happened")
-        return {"written":True,"placed":{"tracks":{"placed":1,"failed":0}}}
-
-
 def request():
     return {"schema":"eda-ai-agent.native-waypoints.v1","mode":"agent_only","units":"um",
             "operation_id":"native-test-1","board_path":r"C:\EDA\tiny_eda_ai_test.PcbDoc",
@@ -81,9 +69,9 @@ def request():
 
 
 def test_native_preview_no_write(tmp_path):
-    port=FakePort(); r=request()
-    result=asyncio.run(native_attempt(port,tmp_path/"receipts",r))
-    assert result["status"]=="PREVIEW_ONLY" and port.writes==0
+    with pytest.raises(EdaError) as e:
+        asyncio.run(native_attempt(None, tmp_path / "receipts", request()))
+    assert e.value.code == "NATIVE_PROBE_DEPRECATED" and not list(tmp_path.iterdir())
 
 
 def test_configured_native_preview_checks_document_before_opening_port(tmp_path, monkeypatch):
@@ -91,14 +79,13 @@ def test_configured_native_preview_checks_document_before_opening_port(tmp_path,
     from eda_ai_agent.mcp_server import Tools
     from eda_ai_agent.service import Service
 
-    port = FakePort()
     opened = []
 
-    def open_port(checkout):
+    def open_port(checkout, board):
         opened.append(checkout)
-        return port
+        raise AssertionError("Legacy preview opened the native adapter")
 
-    monkeypatch.setattr(native, "UpstreamPort", open_port)
+    monkeypatch.setattr(native, "open_adapter", open_port)
     req = request()
     tools = Tools(Service(tmp_path, upstream_checkout="pinned", board_path=req["board_path"]))
     wrong = {**req, "board_path": r"C:\EDA\other_eda_ai_test.PcbDoc"}
@@ -115,44 +102,54 @@ def test_configured_native_preview_checks_document_before_opening_port(tmp_path,
     malformed = {**req, "base_geometry_fingerprint": "bad"}
     assert tools.call("eda_native_preview", {"request": malformed})["error"]["code"] == "INVALID_SCHEMA"
     assert opened == []
-    assert tools.call("eda_native_preview", {"request": req})["status"] == "PREVIEW_ONLY"
-    assert opened == ["pinned"] and port.writes == 0
+    assert tools.call("eda_native_preview", {"request": req})["error"]["code"] == "NATIVE_PROBE_DEPRECATED"
+    assert opened == []
     assert not list(tmp_path.iterdir())
 
 
 def test_native_requires_operator_ack(tmp_path):
-    with pytest.raises(EdaError) as e: asyncio.run(native_attempt(FakePort(),tmp_path,request(),True))
+    with pytest.raises(EdaError) as e: asyncio.run(native_attempt(None,tmp_path,request(),True))
     assert e.value.code=="OPERATOR_APPROVAL_REQUIRED"
 
 
 def test_native_no_repeated_write(tmp_path):
-    port=FakePort(); r=request()
-    first=asyncio.run(native_attempt(port,tmp_path/"receipts",r,True,r["board_path"]))
-    second=asyncio.run(native_attempt(port,tmp_path/"receipts",r,True,r["board_path"]))
-    assert first["status"]=="APPLIED_UNVERIFIED_NATIVE" and second["replayed"] and port.writes==1
+    r = request()
+    path = tmp_path / (r["operation_id"] + ".json")
+    with pytest.raises(EdaError) as e:
+        asyncio.run(native_attempt(None, tmp_path, r, True, r["board_path"]))
+    assert e.value.code == "NATIVE_PROBE_DEPRECATED" and not path.exists()
+    receipt = {"request_hash": digest(r), "status": "APPLIED_UNVERIFIED_NATIVE", "native_drc": "NOT_RUN"}
+    path.write_text(json.dumps(receipt))
+    assert asyncio.run(native_attempt(None, tmp_path, r, True, r["board_path"])) == {**receipt, "replayed": True}
+    with pytest.raises(EdaError) as e:
+        asyncio.run(native_attempt(None, tmp_path, {**r, "width_um": 123}, True, r["board_path"]))
+    assert e.value.code == "IDEMPOTENCY_CONFLICT"
 
 
-def test_native_timeout_never_blindly_retried(tmp_path):
-    port=FakePort(fail=True); r=request()
-    first=asyncio.run(native_attempt(port,tmp_path/"receipts",r,True,r["board_path"]))
-    assert first["status"]=="IN_DOUBT"
-    with pytest.raises(EdaError) as e: asyncio.run(native_attempt(port,tmp_path/"receipts",r,True,r["board_path"]))
-    assert e.value.code=="RECOVERY_REQUIRED" and port.writes==1
+@pytest.mark.parametrize("status", ["SENT", "IN_DOUBT"])
+def test_native_timeout_never_blindly_retried(tmp_path, status):
+    r = request()
+    receipt = {"request_hash": digest(r), "status": status}
+    path = tmp_path / (r["operation_id"] + ".json")
+    path.write_text(json.dumps(receipt))
+    with pytest.raises(EdaError) as e:
+        asyncio.run(native_attempt(None, tmp_path, r, True, r["board_path"]))
+    assert e.value.code == "RECOVERY_REQUIRED" and json.loads(path.read_text()) == receipt
 
 
 def test_native_rejects_production_board(tmp_path):
     r=request(); r["board_path"]=r"C:\customer\production.PcbDoc"
-    with pytest.raises(EdaError) as e: asyncio.run(native_attempt(FakePort(),tmp_path,r))
+    with pytest.raises(EdaError) as e: asyncio.run(native_attempt(None,tmp_path,r))
     assert e.value.code=="TEST_BOARD_REQUIRED"
 
 
 def test_native_rejects_autorouter_mode(tmp_path):
     r=request(); r["mode"]="seed_once"
-    with pytest.raises(EdaError) as e: asyncio.run(native_attempt(FakePort(),tmp_path,r))
+    with pytest.raises(EdaError) as e: asyncio.run(native_attempt(None,tmp_path,r))
     assert e.value.code=="POLICY_DENIED"
 
 
 def test_native_unknown_requirement_is_not_silently_ignored(tmp_path):
     r=request(); r["differential_pair"]="SIGNAL_N"
-    with pytest.raises(EdaError) as e: asyncio.run(native_attempt(FakePort(),tmp_path,r))
+    with pytest.raises(EdaError) as e: asyncio.run(native_attempt(None,tmp_path,r))
     assert e.value.code=="UNSUPPORTED_CONSTRAINT"

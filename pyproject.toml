@@ -21,11 +21,12 @@ test = ["pytest>=8,<10", "jsonschema>=4.18,<5"]
 mcp-sdk = ["mcp>=2,<3"]
 
 [tool.setuptools]
-packages = ["eda_ai_agent", "eda_ai_agent.schemas"]
-package-dir = {"" = "src", "eda_ai_agent.schemas" = "schemas"}
+packages = ["eda_ai_agent", "eda_ai_agent.schemas", "eda_ai_agent.altium", "eda_ai_agent.config"]
+package-dir = {"" = "src", "eda_ai_agent.schemas" = "schemas", "eda_ai_agent.config" = "config"}
 
 [tool.setuptools.package-data]
 "eda_ai_agent.schemas" = ["*.json"]
+"eda_ai_agent.config" = ["upstream-pin.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

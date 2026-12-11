@@ -165,6 +165,7 @@ def lifecycle(call, workspace):
     step("history")
     for name in ("native.apply", "edit.native_patch", "native.drc"):
         step(name, {}, "NATIVE_EXECUTOR_REQUIRED")
+    step("native.session", {}, "NATIVE_HOST_REQUIRED")
     step("native.capture", {}, "NATIVE_HOST_REQUIRED")
     native = json.loads((ROOT / "examples/native-waypoints.template.json").read_text())
     step("native.preview", {"request": {**native, "mode": "seed_once"}}, "POLICY_DENIED")

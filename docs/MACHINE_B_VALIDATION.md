@@ -75,37 +75,18 @@ eda-ai-agent native capture `
 ```
 
 Inspect actual pad positions, net names, layer names and document identity.
-Capture data is in the upstream geometry format and its mil units; it is not
-`eda-ai-agent.board.v2`. Do not change only the schema name and feed it to the
-fixture router. Native normalization is a separate unimplemented work package.
+The capture contains raw layout-model pages with integer lengths at 10,000 coordinates per mil.
+Normalize section-specific geometry, rule fields and angles before using the fixture solver.
 
-On A, the host AI can inspect this capture and propose explicit waypoints. The
-operator then checks them on B. The provided native request template uses
-micrometres and the adapter converts those numbers to mils. For high precision,
-the production adapter must preserve native coordinates rather than casually
-rounding to whole micrometres.
+## 5. Record session identity
 
-## 5. Preview one explicit connection
-
-Create a request from observed data, with a unique operation ID, concise reason,
-current capture fingerprint, exact board path and known layer/net names. Keep the
-initial request on one layer. The template's coordinates are placeholders.
-
-```powershell
-eda-ai-agent --workspace native-evidence\runtime native preview `
-  --upstream-checkout C:\src\eda-agent --request native-request.json `
-  --board-path C:\EDA-tests\tiny_eda_ai_test.PcbDoc
-```
-
-The upstream helper checks its supported geometry before writing; preview itself
-must not modify the board. Inspect generated segments, constraints and the native
-board visually. Confirm that there are no pre-existing errors hidden by an
-incomplete snapshot.
+Run `native session` with the same checkout and board flags. Archive the commit, protocol version, script version,
+Altium version, workspace and selected instance alongside the capture. The legacy waypoint preview is retired.
 
 ## 6. Native execution gate
 
 The CLI and MCP servers return `NATIVE_EXECUTOR_REQUIRED` for native writes.
-Stop the current probe after preview. The remaining qualification steps apply
+Stop the current probe after session inspection and capture. The remaining qualification steps apply
 once A15 supplies the Machine B executor and exact-path operator acknowledgement.
 
 ## 7. Perform actual postconditions

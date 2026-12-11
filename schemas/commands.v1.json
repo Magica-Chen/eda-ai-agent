@@ -93,6 +93,23 @@
       },
       "required": ["ok","bundle"], "additionalProperties": false
     },
+    "native-session-result.v1": {
+      "type": "object", "required": ["ok", "session"], "additionalProperties": false,
+      "properties": {
+        "ok": {"const": true},
+        "session": {
+          "type": "object", "additionalProperties": false,
+          "required": ["backend", "board_path", "commit", "native_validation", "instance", "ping", "pong", "script_version", "protocol_version", "altium_version", "workspace_dir"],
+          "properties": {
+            "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+            "board_path": {"type": "string"}, "commit": {"type": "string"},
+            "native_validation": {"const": "NOT_RUN"}, "instance": {"type": "object"},
+            "ping": {"type": "object"}, "pong": {"const": true}, "script_version": {"type": "string"}, "protocol_version": {"type": "integer"},
+            "altium_version": {"type": "string"}, "workspace_dir": {"type": "string"}
+          }
+        }
+      }
+    },
     "capture-result.v1": {
       "type": "object",
       "properties": {
@@ -282,7 +299,8 @@
         "board_path": {"type": "string", "minLength": 1},
         "raw_geometry": {"type": "object", "additionalProperties": true},
         "geometry_fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
-        "units": {"enum": ["upstream_mil"]},
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "units": {"enum": ["upstream_mil", "coord"]},
         "native_drc": {"enum": ["NOT_RUN"]},
         "rule_fingerprint": {"enum": ["NOT_IMPLEMENTED"]},
         "source_commit": {"type": "string", "minLength": 1}

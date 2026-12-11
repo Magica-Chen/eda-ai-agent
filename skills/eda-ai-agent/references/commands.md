@@ -1,6 +1,6 @@
 # Command reference
 
-Run the CLI with the workspace selected by the operator. File flags read JSON locally. MCP tools take inline arguments. Each CLI command also accepts the same arguments in a JSON object with `--args`. Configure native capture and preview with `--upstream-checkout` and `--board-path` at launch. Planned native commands return `NATIVE_EXECUTOR_REQUIRED`.
+Run the CLI with the workspace selected by the operator. File flags read JSON locally. MCP tools take inline arguments. Each CLI command also accepts the same arguments in a JSON object with `--args`. Configure native session and capture with `--upstream-checkout` and `--board-path` at launch. Planned native commands return `NATIVE_EXECUTOR_REQUIRED`.
 
 | CLI invocation | MCP tool | State |
 |---|---|---|
@@ -18,6 +18,7 @@ Run the CLI with the workspace selected by the operator. File flags read JSON lo
 | `history` | `eda_history` | implemented |
 | `bundle export --patch FILE [--out FILE]` | `eda_bundle_export` | implemented |
 | `bundle run --file FILE` | `eda_bundle_run` | implemented |
+| `native session [--out FILE]` | `eda_native_session` | partial |
 | `native capture [--out FILE]` | `eda_native_capture` | partial |
 | `native preview --request FILE` | `eda_native_preview` | partial |
 | `native apply --request FILE` | `eda_native_apply` | planned |

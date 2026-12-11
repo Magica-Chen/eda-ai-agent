@@ -16,7 +16,7 @@ The JSON Schemas in `schemas/` define the wire formats used by the Python servic
 
 CLI and both MCP servers derive their commands from the capability registry. Discovery reports the command's schema IDs, effect, read-only hint, interfaces and implementation state. The `supported` list describes fixture service features. Planned native write commands are visible for discovery and return `NATIVE_EXECUTOR_REQUIRED` before execution.
 
-Supply a JSON argument object as CLI `--args` or MCP `arguments`. The CLI also accepts named flags, reads document arguments from files, and can atomically write a returned document with `--out`. MCP receives documents inline. The workspace, native checkout and board are operator launch settings. Native capture uses the configured document and waypoint preview checks it against the request.
+Supply a JSON argument object as CLI `--args` or MCP `arguments`. The CLI also accepts named flags, reads document arguments from files, and can atomically write a returned document with `--out`. MCP receives documents inline. The workspace, native checkout and board are operator launch settings. Native session inspection and capture use the configured checkout and board. The retired waypoint preview returns `NATIVE_PROBE_DEPRECATED` for a valid, configured request. [Adapter ABI](ADAPTER_ABI.md)
 
 CLI stdout contains one JSON result. Successful commands return `ok: true`. Refusals return `ok: false` and an `error` object with `code`, `message` and `details`. Exit codes are 0 for success, 2 for a refusal and 1 for an unexpected `INTERNAL_ERROR`. MCP returns the same object in structured content and as JSON text and sets `isError` on failures. Transport framing errors use JSON-RPC errors.
 
@@ -34,7 +34,7 @@ Routing requires uniform clearance, minimum width and edge-clearance rules. The 
 
 ## Execution and migration
 
-Fixture receipts use `backend=fixture` and `APPLIED_UNVERIFIED`. The lifecycle also defines PROPOSED, PRECHECKED, PREPARED, SENT, READBACK_VERIFIED, NATIVE_CHECKED, SAVED, REOPEN_VERIFIED, ACCEPTED, REJECTED and IN_DOUBT. Machine B qualification remains NOT_RUN. The experimental native waypoint probe retains its own request and evidence format.
+Fixture receipts use `backend=fixture` and `APPLIED_UNVERIFIED`. The lifecycle also defines PROPOSED, PRECHECKED, PREPARED, SENT, READBACK_VERIFIED, NATIVE_CHECKED, SAVED, REOPEN_VERIFIED, ACCEPTED, REJECTED and IN_DOUBT. Machine B qualification remains NOT_RUN. Historical native waypoint receipts retain their original request hash, replay and recovery checks.
 
 Use `eda-ai-agent upgrade --input V1.json --out V2.json`. For a task or patch also pass `--board ORIGINAL-V1-BOARD.json`. A patch requires its exact original base fingerprint to establish deletion guards and the expected connectivity delta, including transitive pad pairs. Initialize a new fixture workspace with the upgraded snapshot. The upgrader orders legacy via layers by the board stack and requires contiguous membership. It preserves µm geometry, identifies the original rule revision by digest and retains finite legacy numeric length evidence as an exact ratio. The service accepts canonical v2 board/task/patch documents.
 

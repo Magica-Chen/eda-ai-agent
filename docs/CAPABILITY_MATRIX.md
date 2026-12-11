@@ -23,10 +23,11 @@ report for the actual test count; do not infer native qualification from it.
 | Fixture replay bundle | Yes | Yes | Not a native job-bundle executor |
 | Built-in legacy MCP stdio | 2025-11-25 handshake and registry-generated tools | Compared fixture commands, refusals and final state against the CLI | NOT_RUN |
 | Official MCP SDK v2 stdio | Registry-generated tools with the same service policy | SDK 2.3.0 subprocess handshake, discovery, lifecycle and refusal parity | NOT_RUN |
-| Upstream bridge pin/document guards | Experimental adapter | Fake-port contract tests | NOT_RUN |
-| Raw Altium geometry capture | Experimental adapter | Contract only | NOT_RUN |
-| Native explicit-waypoint preview/addition | Configured preview probe. Native writes gated pending A15. | Fake-port contracts and identical write refusals on all frontends | NOT_RUN |
-| Native DRC, save/reopen and full recovery | Planned integration | NOT_RUN | NOT_RUN |
+| Upstream bridge pin and document identity | Clean commit, script/protocol handshake, named open/focused board and in-call targeting | Contract-tested against the fake and an upstream singleton stand-in | NOT_RUN |
+| Native session and raw capture | Registry reads, native-coordinate layout sections, paged copper/pads and stamp checks | Contract fake | NOT_RUN |
+| Scoped PCB copper, rule and verification primitives | Private typed adapter, guarded row writes, exact via mil text, batch DRC and connectivity probes | Contract fake, including partial and uncertain outcomes | NOT_RUN |
+| Named document persistence | Save/copy/close/fixed reopen and ownership operations | In-memory persistence and identity tests | NOT_RUN |
+| Legacy explicit-waypoint probe | Preview retired, native writes gated | Frontend refusals and legacy receipt/replay tests | NOT_RUN |
 | Rich rule extraction and native snapshot normalization | Planned | Not implemented | NOT_RUN |
 | Schematic, library, placement, pours, manufacturing output | Product backlog | Not implemented | NOT_RUN |
 | Whole-board autorouting / optional one-shot seed | Intentionally absent | Policy refusal tested | Disabled |
