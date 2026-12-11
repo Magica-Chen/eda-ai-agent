@@ -1,29 +1,57 @@
-# Third-party scope and provenance
+# Release dependency and source notices
 
-No third-party source files or model weights are vendored in this starter.
-The Python graph algorithms and fixture runtime were implemented for this project.
-The optional Altium adapter depends on an independently installed upstream:
+The core wheel uses the Python standard library and declares zero third-party runtime requirements. It contains the project's Python code, JSON schemas, upstream pin, license and notices. The optional SDK, tests and build tools are installed separately. The sdist also carries synthetic fixtures, the Skill, tests, operator scripts and documentation.
 
-- salitronic/eda-agent, commit ba0a11494a9f870b0640615fe6f0758451e41467.
-  The inspected bridge and copper-edit modules carry Apache-2.0 notices.
-  Their source is not included here. Preserve upstream license/NOTICE/modification
-  requirements when distributing that code or a modified bridge.
-- Optional official MCP Python SDK dependency: inspect its resolved release and
-  transitive licenses before shipping a bundled environment.
-- pytest is a development/test dependency, not a core runtime dependency.
+## Resolved Python distributions
 
-Method/workflow references, not runtime dependencies:
+The table records installed distribution metadata in the release environment. `mcp-sdk` includes the transitive closure of the optional SDK, including the cryptography extra requested by PyJWT. The `test` and `build` columns identify development use. License expressions come from distribution metadata or the distribution's license files. Retain each dependency's own licenses and notices when transferring its wheels. Regenerate the table and the machine-readable inventory with `python scripts/dependency_inventory.py`. [Direct requirements and observed versions](config/dependency-inventory.json)
 
-- chip-ai-agent/PCBRouteAgent and LGAI-Research/PCBWorld: agent planning/execution
-  feedback patterns. No engine, agent source or checkpoint weights included.
-- nengjiazhi-stack/jlc-pcb-layout-skill: traceable rules, verification and journaling
-  practices. No numerical constraint table or standards text copied into the runtime.
-- zhoushoujianwork/easyeda-agent: CLI/Skill/MCP product and verification patterns.
-  No implementation files copied. Its beautify subtree has a different license
-  from its MIT-licensed main project; audit individual files if later reused.
+<!-- inventory -->
 
-References do not certify legal compliance of a future distribution. Maintain a
-resolved dependency inventory and file-level provenance as code is added. Do not
-label a future bundle "GPL-free" solely because its top-level package is Apache.
-No PCBWorld Engine or noncommercial pretrained checkpoints are dependencies of
-the code delivered here.
+| Distribution | Observed version | License | Used by |
+|---|---|---|---|
+| annotated-types | 0.8.0 | MIT | mcp-sdk |
+| anyio | 4.16.0 | MIT | mcp-sdk |
+| attrs | 25.3.0 | MIT | test, mcp-sdk |
+| cffi | 2.1.1 | MIT-0 | mcp-sdk |
+| click | 8.5.1 | BSD-3-Clause | mcp-sdk |
+| cryptography | 51.0.1 | Apache-2.0 OR BSD-3-Clause | mcp-sdk |
+| h11 | 0.16.0 | MIT | mcp-sdk |
+| httpcore2 | 2.18.1 | BSD-3-Clause | mcp-sdk |
+| httpx2 | 2.18.1 | BSD-3-Clause | mcp-sdk |
+| idna | 3.22 | BSD-3-Clause | mcp-sdk |
+| iniconfig | 2.1.0 | MIT | test |
+| jsonschema | 4.26.0 | MIT | test, mcp-sdk |
+| jsonschema-specifications | 2025.9.1 | MIT | test, mcp-sdk |
+| mcp | 2.3.0 | MIT | mcp-sdk |
+| mcp-types | 2.3.0 | MIT | mcp-sdk |
+| opentelemetry-api | 1.46.1 | Apache-2.0 | mcp-sdk |
+| packaging | 25.0 | Apache-2.0 OR BSD-2-Clause | test |
+| pluggy | 1.6.0 | MIT | test |
+| pycparser | 3.12 | BSD-3-Clause | mcp-sdk |
+| pydantic | 2.14.4 | MIT | mcp-sdk |
+| pydantic-core | 2.50.5 | MIT | mcp-sdk |
+| pygments | 2.19.2 | BSD-2-Clause | test |
+| pyjwt | 2.15.1 | MIT | mcp-sdk |
+| pytest | 8.4.1 | MIT | test |
+| python-multipart | 0.0.34 | Apache-2.0 | mcp-sdk |
+| referencing | 0.37.0 | MIT | test, mcp-sdk |
+| rpds-py | 2026.9.1 | MIT | test, mcp-sdk |
+| setuptools | 78.1.1 | MIT | build |
+| sse-starlette | 3.7.1 | BSD-3-Clause | mcp-sdk |
+| starlette | 1.10.0 | BSD-3-Clause | mcp-sdk |
+| truststore | 0.10.5 | MIT | mcp-sdk |
+| typing-extensions | 4.16.0 | PSF-2.0 | test, mcp-sdk |
+| typing-inspection | 0.4.5 | MIT | mcp-sdk |
+| uvicorn | 0.56.0 | BSD-3-Clause | mcp-sdk |
+| wheel | 0.45.1 | MIT | build |
+
+<!-- end inventory -->
+
+Windows adds pywin32 (SDK) and colorama (Click and pytest). They have Windows wheelhouse constraints, with pywin32 build 311 carrying the PSF license and Colorama 0.4.6 carrying the BSD license. Their packages are outside the Linux installed inventory. [pywin32 release](https://pypi.org/project/pywin32/311/) · [Colorama release](https://pypi.org/project/colorama/0.4.6/)
+
+## Altium bridge and design provenance
+
+Machine B imports the independently installed Apache-2.0 `salitronic/eda-agent` bridge by George Saliba from clean commit `ba0a11494a9f870b0640615fe6f0758451e41467`. This distribution carries zero vendored upstream files or local bridge patches. Keep the upstream license and notices with a separately transferred checkout. [Upstream pin](config/upstream-pin.json) · [Inspected source inventory](docs/UPSTREAM_INVENTORY.md)
+
+The routing kernel and graph helpers are independent Python implementations. PCBRouteAgent and PCBWorld informed the planning and feedback workflow. The rule-tracing and CLI references are described in the implementation plan. No PCBWorld Engine, KiCad engine, pretrained weights or customer designs are included. All shipped board inputs are synthetic JSON fixtures. [Design references](docs/IMPLEMENTATION_PLAN.md) · [Fixture provenance](fixtures/README.md)

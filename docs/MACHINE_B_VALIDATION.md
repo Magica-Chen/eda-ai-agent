@@ -7,10 +7,7 @@ native runtime that cannot be reproduced by a Python fixture. Both reads and
 writes belong in the qualification campaign. Machine B needs no Claude/Codex
 installation and no model API key.
 
-The supplied native adapter is an **experimental operator probe**, not a complete
-qualification framework. Complete the backlog's native transaction and coverage
-work before testing valuable boards. Test only copies and capture evidence of
-what actually happened.
+The qualification runner records per-case observations for offline replay. Run the campaign on disposable test boards and retain its evidence with the release manifest. [Wheel installation and offline Windows wheelhouse](OPERATOR_GUIDE.md#windows-installation-on-machine-b)
 
 ## 1. Prepare a reproducible installation
 

@@ -286,7 +286,7 @@ def test_checkout_guard_real_git(tmp_path, monkeypatch):
         "-c",
         "user.name=test",
         "-c",
-        "user.email=test@example.invalid",
+        "user.email=fixture",
         "commit",
         "-qm",
         "pin",

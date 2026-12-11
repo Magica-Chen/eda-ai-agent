@@ -26,7 +26,7 @@ Stage B supplies actual native evidence and any corrective iterations.
 | A15 | Native job bundles and thin B executor | A06/A10 | Integrity, board/rule preconditions, bounded commands, durable receipts, no speculative continuation | Implemented offline with the contract fake; Machine B qualification NOT_RUN |
 | A16 | Optional authenticated A-to-B relay | A15 | Least privilege, authenticated client, local IPC only, no raw command endpoint | Planned, not a first offline-validation prerequisite |
 | A17 | Adversarial fixtures, replay and error injection | All affected modules | All promised features have success/refusal/interruption cases | Synthetic adversarial cases, registry coverage matrix, A*/Dijkstra benchmarks and replayable B01–B14/B19/B20 procedures implemented on A. Native qualification NOT_RUN |
-| A18 | Packaging, pinned artifacts and operator documentation | A02/A03/A17 | Installable on clean A/B environments; dependency/license inventory; no customer data | Source/wheel starter and guides; full release packaging remains |
+| A18 | Packaging, pinned artifacts and operator documentation | A02/A03/A17 | Installable on clean A/B environments; dependency/license inventory; no customer data | Release sdist/wheel, offline install smoke, inventory, data scan and operator guide. Windows CI configured. Live Machine B qualification NOT_RUN |
 
 ### What "complete development on A" means
 

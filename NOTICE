@@ -5,6 +5,6 @@ This independent project references the file-IPC architecture and optional
 runtime APIs of salitronic/eda-agent by George Saliba. It is not an official
 Altium product and is not endorsed by Altium or the referenced projects.
 
-No upstream source is vendored in this starter. See THIRD_PARTY_NOTICES.md for
+This release imports the independently installed upstream bridge on Machine B. See THIRD_PARTY_NOTICES.md for
 optional dependencies and provenance. Retain the notices of any upstream code
 that is subsequently incorporated or redistributed.

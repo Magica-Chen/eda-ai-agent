@@ -1,21 +1,35 @@
 {
   "project": "eda-ai-agent",
-  "python": "3.12.11 | packaged by Anaconda, Inc. | (main, Jun  5 2025, 13:09:17) [GCC 11.2.0]",
-  "platform": "Linux-5.15.167.4-microsoft-standard-WSL2-x86_64-with-glibc2.39",
-  "stage": "A_OFFLINE_REFERENCE_IMPLEMENTATION",
+  "version": "0.2.0a1",
+  "stage": "A_OFFLINE",
   "status": "PASS",
-  "elapsed_seconds": 11.383,
-  "counts": {
-    "tests": 126,
-    "failures": 0,
-    "errors": 0,
-    "skipped": 0
+  "source": {
+    "base_commit": "75547aa5408ae8cee29cf8b6027af2592f9690e5",
+    "description": "Exact working files identified by source_tree_sha256"
   },
-  "evidence": "Automated tests executed in this environment, including fixture writes and subprocess MCP calls.",
+  "source_tree_sha256": "453bce24d60285db9229a0c0e7b398503ffd59b10391882a9c5dca00b4e257a9",
+  "python": "3.12.11",
+  "platform": "linux",
   "native_altium": "NOT_RUN",
   "windows_execution": "NOT_RUN",
   "mcp_official_sdk_v2": "PASS",
+  "sdk_extra_install": "NOT_RUN",
   "real_ai_host_session": "NOT_RUN",
   "full_phase_a_backlog_complete": false,
-  "production_ready": false
+  "production_ready": false,
+  "suite": "PASS",
+  "build_and_clean_install": "PASS",
+  "data_scan": "PASS",
+  "counts": {
+    "tests": 1247,
+    "errors": 0,
+    "failures": 0,
+    "skipped": 0,
+    "passed": 1247
+  },
+  "artifacts": {
+    "eda_ai_agent-0.2.0a1.tar.gz": "09f2699985ceaa99a912cbe0701c61ba1ebb480c8eb998c3e9defa4d03731534",
+    "eda_ai_agent-0.2.0a1-py3-none-any.whl": "1ca21440c9e6381b990623e553c43ea26beda5506b90471f3baaee99d730888c"
+  },
+  "elapsed_seconds": 171.409
 }

@@ -7,6 +7,7 @@ import json
 import sys
 from pathlib import Path
 
+from . import __version__
 from .capabilities import visible
 from .contracts import schema
 from .errors import EdaError, internal_error, require
@@ -34,6 +35,7 @@ def hmac_options(p):
 
 def parser():
     root = Parser(prog="eda-ai-agent", allow_abbrev=False)
+    root.add_argument("--version", action="version", version=__version__)
     root.add_argument("--workspace", default=".eda-ai-agent")
     root.set_defaults(hmac_key=None, require_hmac=False)
     hmac_options(root)

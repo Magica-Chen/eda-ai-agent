@@ -1,10 +1,1 @@
-{
-  "package": "eda_ai_agent-0.1.0a1-py3-none-any.whl",
-  "installation": "PASS_ISOLATED_TARGET_NO_DEPENDENCIES",
-  "fixture_end_to_end": "PASS",
-  "application_status": "APPLIED_FIXTURE_ONLY",
-  "target_connectivity": true,
-  "native_drc": "NOT_RUN",
-  "production_acceptance": "INCOMPLETE",
-  "native_altium": "NOT_RUN"
-}
+{"artifacts":{"eda_ai_agent-0.2.0a1-py3-none-any.whl":"1ca21440c9e6381b990623e553c43ea26beda5506b90471f3baaee99d730888c","eda_ai_agent-0.2.0a1.tar.gz":"09f2699985ceaa99a912cbe0701c61ba1ebb480c8eb998c3e9defa4d03731534"},"build_tools":{"setuptools":"78.1.1","wheel":"0.45.1"},"checks":["version","capabilities","fixture_init_propose_apply_verify","legacy_mcp_initialize_and_call","machine_b_help","schemas","upstream_pin"],"install":"isolated venv, pip --no-index --no-deps","native_altium":"NOT_RUN","platform":"linux","python":"3.12.11","schema_files":18,"status":"PASS","version":"0.2.0a1"}

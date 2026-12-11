@@ -1,0 +1,271 @@
+{
+  "python": "3.12.11",
+  "platform": "linux",
+  "direct": {
+    "core": [],
+    "test": [
+      "pytest>=8,<10",
+      "jsonschema>=4.18,<5"
+    ],
+    "mcp-sdk": [
+      "mcp>=2,<3"
+    ],
+    "build": [
+      "setuptools>=77",
+      "wheel"
+    ]
+  },
+  "packages": {
+    "annotated-types": {
+      "version": "0.8.0",
+      "license": "MIT",
+      "groups": [
+        "mcp-sdk"
+      ]
+    },
+    "anyio": {
+      "version": "4.16.0",
+      "license": "MIT",
+      "groups": [
+        "mcp-sdk"
+      ]
+    },
+    "attrs": {
+      "version": "25.3.0",
+      "license": "MIT",
+      "groups": [
+        "test",
+        "mcp-sdk"
+      ]
+    },
+    "cffi": {
+      "version": "2.1.1",
+      "license": "MIT-0",
+      "groups": [
+        "mcp-sdk"
+      ]
+    },
+    "click": {
+      "version": "8.5.1",
+      "license": "BSD-3-Clause",
+      "groups": [
+        "mcp-sdk"
+      ]
+    },
+    "cryptography": {
+      "version": "51.0.1",
+      "license": "Apache-2.0 OR BSD-3-Clause",
+      "groups": [
+        "mcp-sdk"
+      ]
+    },
+    "h11": {
+      "version": "0.16.0",
+      "license": "MIT",
+      "groups": [
+        "mcp-sdk"
+      ]
+    },
+    "httpcore2": {
+      "version": "2.18.1",
+      "license": "BSD-3-Clause",
+      "groups": [
+        "mcp-sdk"
+      ]
+    },
+    "httpx2": {
+      "version": "2.18.1",
+      "license": "BSD-3-Clause",
+      "groups": [
+        "mcp-sdk"
+      ]
+    },
+    "idna": {
+      "version": "3.22",
+      "license": "BSD-3-Clause",
+      "groups": [
+        "mcp-sdk"
+      ]
+    },
+    "iniconfig": {
+      "version": "2.1.0",
+      "license": "MIT",
+      "groups": [
+        "test"
+      ]
+    },
+    "jsonschema": {
+      "version": "4.26.0",
+      "license": "MIT",
+      "groups": [
+        "test",
+        "mcp-sdk"
+      ]
+    },
+    "jsonschema-specifications": {
+      "version": "2025.9.1",
+      "license": "MIT",
+      "groups": [
+        "test",
+        "mcp-sdk"
+      ]
+    },
+    "mcp": {
+      "version": "2.3.0",
+      "license": "MIT",
+      "groups": [
+        "mcp-sdk"
+      ]
+    },
+    "mcp-types": {
+      "version": "2.3.0",
+      "license": "MIT",
+      "groups": [
+        "mcp-sdk"
+      ]
+    },
+    "opentelemetry-api": {
+      "version": "1.46.1",
+      "license": "Apache-2.0",
+      "groups": [
+        "mcp-sdk"
+      ]
+    },
+    "packaging": {
+      "version": "25.0",
+      "license": "Apache-2.0 OR BSD-2-Clause",
+      "groups": [
+        "test"
+      ]
+    },
+    "pluggy": {
+      "version": "1.6.0",
+      "license": "MIT",
+      "groups": [
+        "test"
+      ]
+    },
+    "pycparser": {
+      "version": "3.12",
+      "license": "BSD-3-Clause",
+      "groups": [
+        "mcp-sdk"
+      ]
+    },
+    "pydantic": {
+      "version": "2.14.4",
+      "license": "MIT",
+      "groups": [
+        "mcp-sdk"
+      ]
+    },
+    "pydantic-core": {
+      "version": "2.50.5",
+      "license": "MIT",
+      "groups": [
+        "mcp-sdk"
+      ]
+    },
+    "pygments": {
+      "version": "2.19.2",
+      "license": "BSD-2-Clause",
+      "groups": [
+        "test"
+      ]
+    },
+    "pyjwt": {
+      "version": "2.15.1",
+      "license": "MIT",
+      "groups": [
+        "mcp-sdk"
+      ]
+    },
+    "pytest": {
+      "version": "8.4.1",
+      "license": "MIT",
+      "groups": [
+        "test"
+      ]
+    },
+    "python-multipart": {
+      "version": "0.0.34",
+      "license": "Apache-2.0",
+      "groups": [
+        "mcp-sdk"
+      ]
+    },
+    "referencing": {
+      "version": "0.37.0",
+      "license": "MIT",
+      "groups": [
+        "test",
+        "mcp-sdk"
+      ]
+    },
+    "rpds-py": {
+      "version": "2026.9.1",
+      "license": "MIT",
+      "groups": [
+        "test",
+        "mcp-sdk"
+      ]
+    },
+    "setuptools": {
+      "version": "78.1.1",
+      "license": "MIT",
+      "groups": [
+        "build"
+      ]
+    },
+    "sse-starlette": {
+      "version": "3.7.1",
+      "license": "BSD-3-Clause",
+      "groups": [
+        "mcp-sdk"
+      ]
+    },
+    "starlette": {
+      "version": "1.10.0",
+      "license": "BSD-3-Clause",
+      "groups": [
+        "mcp-sdk"
+      ]
+    },
+    "truststore": {
+      "version": "0.10.5",
+      "license": "MIT",
+      "groups": [
+        "mcp-sdk"
+      ]
+    },
+    "typing-extensions": {
+      "version": "4.16.0",
+      "license": "PSF-2.0",
+      "groups": [
+        "test",
+        "mcp-sdk"
+      ]
+    },
+    "typing-inspection": {
+      "version": "0.4.5",
+      "license": "MIT",
+      "groups": [
+        "mcp-sdk"
+      ]
+    },
+    "uvicorn": {
+      "version": "0.56.0",
+      "license": "BSD-3-Clause",
+      "groups": [
+        "mcp-sdk"
+      ]
+    },
+    "wheel": {
+      "version": "0.45.1",
+      "license": "MIT",
+      "groups": [
+        "build"
+      ]
+    }
+  }
+}

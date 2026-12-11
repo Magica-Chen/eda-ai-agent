@@ -1,14 +1,15 @@
 [build-system]
-requires = ["setuptools>=68"]
+requires = ["setuptools>=77", "wheel"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "eda-ai-agent"
-version = "0.1.0a1"
+dynamic = ["version"]
 description = "Altium-first, agent-led incremental EDA: guarded CLI, Skill and MCP reference implementation"
 readme = "README.md"
 requires-python = ">=3.11"
-license = {text = "Apache-2.0"}
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE", "THIRD_PARTY_NOTICES.md"]
 authors = [{name = "eda-ai-agent contributors"}]
 dependencies = []
 
@@ -21,8 +22,12 @@ test = ["pytest>=8,<10", "jsonschema>=4.18,<5"]
 mcp-sdk = ["mcp>=2,<3"]
 
 [tool.setuptools]
+include-package-data = false
 packages = ["eda_ai_agent", "eda_ai_agent.schemas", "eda_ai_agent.altium", "eda_ai_agent.config"]
 package-dir = {"" = "src", "eda_ai_agent.schemas" = "schemas", "eda_ai_agent.config" = "config"}
+
+[tool.setuptools.dynamic]
+version = {attr = "eda_ai_agent.__version__"}
 
 [tool.setuptools.package-data]
 "eda_ai_agent.schemas" = ["*.json"]

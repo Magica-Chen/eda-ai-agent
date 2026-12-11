@@ -1,8 +1,13 @@
-name: offline-contracts
+name: offline-release
 on: [push, pull_request]
+permissions:
+  contents: read
+env:
+  PYTHONUTF8: '1'
 jobs:
   contracts:
     strategy:
+      fail-fast: false
       matrix:
         os: [ubuntu-latest, windows-latest]
         python: ['3.11', '3.12']
@@ -12,7 +17,40 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ matrix.python }}
-      - run: python -m pip install -e ".[test]"
-      - run: python -m pytest -q
-# No public CI job controls an Altium installation or handles customer boards.
-# Pin action revisions and archive resolved wheels before production release.
+      - run: python scripts/release_manifest.py --check-source
+      - run: python -m pip install setuptools==78.1.1 wheel==0.45.1
+      - run: python -m pip install --no-build-isolation ".[test]"
+      - run: python -m compileall -q src scripts tests
+      - run: python scripts/validate_machine_a.py
+      - run: python scripts/release_manifest.py
+      - run: python scripts/release_manifest.py --check
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-${{ matrix.os }}-py${{ matrix.python }}
+          path: |
+            dist/*.whl
+            dist/*.tar.gz
+            ARTIFACT_MANIFEST.json
+            docs/machine-a-validation.*
+            docs/wheel-smoke.json
+  optional-sdk:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/release_manifest.py --check-source
+      - run: python -m pip install setuptools==78.1.1 wheel==0.45.1
+      - run: python -m pip install --no-build-isolation -c config/mcp-constraints.txt ".[test,mcp-sdk]"
+      - run: python scripts/validate_machine_a.py --require-sdk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-validation-${{ matrix.os }}
+          path: |
+            docs/machine-a-validation.*
+            docs/wheel-smoke.json

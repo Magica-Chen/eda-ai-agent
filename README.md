@@ -1,202 +1,61 @@
 # eda-ai-agent
 
-**Altium-first. Agent-led. Incremental. Evidence-driven.**
+eda-ai-agent gives a host AI a CLI, a Skill and MCP tools for routing individual PCB connections. The host chooses a connection, layers, corridor and mutation budget. The runtime searches for a local route, checks its geometry and records the result of each bounded edit.
 
-An English implementation plan and runnable **alpha reference implementation** for
-an Altium CLI / Skill / MCP project. The host AI plans connection order, corridors,
-constraints and repairs; deterministic tools propose local geometry and a guarded
-service applies bounded changes. `agent_only` is the only implemented mode.
+**Release 0.2.0a1.** Machine A runs the fixture and contract-fake workflows. Machine B runs the native executor against a pinned Altium bridge. Live Altium qualification and interactive Claude Code/Codex sessions are **NOT_RUN**. A fake qualification campaign reports simulated passing checks as `UNKNOWN` and release acceptance as `BLOCKED`. The validation report records the actual OS, SDK, test count and clean wheel installation. [Capability matrix](docs/CAPABILITY_MATRIX.md) · [Validation report](docs/machine-a-validation.json) · [Artifact hashes](ARTIFACT_MANIFEST.json)
 
-> **Not production-ready.** The offline implementation is executable and tested.
-> The native adapter is an experimental probe against a pinned eda-agent checkout,
-> with native qualification pending. Offline tests cover the CLI and both MCP
-> servers. Altium, Windows and actual AI-host sessions still require qualification.
+## Quick start on Machine A
 
-## Start with the plan
-
-- [Product and implementation plan](docs/IMPLEMENTATION_PLAN.md)
-- [Work packages and acceptance gates](docs/IMPLEMENTATION_BACKLOG.md)
-- [Implemented versus planned capabilities](docs/CAPABILITY_MATRIX.md)
-- [Machine B validation procedure](docs/MACHINE_B_VALIDATION.md)
-- [Offline test evidence](docs/machine-a-validation.json)
-
-## What runs now
-
-| Component | Available in this alpha |
-|---|---|
-| CLI | Structured JSON output; fixtures, decisions, local proposals, preview/apply, verification, checkpoints and replay |
-| Routing | Bounded local A*/Dijkstra; finite-width supported-subset geometry; through-via proposals on fixture layers |
-| Graph helpers | Independent Dijkstra, Yen K-shortest simple paths and Prim MST implementations with tests |
-| Writes/recovery | Atomic fixture edits, same-net replacement, freshness checks, receipts, idempotency and checkpoints |
-| MCP | Dependency-free stdio subset for legacy protocol 2025-11-25; optional official SDK v2 adapter |
-| Skill | `skills/eda-ai-agent/SKILL.md`, references and an installed-runtime wrapper |
-| Native Altium | Pinned session inspection and native-coordinate board.v2 capture with rules, coverage and fingerprints. Native writes require the planned Machine B executor. |
-
-Not included: whole-board autorouting, PCBWorld Engine, pretrained model weights,
-arbitrary script execution, full native
-rollback, schematic/library/placement/manufacturing parity. Their implementation
-work is explicitly listed in the plan.
-
-## Install on Machine A
-
-Use Python 3.11 or newer. The core runtime has no third-party dependencies.
+Use Python 3.11 or newer. Run the commands below from the checkout or extracted sdist with the published wheel in `dist/`. If you have only the source, use `python -m pip install .` for the installation step.
 
 ```bash
 python -m venv .venv
-# POSIX:
 source .venv/bin/activate
-# Windows PowerShell instead:
-# .venv\Scripts\Activate.ps1
-python -m pip install -e ".[test]"
-python scripts/validate_machine_a.py
+python -m pip install --no-index --no-deps dist/eda_ai_agent-0.2.0a1-py3-none-any.whl
+eda-ai-agent --version
+eda-ai-agent capabilities
 ```
 
-In an offline environment where setuptools and pytest are already installed:
-
-```bash
-python -m pip install --no-build-isolation --no-deps -e .
-python scripts/validate_machine_a.py
-```
-
-The repository is also runnable with `PYTHONPATH=src python -m eda_ai_agent ...`.
-The checked-in test evidence reflects the environment where it was actually run;
-the included Windows CI matrix is configuration, not proof it has run.
-
-## Exercise a complete offline read/write loop
+The following commands connect the two SIGNAL pads on the supplied synthetic board. The workspace stores the edit and its checkpoint. Check `unconnected_pad_pairs`, `violations` and the individual verification statuses in the final response.
 
 ```bash
 eda-ai-agent --workspace work/demo init --board examples/board.json
-eda-ai-agent --workspace work/demo capabilities
-eda-ai-agent --workspace work/demo snapshot
-eda-ai-agent --workspace work/demo decision \
-  --summary "Connect SIGNAL on Top around KEEP1; preserve other geometry and avoid vias."
-eda-ai-agent --workspace work/demo route propose \
-  --task examples/task.json --algorithm astar --out work/candidate.json
-eda-ai-agent --workspace work/demo route preview --patch work/candidate.json
-eda-ai-agent --workspace work/demo route apply --patch work/candidate.json
+eda-ai-agent --workspace work/demo route propose --task examples/task.json --out work/patch.json
+eda-ai-agent --workspace work/demo route preview --patch work/patch.json
+eda-ai-agent --workspace work/demo route apply --patch work/patch.json
 eda-ai-agent --workspace work/demo verify
-eda-ai-agent --workspace work/demo history
 ```
 
-`route apply` writes the fixture store, not Altium. Its versioned receipt records
-`backend=fixture` and `status=APPLIED_UNVERIFIED`. See [routing contracts](docs/CONTRACTS.md). Verification deliberately reports native DRC as `NOT_RUN`
-and production acceptance as `INCOMPLETE`, even when the modeled connection is
-complete. Run the same patch again to inspect the idempotent receipt rather than
-duplicating copper.
+A successful fixture apply returns `APPLIED_UNVERIFIED`. The check report identifies the modeled geometry and connectivity results. Altium DRC is `NOT_RUN`. [Operator guide and CLI reference](docs/OPERATOR_GUIDE.md)
 
-To restore the auto-checkpoint, take the `checkpoint_id` from the receipt and the
-current fingerprint from `snapshot`:
+## Connect a host agent
+
+Keep the release source or sdist alongside the wheel for the Skill, examples and operator scripts. Set the MCP command to the installed executable in the environment you want the host to use. Replace the workspace placeholder with the absolute path to your planning workspace.
+
+| Host | Skill discovery | Stdio server configuration |
+|---|---|---|
+| Claude Code | Copy `skills/eda-ai-agent/` to `.claude/skills/eda-ai-agent/` in the host project. | Merge the example's `mcpServers` entry into the project's `.mcp.json`. [Example](config/mcp.example.json) · [MCP documentation](https://code.claude.com/docs/en/mcp) · [Skill locations](https://code.claude.com/docs/en/skills) |
+| Codex | Copy the Skill to `.agents/skills/eda-ai-agent/` in the host project. | Merge the example table into `~/.codex/config.toml`. [Example](config/codex-mcp.example.toml) · [MCP documentation](https://developers.openai.com/codex/mcp/) · [Skill locations](https://developers.openai.com/codex/skills/) |
+
+Start a new host session and ask it to call `eda_capabilities` and `eda_snapshot` before proposing an edit. The built-in `mcp` transport uses stdio and protocol 2025-11-25. For the official SDK v2 transport, install `python -m pip install ".[mcp-sdk]"` from source and change the last argument to `mcp-sdk`. [Skill workflow](skills/eda-ai-agent/SKILL.md)
+
+## Transfer a job to Machine B
+
+On A, export the scoped patch with `bundle native_export`. On B, the operator runs `python -m eda_ai_agent.machine_b job run` with the canonical disposable board path and persistent state directory. Return the evidence to the issuing A workspace for replay or import. Use an operator-local HMAC key when authenticated transfer is required. [Offline exchange](docs/JOB_BUNDLES.md)
+
+The Windows wheel installation, offline wheelhouse commands and state layout are in the operator guide. The release hand-over is planned for `docs/MACHINE_B_HANDOVER.md`. The existing validation procedure covers bridge setup and the B01–B20 cases. [Windows installation](docs/OPERATOR_GUIDE.md#windows-installation-on-machine-b) · [Machine B validation](docs/MACHINE_B_VALIDATION.md)
+
+## Build and verify the release
+
+From the source checkout, install the build and test tools. Include the SDK extra for the full SDK gate.
+
+On a release checkout, run `python scripts/release_manifest.py --check-source` to verify the saved source hashes before generating new build evidence.
 
 ```bash
-eda-ai-agent --workspace work/demo checkpoint restore \
-  --id CHECKPOINT_ID --expect CURRENT_FINGERPRINT
+python -m pip install "setuptools>=77" wheel ".[test,mcp-sdk]"
+python scripts/validate_machine_a.py --require-sdk
+python scripts/release_manifest.py
+python scripts/release_manifest.py --check
 ```
 
-An old patch cannot be silently re-applied after restoration; create a fresh task
-against a new snapshot when a new mutation is intended.
-
-## Exercise Machine-A-to-Machine-B fixture replay
-
-Export **before** applying the candidate to its source workspace:
-
-```bash
-eda-ai-agent --workspace work/source init --board examples/board.json
-eda-ai-agent --workspace work/source route propose \
-  --task examples/task.json --out work/replay-candidate.json
-eda-ai-agent --workspace work/source bundle export \
-  --patch work/replay-candidate.json --out work/job.json
-# Copy job.json to the other machine; this is still a fixture test.
-eda-ai-agent --workspace work/receiver bundle run --file work/job.json
-```
-
-SHA-256 detects changed content; it is not authentication against a malicious
-sender who can replace the payload and hash. Transfer only trusted authorized
-jobs. A native job executor is a separate planned work package.
-
-## Use with an AI host
-
-Install the Skill directory using your host's supported Skill location, and make
-this Python runtime available in that host's environment. Keep runtime code in
-this package; the Skill is instructions and references, not a second solver.
-
-Start either MCP transport with an operator-selected workspace. Use `eda_init`
-with an inline board to initialize a new workspace.
-
-```bash
-eda-ai-agent --workspace /ABSOLUTE/PATH/TO/WORKSPACE mcp
-```
-
-`config/mcp.example.json` shows a representative stdio launch configuration;
-actual registration syntax depends on the client. This built-in adapter pins the
-legacy 2025-11-25 protocol and implements initialization, ping, tools/list and
-tools/call. A real Claude/Codex client compatibility session is still required.
-
-An optional adapter uses the official MCP Python SDK v2:
-
-```bash
-python -m pip install ".[mcp-sdk]"
-eda-ai-agent --workspace /ABSOLUTE/PATH/TO/WORKSPACE mcp-sdk
-```
-
-Subprocess tests exercise the fixture lifecycle on the legacy server and official
-SDK 2.3.0 with the 2025-11-25 handshake. Both accept inline arguments and return
-the CLI result envelope. The CLI also accepts those arguments through `--args`.
-Use `--out` on document-producing commands to write the document atomically.
-The [command reference](skills/eda-ai-agent/references/commands.md) lists the flags and tool names.
-
-Suggested first host task:
-
-> Use eda-ai-agent to inspect this workspace. Explain the scope and constraints of
-> the next ordinary-signal connection, produce a local candidate, preview it,
-> apply only an accepted candidate, read back and report which checks remain
-> unverified. Do not call an autorouter or silently change design rules.
-
-## Native Machine B probe
-
-This intentionally uses existing DelphiScript execution infrastructure rather than
-shipping guessed Pascal APIs. On a disposable native board, install and start the
-upstream bridge following its own instructions, at this exact clean revision:
-
-```text
-salitronic/eda-agent
-ba0a11494a9f870b0640615fe6f0758451e41467
-```
-
-Install this package and the upstream dependencies on Machine B. The bridge must
-be attached to the correct Altium session. No model or coding agent is needed on B.
-
-```powershell
-eda-ai-agent native capture `
-  --upstream-checkout C:\src\eda-agent `
-  --board-path C:\EDA-tests\tiny_eda_ai_test.PcbDoc `
-  --out native-evidence\before.json
-```
-
-The capture contains raw layout-model sections with integer native lengths at 10,000 coordinates per mil.
-Use `native session` with the same host flags to inspect the protocol, script, Altium version, workspace and instance.
-The legacy waypoint preview returns `NATIVE_PROBE_DEPRECATED`. Native writes require the Machine B executor.
-See the [adapter ABI](docs/ADAPTER_ABI.md) for the supported operations and qualification status.
-
-Read [Machine B validation](docs/MACHINE_B_VALIDATION.md) before native use.
-
-## Project layout
-
-```text
-src/eda_ai_agent/     domain checks, geometry, algorithms, service, CLI, MCP, native probe
-skills/eda-ai-agent/  host-agent workflow and reference instructions
-examples/            synthetic board/task and native-request template
-scripts/             validation runners
-config/              client launch example
-tests/               offline and protocol tests
-.github/workflows/   proposed Linux/Windows offline test matrix
-docs/                implementation plan, backlog, native procedure, evidence and limits
-```
-
-## Licensing and dependency scope
-
-New code in this reference implementation is provided under Apache-2.0. Upstream
-code is not vendored; installing/redistributing the optional bridge retains its
-own license obligations. See `NOTICE`, `THIRD_PARTY_NOTICES.md` and the plan's
-source list. Do not infer the license of future model weights or datasets from a
-code repository's license. No name availability, trademark or package-index
-reservation has been performed for `eda-ai-agent`.
+To build and run just the clean-install smoke, use `python scripts/build_release.py`. It writes the sdist and universal wheel to `dist/` and the result to `docs/wheel-smoke.json`. The manifest pins their SHA-256 hashes, source files, schema versions and upstream revision. CI publishes the archives and their matching reports together. [Release smoke](docs/wheel-smoke.json) · [Dependency inventory](THIRD_PARTY_NOTICES.md) · [License](LICENSE)

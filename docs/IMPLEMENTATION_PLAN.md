@@ -283,11 +283,7 @@ Do not assume published benchmark boards, library assets or model outputs inheri
 
 ## 12. Current implementation boundary
 
-The attached alpha is a runnable vertical slice, not the completed product. It implements fixture snapshots, bounded A*/Dijkstra proposals, geometric candidate checks, atomic fixture edits, replacement, idempotency, checkpoints, restoration, audit records, transfer/replay, CLI and legacy MCP stdio. Yen and Prim helpers are included and tested.
-
-It also includes a source-pinned, experimental Machine-B adapter that captures raw native geometry and invokes an explicit-waypoint precheck/write helper. It never saves automatically, reports native results as unverified, persists uncertain-write states and refuses blind retries. It does not normalize arbitrary native boards into the fixture model or provide a qualified native patch/rollback pipeline.
-
-See the backlog for the work required to complete Stage A. Native Altium execution, Windows behavior, the optional official SDK v2 adapter and real Claude/Codex sessions remain untested in the supplied environment. The evidence report records this explicitly.
+Release 0.2.0a1 covers the Machine A workflow, guarded Machine B transaction executor, offline job exchange and the contract-fake qualification campaign. The capability matrix records each command’s implementation and native status. The release manifest identifies the tested working files and built distributions. Windows CI, interactive host integration and live Altium execution have separate evidence fields. [Capability matrix](CAPABILITY_MATRIX.md) · [Validation report](machine-a-validation.json) · [Operator guide](OPERATOR_GUIDE.md)
 
 ## Sources
 
