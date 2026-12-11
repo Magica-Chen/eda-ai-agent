@@ -4,7 +4,7 @@
   "type": "object",
   "properties": {
     "schema": {"const": "eda-ai-agent.receipt.v1"},
-    "backend": {"enum": ["fixture", "native"]},
+    "backend": {"enum": ["fixture", "native", "contract_fake"]},
     "status": {"$ref": "common.json#/$defs/lifecycle"},
     "operation_id": {"$ref": "common.json#/$defs/operation-id"},
     "payload_fingerprint": {"type": "string", "pattern": "^[a-f0-9]{64}$", "minLength": 64, "maxLength": 64},

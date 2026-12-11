@@ -16,6 +16,18 @@
       },
       "required": ["task"], "additionalProperties": false
     },
+    "native-op.v1": {
+      "type": "object", "properties": {"operation_id": {"type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[A-Za-z0-9_-]+$"}},
+      "required": ["operation_id"], "additionalProperties": false
+    },
+    "native-ack-op.v1": {
+      "type": "object", "properties": {"operation_id": {"type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[A-Za-z0-9_-]+$"}, "ack_board": {"type": "string", "minLength": 1}},
+      "required": ["operation_id", "ack_board"], "additionalProperties": false
+    },
+    "native-resolve.v1": {
+      "type": "object", "properties": {"operation_id": {"type": "string", "minLength": 1, "maxLength": 80, "pattern": "^[A-Za-z0-9_-]+$"}, "ack_board": {"type": "string", "minLength": 1}, "reason": {"type": "string", "minLength": 1}},
+      "required": ["operation_id", "ack_board", "reason"], "additionalProperties": false
+    },
     "native-edit-args.v1": {
       "type": "object", "properties": {"patch":{"$ref":"patch.v2.json"},"capture":{"$ref":"normalized-capture.v1.json"}},
       "required":["patch","capture"], "additionalProperties":false

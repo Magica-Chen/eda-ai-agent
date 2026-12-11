@@ -18,8 +18,9 @@ report for the actual test count; do not infer native qualification from it.
 | Existing via resize, move, span change and deletion | **Round-1 exclusion**. Via rows omit lock state. Geometry-map deletion matches ordinal and XY without verifying lock, net, dimensions or address. | Compiler protection refusals | NOT_RUN |
 | Locked/protected object refusal | Fixture policy and A04 live identity/lock checks before each native write | Lock, ownership, ambiguity, stale address and protected net refusals | NOT_RUN |
 | Existing pad connectivity preservation | Fixture model | Yes | Normalized subsets tested offline |
-| Atomic patch + idempotent receipt | Fixture store | Yes | Native transaction not implemented |
-| Checkpoint and restore | Fixture store | Yes | Not native Undo or native file recovery |
+| Idempotent patch receipts | Atomic fixture store and per-document Machine B journal | Replay, conflict, process interruption, per-step sync and cross-workspace refusal | NOT_RUN |
+| Checkpoint, reconcile and restore | Fixture checkpoints and verified native save-copy, discard-close, backup, replacement and reopen | Contract fake, including unsaved copper, partial replacement and failed restore | NOT_RUN |
+| Machine B single writer and persistence | OS lock, upstream claim, recorded lease break, explicit save and reopen | Contention, dead process, disk change and fresh row identities | NOT_RUN |
 | Decision/event log | Yes | Yes | Native receipts available but unqualified |
 | Fixture replay bundle | Yes | Yes | Not a native job-bundle executor |
 | Built-in legacy MCP stdio | 2025-11-25 handshake and registry-generated tools | Compared fixture commands, refusals and final state against the CLI | NOT_RUN |
@@ -36,7 +37,7 @@ report for the actual test count; do not infer native qualification from it.
 
 ## Geometry limitations
 
-Board v2 preserves native integer coordinates or integer micrometres, together with pad stacks, arcs, cutouts, regions, fills, polygons and rule scopes. The fixture solver checks a narrower subset comprising rectangular outlines/keepouts, round pads, straight tracks and uniform through vias. Search terminals must align to the selected grid. Unsupported task geometry and mandatory rules produce explicit refusals. See [the contract formats](CONTRACTS.md) and [native edit coverage](NATIVE_EDITS.md).
+Board v2 preserves native integer coordinates or integer micrometres, together with pad stacks, arcs, cutouts, regions, fills, polygons and rule scopes. The fixture solver checks a narrower subset comprising rectangular outlines/keepouts, round pads, straight tracks and uniform through vias. Search terminals must align to the selected grid. Unsupported task geometry and mandatory rules produce explicit refusals. See [the contract formats](CONTRACTS.md), [native edit coverage](NATIVE_EDITS.md) and [Machine B recovery](NATIVE_RECOVERY.md).
 
 The geometric connectivity model regards touching same-net copper on a shared
 layer as connected and supported vias/pads as joining their declared layers. It
@@ -47,7 +48,7 @@ a native electrical-signoff checker.
 
 - Native capture coverage and identity joins still need Machine B qualification. See [the field mapping](NATIVE_NORMALIZATION.md).
 - No complete native rule coverage/precedence translation.
-- No native transaction guaranteeing rollback across a partial write.
+- Machine B qualification must exercise partial-write recovery, directory flushes and checkpoint replacement on the operator’s filesystem.
 - No proof that native Undo, save/reopen or DRC work on the user's version.
 - No native write access from the shipped MCP tools.
 - No authenticated live A-to-B relay yet.

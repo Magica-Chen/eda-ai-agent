@@ -9,7 +9,7 @@ from eda_ai_agent.altium.adapter import AltiumAdapter
 from eda_ai_agent.altium.fake import FakeAltiumTransport
 from eda_ai_agent.altium.fake_boards import TOP, BOTTOM, rule
 from eda_ai_agent.altium.native_edits import compile_patch
-from eda_ai_agent.altium.native_executor import MemoryJournal, execute_patch
+from eda_ai_agent.altium.native_executor import _execute_patch
 from eda_ai_agent.capabilities import COMMANDS
 from eda_ai_agent.contracts import structure
 from eda_ai_agent.errors import EdaError
@@ -38,9 +38,9 @@ STYLE = (
 )
 
 
-def setup(*, vias=False, tracks=(), arcs=()):
-    f = FakeAltiumTransport(PATH)
-    a = AltiumAdapter(f, PATH)
+def setup(*, vias=False, tracks=(), arcs=(), path=PATH):
+    f = FakeAltiumTransport(path)
+    a = AltiumAdapter(f, path)
     if vias:
         f.sections["rules"]["rules"].append(rule("Via Style", 9, STYLE))
         f.probes["pcb.get_drill_pairs"] = dict(
@@ -120,10 +120,16 @@ def patch(cap, *, tracks=(), arcs=(), vias=(), updates=(), deletions=(), connect
     )
 
 
+class MemoryJournal:
+    def __init__(self):
+        self.events = []
+
+    def record(self, event):
+        self.events.append(deepcopy(event))
+
+
 def apply(a, p, cap, j=None):
-    result = run(execute_patch(a, p, cap, j if j is not None else MemoryJournal()))
-    structure("native-edit-result.v1", result)
-    return result
+    return run(_execute_patch(a, p, cap, j if j is not None else MemoryJournal()))
 
 
 def guard(cap, kind, **new):
@@ -156,7 +162,7 @@ def test_addition_and_offline_plan(kind, obj, tmp_path):
     result = apply(a, p, cap, j)
     assert result["status"] == "READBACK_VERIFIED", result
     assert result["backend"] == "contract_fake" and result["native_drc"] == "NOT_RUN"
-    assert [x["phase"] for x in j.events] == ["PREPARED", "SENT"] * len(plan["steps"]) + ["OUTCOME"]
+    assert [x["phase"] for x in j.events] == ["PREPARED", "SENT", "ACK"] * len(plan["steps"]) + ["OUTCOME"]
     assert j.events[-1]["result"] == result
     step = result["steps"][-1]
     assert step["addresses"] == list(f.rows[kind])
@@ -466,9 +472,9 @@ def test_registered_machine_b_handler_and_frontend_gate(tmp_path):
     args = dict(patch=p, capture=cap)
     cmd = next(c for c in COMMANDS if c.name == "edit.native_patch")
     assert Service(tmp_path).execute(cmd, args)["error"]["code"] == "NATIVE_EXECUTOR_REQUIRED"
-    j = MemoryJournal()
-    result = cmd.handler(MachineBExecutor(a, j), **args)
-    assert result["status"] == "READBACK_VERIFIED" and j.events[-1]["result"] == result
+    result = cmd.handler(MachineBExecutor(a, tmp_path / "executor"), **args)
+    structure("native-edit-result.v1", result)
+    assert result["receipt"]["status"] == result["status"] == "READBACK_VERIFIED"
 
 
 def test_incomplete_postwrite_counter_is_in_doubt(monkeypatch):

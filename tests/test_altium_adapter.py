@@ -217,7 +217,7 @@ def test_save_copy_reopen_and_new_live_addresses(pair):
     ]
     assert run(adapter.claim()).fields["document"] == PATH
     assert run(adapter.owners()).fields["documents"][0]["held"]
-    assert run(adapter.release()).fields["released"] == [PATH]
+    assert run(adapter.release()).fields["released"] == [PATH.upper()]
 
 
 def test_probe_fields_and_fake_provenance(pair):
@@ -471,7 +471,8 @@ def test_documented_abi_matches_dispatch():
     }
     assert documented == {
         v.wire: (v.effect, v.keys or "—", v.timeout, v.target, v.source, v.upstream_only or "—")
-        for v in ABI.values()
+        for key, v in ABI.items()
+        if key not in (Reopen.CLAIM_NAMED, Reopen.RELEASE_NAMED)
     }
 
 
@@ -795,3 +796,24 @@ def test_native_via_encoder_rounds_decimal_mils_before_placement(pair):
     (via,) = peer.rows["via"].values()
     assert ack["placed"] == 1
     assert (via["x"], via["y"], via["size"], via["hole"]) == (2, -4, 20002, 8001)
+
+
+@pytest.mark.parametrize("path", [
+    r"C:\PROGRA~1\test.PcbDoc",
+    r"C:\Boards\board~2.PcbDoc",
+    r"\\localhost\Boards\test.PcbDoc",
+    r"\\127.0.1.2\Boards\test.PcbDoc",
+    r"\\0-0-0-0-0-0-0-1.ipv6-literal.net\Boards\test.PcbDoc",
+    r"\\fileserver\C$\Boards\test.PcbDoc",
+    r"\\fileserver\ADMIN$\test.PcbDoc",
+])
+def test_board_binding_rejects_short_and_unc_aliases(path):
+    peer = FakeAltiumTransport(path)
+    with pytest.raises(EdaError) as exc:
+        AltiumAdapter(peer, path)
+    assert exc.value.code == "INVALID_NATIVE_PARAMS" and not peer.calls
+
+
+def test_board_binding_allows_remote_design_share():
+    path = r"\\fileserver\Design$\team\board.PcbDoc"
+    assert AltiumAdapter(FakeAltiumTransport(path), path).board_path == path

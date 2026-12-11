@@ -163,7 +163,8 @@ def lifecycle(call, workspace):
     )
     current = step("snapshot")
     step("history")
-    for name in ("native.apply", "edit.native_patch", "native.drc"):
+    for name in ("native.apply", "edit.native_patch", "native.drc", "native.save", "native.reopen",
+                 "native.reconcile", "native.restore", "native.resolve"):
         step(name, {}, "NATIVE_EXECUTOR_REQUIRED")
     step("native.session", {}, "NATIVE_HOST_REQUIRED")
     step("native.capture", {}, "NATIVE_SESSION_REQUIRED")
@@ -317,3 +318,18 @@ def test_cli_internal_error_envelope(tmp_path, capsys, monkeypatch):
     structure("error.v1", result)
     assert result["error"]["code"] == "INTERNAL_ERROR"
     assert "diagnostic" not in result["error"]["message"]
+
+
+def test_skill_machine_b_examples_match_operator_parser():
+    import re
+    import shlex
+    from eda_ai_agent import machine_b
+
+    reference = (ROOT / "skills/eda-ai-agent/references/commands.md").read_text()
+    machine_a, machine_b_help = reference.split("## Machine B operator commands")
+    assert "Machine A refuses native writes and recovery commands with `NATIVE_EXECUTOR_REQUIRED`" in machine_a
+    prefix = re.search(r"`python -m eda_ai_agent\.machine_b ([^`]+)`", machine_b_help).group(1)
+    examples = re.search(r"```text\n(.+?)\n```", machine_b_help, re.S).group(1).splitlines()
+    parsed = [machine_b.parser().parse_args(shlex.split(prefix + " " + example)) for example in examples]
+    assert {args.action for args in parsed} == {"patch", "reconcile", "restore", "resolve", "save", "reopen"}
+    assert all(args.operation_id == "OPERATION_ID" for args in parsed if args.action != "patch")

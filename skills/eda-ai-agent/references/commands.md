@@ -1,6 +1,8 @@
 # Command reference
 
-Run the CLI with the workspace selected by the operator. File flags read JSON locally. MCP tools take inline arguments. Each CLI command also accepts the same arguments in a JSON object with `--args`. Configure native session and capture with `--upstream-checkout` and `--board-path` at launch. Planned native commands return `NATIVE_EXECUTOR_REQUIRED`.
+## Machine A CLI and MCP
+
+Run the CLI with the workspace selected by the operator. File flags read JSON locally. MCP tools take inline arguments. Each CLI command also accepts the same arguments in a JSON object with `--args`. Configure native session and capture with `--upstream-checkout` and `--board-path` at launch. Machine A refuses native writes and recovery commands with `NATIVE_EXECUTOR_REQUIRED`. The table shows the Machine A flags and MCP tool names.
 
 | CLI invocation | MCP tool | State |
 |---|---|---|
@@ -25,3 +27,23 @@ Run the CLI with the workspace selected by the operator. File flags read JSON lo
 | `native drc` | `eda_native_drc` | planned |
 | `edit native_compile --patch FILE --capture FILE [--out FILE]` | `eda_edit_native_compile` | partial |
 | `edit native_patch --patch FILE --capture FILE` | `eda_edit_native_patch` | partial |
+| `native reconcile --operation-id OPERATION_ID` | `eda_native_reconcile` | partial |
+| `native restore --operation-id OPERATION_ID --ack-board ACK_BOARD` | `eda_native_restore` | partial |
+| `native resolve --operation-id OPERATION_ID --ack-board ACK_BOARD --reason REASON` | `eda_native_resolve` | partial |
+| `native save --operation-id OPERATION_ID --ack-board ACK_BOARD` | `eda_native_save` | partial |
+| `native reopen --operation-id OPERATION_ID --ack-board ACK_BOARD` | `eda_native_reopen` | partial |
+
+## Machine B operator commands
+
+Prepend `python -m eda_ai_agent.machine_b --upstream-checkout CHECKOUT --board-path BOARD --state-dir STATE` to each command below. Use the same absolute state directory for every workspace. Supply the exact board path for acknowledgement. Recovery takes the journaled operation ID as a positional argument. Save and reopen each take a fresh ID.
+
+```text
+native patch --patch PATCH --capture CAPTURE --ack-board BOARD
+native reconcile OPERATION_ID
+native restore OPERATION_ID --ack-board BOARD
+native resolve OPERATION_ID --ack-board BOARD --reason REASON
+native save OPERATION_ID --ack-board BOARD
+native reopen OPERATION_ID --ack-board BOARD
+```
+
+After inspecting a stale lease, the operator can pass `--break-lease --reason REASON`. Restore of a production board requires `--production-override`. See the [Machine B recovery procedure](../../../docs/NATIVE_RECOVERY.md).

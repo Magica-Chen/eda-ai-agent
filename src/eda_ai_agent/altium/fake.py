@@ -10,6 +10,8 @@ from .abi import GEOMETRY, same_path
 from .bridge import PIN, WireReply
 from .fake_boards import NUMBERS, clearance_cells, design, observations
 from .fake_encoders import (
+    FakeDocumentFiles,
+    document_command,
     component_text,
     layout_copper,
     layer_user_name,
@@ -48,6 +50,7 @@ class FakeAltiumTransport:
             self._put("text", record)
         self.modified = False
         self.disk = {ntpath.normcase(path): deepcopy(self.rows)}
+        self.document_files = FakeDocumentFiles(self)
         if scenario == "stamp_change":
             self.fail_next("pcb.get_layout_model", "stale_stamp")
 
@@ -134,10 +137,12 @@ class FakeAltiumTransport:
             self.focus = "" if fault == "unfocused" else r"C:\other.PcbDoc"
         if fault == "version_mismatch":
             self.script_version = "unqualified"
-        if "target_document" in params and not (
-            self.loaded and same_path(params["target_document"], self.path)
-        ):
-            raise FakeCommandError("WRONG_DOCUMENT", "Wire target mismatch")
+        if "target_document" in params:
+            if not same_path(params["target_document"], self.path):
+                raise FakeCommandError("WRONG_DOCUMENT", "Wire target mismatch")
+            if not self.loaded:
+                # StatusForm.pas:3132-3146, no project supplied.
+                raise FakeCommandError("NOT_OPEN", "Named document is not loaded")
         result = self._handle(wire, params, fault)
         if fault == "lost_response":
             raise FakeCommandError("ALTIUM_TIMEOUT", "Response lost", request_withdrawn=False)
@@ -182,68 +187,9 @@ class FakeAltiumTransport:
         if wire == "pcb.focus_board":
             self.focus = self.path
             return {"focused": True, "board": self.focus}
-        if wire == "application.get_edited_documents":
-            return {
-                "documents": [{"file_path": self.path}] if self.modified else [],
-                "lost": [],
-                "journal": "contract",
-                "journal_write_failures": 0,
-            }
-        if wire == "application.save_document":
-            was = self.modified
-            self.disk[ntpath.normcase(self.path)] = deepcopy(self.rows)
-            self.modified = False
-            return dict(file_path=self.path, saved=True, was_modified=was, reason="")
-        if wire == "application.close_document":
-            if self.modified:
-                raise FakeCommandError("MODIFIED", "Document has unsaved changes")
-            self.loaded, self.focus = False, ""
-            return dict(file_path=self.path, closed=True, discarded=False, project_may_hold_edit=False)
-        if wire == "application.run_process":
-            self.loaded = True
-            self.rows = deepcopy(self.disk[ntpath.normcase(self.path)])
-            for kind, rows in self.rows.items():
-                self.rows[kind] = {}
-                for row in rows.values():
-                    self._put(kind, row)
-            self.modified = False
-            return {"success": True}
-        if wire == "application.set_active_document":
-            self.focus = self.path
-            return {"success": True, "file_path": self.path}
-        if wire == "pcb.save_copy_as":
-            target = p["target_path"]
-            existed = self.file_exists(target)
-            backup = p.get("backup_path", "") if existed else ""
-            if backup:
-                self.disk[ntpath.normcase(backup)] = deepcopy(self.disk[ntpath.normcase(target)])
-            self.disk[ntpath.normcase(target)] = deepcopy(self.rows)
-            return dict(
-                source=self.path,
-                target=target,
-                target_existed=existed,
-                written=True,
-                backup=backup,
-                open_board_path=self.path,
-            )
-        if wire == "application.document_owners":
-            return dict(
-                documents=[dict(document=self.path, session=self.owner, held=True)] if self.owner else [],
-                session="fake",
-            )
-        if wire == "application.claim_document":
-            old, self.owner = self.owner, "fake"
-            return dict(document=self.path, session="fake", previous_owner=old)
-        if wire == "application.release_document":
-            old, self.owner = self.owner, ""
-            return dict(released=[self.path] if old else [], session="fake")
-        if wire == "application.exit_active_command":
-            return dict(
-                pcb_post_process=True,
-                sch_post_process=True,
-                dirty_before=int(self.modified),
-                dirty_after=int(self.modified),
-            )
+        document = document_command(self, wire, p)
+        if document is not None:
+            return document
         if wire in self.probes:
             observation = self.probes[wire]
             if wire in ("pcb.connected_copper", "pcb.get_rule_properties"):

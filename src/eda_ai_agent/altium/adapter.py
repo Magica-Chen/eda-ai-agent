@@ -129,6 +129,22 @@ class AltiumAdapter:
         self._path = board_path(path)
         self._session = None
 
+    def _at_resolved_path(self, path):
+        """Use the executor's physical filename for both editor targeting and disk I/O."""
+        return self if same_path(self._path, path) else AltiumAdapter(self._transport, path)
+
+    @property
+    def board_path(self):
+        return self._path
+
+    @property
+    def backend(self):
+        return self._transport.backend
+
+    @property
+    def document_files(self):
+        return self._transport.document_files
+
     async def session_info(self, *, refresh=False):
         if refresh or self._session is None:
             ping = await self._dispatch("application.ping")
@@ -153,8 +169,10 @@ class AltiumAdapter:
         docs = (await self.open_documents()).fields["documents"]
         # A free board may be missing here or listed by basename with loaded=false.
         # Only an exact path supplies evidence about this board's loaded state.
+        listed = False
         for doc in docs:
             if same_path(doc["file_path"], self._path):
+                listed = True
                 require(
                     doc["loaded"] == (mode != "closed"),
                     "WRONG_DOCUMENT",
@@ -172,6 +190,7 @@ class AltiumAdapter:
                 "Closed board is still focused",
                 expected=self._path,
             )
+        return listed
 
     async def _check_front(self):
         active = (await self._dispatch("application.get_active_document")).raw.get("file_path")
@@ -442,6 +461,12 @@ class AltiumAdapter:
     async def release(self):
         return await self._dispatch("application.release_document")
 
+    async def claim_for_restore(self):
+        return await self._dispatch(Reopen.CLAIM_NAMED)
+
+    async def release_bound_path(self):
+        return await self._dispatch(Reopen.RELEASE_NAMED)
+
     async def exit_active_command(self):
         return await self._dispatch("application.exit_active_command")
 
@@ -457,12 +482,55 @@ class AltiumAdapter:
     async def save_copy_as(self, path):
         return await self._dispatch("pcb.save_copy_as", destination=path)
 
-    async def reopen(self):
+    async def close_for_restore(self, before_step):
+        try:
+            if await self._check_identity("closed"):
+                return
+        except EdaError as exc:
+            if exc.code != "WRONG_DOCUMENT":
+                raise
+
+        active = (await self._dispatch("application.get_active_document")).raw.get("file_path")
+        if not same_path(active, self._path):
+            # A free document can be absent from the project list even while loaded.
+            # Without a project, targeted activation looks up the resident board
+            # and never opens the disk file (StatusForm.pas:3129-3146).
+            before_step("recover_activate")
+            try:
+                await self._dispatch(Reopen.ACTIVATE)
+            except EdaError as exc:
+                if exc.code != "NATIVE_COMMAND_FAILED" or exc.details.get("upstream_code") not in (
+                    "NOT_OPEN", "NOT_LOADED"
+                ):
+                    raise
+                await self._check_identity("closed")
+                return
+        before_step("discard_close")
+        result = await self._dispatch(Reopen.DISCARD_CLOSE)
+        require(
+            result.fields["closed"] and not result.fields["project_may_hold_edit"],
+            "RESTORE_FAILED",
+            "Target did not close",
+            reply=result.raw,
+        )
+        await self._check_identity("closed")
+        return result
+
+    async def reopen(self, *, save=True, before_step=None):
         stages = {}
-        for key, operation, flag in (("save", self.save, "saved"), ("close", self.close, "closed")):
-            result = await operation()
-            stages[key] = result.raw
-            require(result.fields[flag], "REOPEN_FAILED", "Reopen stopped", stage=key, stages=stages)
+        if save:
+            result = await self.save()
+            stages["save"] = result.raw
+            require(result.fields["saved"], "REOPEN_FAILED", "Reopen stopped", stage="save", stages=stages)
+        if before_step:
+            before_step("close")
+        result = await self.close()
+        stages["close"] = result.raw
+        require(result.fields["closed"], "REOPEN_FAILED", "Reopen stopped", stage="close", stages=stages)
+        return await self.open_closed(stages, before_step=before_step)
+
+    async def open_closed(self, stages=None, *, before_step=None):
+        stages = dict(stages or {})
         require(
             self._transport.file_exists(self._path),
             "REOPEN_FAILED",
@@ -471,11 +539,13 @@ class AltiumAdapter:
             stages=stages,
         )
         for key in (Reopen.OPEN, Reopen.ACTIVATE):
+            if before_step:
+                before_step(key.name.lower())
             result = await self._dispatch(key)
             stages[key.name.lower()] = result.raw
         await self._check_identity("focused")
         return Result(
             result.backend,
             stages,
-            {"file_path": self._path, "saved": True, "closed": True, "reopened": True},
+            {"file_path": self._path, "saved": "save" in stages, "closed": True, "reopened": True},
         )

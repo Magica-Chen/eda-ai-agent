@@ -98,15 +98,12 @@ Do not invent Pascal APIs, assume native shove from primitive creation, or
 convert raw native snapshots to fixture snapshots by renaming schema fields.
 
 The operator selects the pinned checkout and board at launch. Inspect the session and capture the board in native coordinates. The legacy waypoint preview is retired. A native write returns
-`NATIVE_EXECUTOR_REQUIRED`. A15 owns execution and exact-path acknowledgement
-on Machine B.
+`NATIVE_EXECUTOR_REQUIRED`. Use the local Machine B executor with the operator’s absolute state directory and exact board path. A15 covers native job bundles.
 
 ## Recover and report accurately
 
 Reject stale snapshots. Reuse an operation ID only for the identical request.
-On an uncertain write, preserve the receipt and reconcile actual editor state;
-do not retry under a new ID. Do not clear locks/receipts simply to get past a
-refusal. Verify the owning process and checkpoint before recovery.
+On `DOCUMENT_IN_DOUBT`, use the blocking operation ID and the original Machine B state directory. Run `native reconcile <operation_id>`. Report the fresh capture's classification and object diff. A partial or unknown result requires an operator decision. Use `native restore` with the exact board path to recover the checkpoint, or `native resolve` with the operator's recorded reason. A stale lease requires inspection of its holder before a reasoned `--break-lease`. Preserve the journal. Save and reopen only as separate operator operations. See the repository's `docs/NATIVE_RECOVERY.md` for invocation and receipt states.
 
 Distinguish PASS, FAIL, UNKNOWN, NOT_RUN, BLOCKED and INCOMPLETE. Never substitute
 a successful tool response or a screenshot for connectivity/DRC/persistence

@@ -1,6 +1,14 @@
 """Independent layout and PCB-row wire projections of in-memory Altium primitives."""
 
 from collections import Counter
+from copy import deepcopy
+from itertools import count
+import hashlib
+import ntpath
+from pathlib import PureWindowsPath
+
+from ..storage import canonical
+from .document_files import DocumentFiles
 import json
 import re
 
@@ -392,3 +400,161 @@ def write_copper_rows(peer, kind, rows, fault, matches):
         repeats=repeats,
         note="",
     )
+
+
+class FakeDocumentFiles(DocumentFiles):
+    """Contract peer's disk images include saved layout/rules and editor rows."""
+
+    canonical_path = staticmethod(ntpath.normpath)  # Paths in the synthetic disk have no OS aliases.
+
+    def __init__(self, peer):
+        self.peer = peer
+        self.context = {}
+        self.age = {}
+        self.file_age_tick = count(1).__next__  # Each tick represents two seconds.
+        self.destinations = {}
+        self.store(peer.path, self.image())
+
+    def image(self):
+        return deepcopy(dict(rows=self.peer.rows, sections=self.peer.sections, probes=self.peer.probes))
+
+    def saved(self, path):
+        key = ntpath.normcase(path)
+        return {**self.context[key], "rows": self.peer.disk[key]}
+
+    def store(self, path, image):
+        key = ntpath.normcase(path)
+        self.peer.disk[key] = deepcopy(image["rows"])
+        self.context[key] = deepcopy({k: image[k] for k in ("sections", "probes")})
+        self.age[key] = self.file_age_tick() * 2
+        if key in self.destinations:
+            self.destinations[key].write_bytes(canonical(image))
+
+    def wire_path(self, local):
+        wire = str(PureWindowsPath("Z:/").joinpath(*local.parts[1:]))
+        self.destinations[ntpath.normcase(wire)] = local
+        return wire
+
+    def disk(self, board):
+        data = canonical(self.saved(board))
+        return dict(
+            size=len(data),
+            sha256=hashlib.sha256(data).hexdigest(),
+            mtime_ns=self.age[ntpath.normcase(board)] * 10**9,
+        )
+
+    def replace(self, board, checkpoint, backup, expected):
+        with backup.open("xb") as dest:
+            dest.write(canonical(self.saved(board)))
+        data = checkpoint.read_bytes()
+        if hashlib.sha256(data).hexdigest() != expected:
+            raise ValueError("Changed checkpoint")
+        self.store(board, json.loads(data))
+
+
+def document_command(peer, wire, p):
+    path, files = peer.path, peer.document_files
+    if wire == "application.get_edited_documents":
+        # Application.pas:1953-1984,2012-2049. Journal contains E and lost entries.
+        age = files.age[ntpath.normcase(path)]
+        entry = dict(
+            file_path=path,
+            projects=[],
+            last_edit="contract",
+            last_command="contract",
+            session="fake",
+            file_age_then=age,
+            file_age_now=age,
+            open=peer.loaded,
+            note="",
+        )
+        return dict(
+            documents=[entry] if peer.modified else [],
+            lost=[],
+            journal="contract",
+            journal_write_failures=0,
+        )
+    if wire == "application.save_document":
+        # Application.pas:1286-1339. Saved requires a strictly newer FileAge.
+        was, old = peer.modified, files.age[ntpath.normcase(path)]
+        files.store(path, files.image())
+        saved = files.age[ntpath.normcase(path)] > old
+        peer.modified = was and not saved
+        return dict(
+            file_path=path, saved=saved, was_modified=was, reason="" if saved else "File did not get newer"
+        )
+    if wire == "application.close_document":
+        # Application.pas:333-394. KeptByProject is a SchDoc-only exception.
+        if peer.modified and not p["discard"]:
+            raise FakeCommandError("MODIFIED", "Document has unsaved changes")
+        discarded = p["discard"] and peer.modified
+        peer.loaded, peer.focus, peer.modified = False, "", False
+        return dict(file_path=path, closed=True, discarded=discarded, project_may_hold_edit=False)
+    if wire == "application.run_process":
+        # bridge/reopen.py:35-51; Application.pas:396-442. Reload from disk.
+        image = deepcopy(files.saved(path))
+        peer.sections, peer.probes = image["sections"], image["probes"]
+        peer.rows = {kind: {} for kind in image["rows"]}
+        for kind, rows in image["rows"].items():
+            for row in rows.values():
+                peer._put(kind, row)
+        peer.modified, peer.loaded = False, True
+        return {"success": True}
+    if wire == "application.set_active_document":
+        # Application.pas:1004-1099, bridge/reopen.py:42-51.
+        peer.focus = path
+        return dict(success=True, file_path=path)
+    if wire == "pcb.save_copy_as":
+        # PCB.pas:30115-30228. Save under a temporary filename, restore live
+        # filename and dirty flag, compare FileAge and report an actual backup.
+        target = p["target_path"]
+        key = ntpath.normcase(target)
+        existed, old = peer.file_exists(target), files.age.get(key, -1)
+        backup = p.get("backup_path", "") if existed else ""
+        if backup:
+            files.store(backup, files.saved(target))
+        files.store(target, files.image())
+        return dict(
+            source=path,
+            target=target,
+            target_existed=existed,
+            written=files.age[key] != old,
+            backup=backup,
+            open_board_path=path,
+        )
+    if wire == "application.document_owners":
+        # Application.pas:1714-1747; Main.pas:41. A fresh claim is held for ten minutes.
+        owners = (
+            [
+                dict(
+                    document=path.upper(),
+                    session=peer.owner,
+                    held=True,
+                    yours=peer.owner == "fake",
+                    last_command="claimed",
+                    seconds_since_write=0,
+                )
+            ]
+            if peer.owner
+            else []
+        )
+        return dict(documents=owners, session="fake", idle_release_seconds=600)
+    if wire == "application.claim_document":
+        # Application.pas:1750-1771. Claim replaces any previous owner.
+        old, peer.owner = peer.owner, "fake"
+        return dict(document=path, session="fake", previous_owner=old)
+    if wire == "application.release_document":
+        # Application.pas:1902-1950. A foreign owner's claim stays intact.
+        if peer.owner and peer.owner != "fake":
+            raise FakeCommandError("NOT_YOURS", "Document belongs to another session")
+        old, peer.owner = peer.owner, ""
+        return dict(released=[path.upper()] if old else [], session="fake")
+    if wire == "application.exit_active_command":
+        # Application.pas:1538-1581. PostProcess unwinds the editor, without saving.
+        return dict(
+            pcb_post_process=True,
+            sch_post_process=True,
+            dirty_before=int(peer.modified),
+            dirty_after=int(peer.modified),
+        )
+    return None

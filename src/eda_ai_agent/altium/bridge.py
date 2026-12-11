@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from importlib.resources import files
 from pathlib import Path
 
+from .document_files import DocumentFiles
 from ..errors import EdaError, require
 
 
@@ -57,6 +58,7 @@ class WireReply:
 
 
 class PinnedUpstreamTransport:
+    document_files = DocumentFiles()
     backend = "pinned_upstream"
 
     def __init__(self, checkout):

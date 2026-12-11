@@ -4,7 +4,7 @@ import re
 from decimal import Decimal
 from pathlib import PureWindowsPath
 
-from .abi import FIELDS, FLAGS, GEOMETRY, ROW_INTEGERS, SECTIONS, WRITABLE, same_path
+from .abi import ABI, Reopen, FIELDS, FLAGS, GEOMETRY, ROW_INTEGERS, SECTIONS, WRITABLE, same_path
 
 
 class FakeCommandError(Exception):
@@ -123,7 +123,8 @@ def check_wire(verb, params, path):
     check(not missing, "MISSING_PARAM", f"Missing {verb.wire} wire keys: {sorted(missing)}")
     for key, value in params.items():
         if key in SWITCHES:
-            check(value is SWITCHES[key], "BAD_PARAM", f"Unexpected {key} switch")
+            expected = True if key == "discard" and verb is ABI[Reopen.DISCARD_CLOSE] else SWITCHES[key]
+            check(value is expected, "BAD_PARAM", f"Unexpected {key} switch")
         elif key in ("offset", "limit", "max", "rule_kind"):
             minimum = 1 if key in ("max", "limit") else 0
             check(type(value) is int and minimum <= value <= 2147483647, "BAD_VALUE", f"Invalid {key}")

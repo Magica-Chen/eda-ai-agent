@@ -13,14 +13,6 @@ from .native_policy import project
 from .native_readback import proven, verify_step
 
 
-class MemoryJournal:
-    def __init__(self):
-        self.events = []
-
-    def record(self, event):
-        self.events.append(deepcopy(event))
-
-
 async def dispatch(adapter, step):
     args = step["arguments"]
     if step["verb"] == "rows.delete_rows":
@@ -60,7 +52,25 @@ def acknowledged(step, fields):
     )
 
 
-async def execute_patch(adapter, patch, baseline, journal):
+def patch_objects(patch, baseline):
+    original = {x["id"]: x for k in ("tracks", "arcs", "vias") for x in baseline["board"][k]}
+    desired = {x["id"]: x for k in ("tracks", "arcs", "vias") for x in patch["add_" + k]}
+    desired.update({u["id"]: {**original[u["id"]], **u["new"]} for u in patch["updates"]})
+    return original, desired
+
+
+def verify_delta(patch, baseline, final):
+    delta = connectivity_delta(
+        *(connected_pad_pairs(project(c["board"], patch["task"])) for c in (baseline, final))
+    )
+    expected = {
+        k: sorted(sorted(pair) for pair in v) for k, v in patch["expected_connectivity_delta"].items()
+    }
+    proven(delta == expected, "Physical connectivity delta differs", observed=delta)
+    return delta
+
+
+async def _execute_patch(adapter, patch, baseline, journal):
     """Accept a patch and its evidence, never a caller-supplied dispatch plan."""
     # Freeze input across awaits. The caller can retain both Python objects.
     patch, baseline = deepcopy(patch), deepcopy(baseline)
@@ -77,10 +87,8 @@ async def execute_patch(adapter, patch, baseline, journal):
         raise
     session = baseline["raw_geometry"]["session"]
     task = patch["task"]
-    original = {x["id"]: x for k in ("tracks", "arcs", "vias") for x in baseline["board"][k]}
+    original, desired = patch_objects(patch, baseline)
     mutations = {x["id"]: x for x in patch["updates"] + patch["deletions"]}
-    desired = {x["id"]: x for k in ("tracks", "arcs", "vias") for x in patch["add_" + k]}
-    desired.update({u["id"]: {**original[u["id"]], **u["new"]} for u in patch["updates"]})
     result = dict(
         ok=False,
         backend=plan["backend"],
@@ -122,11 +130,14 @@ async def execute_patch(adapter, patch, baseline, journal):
                 "STALE_SNAPSHOT",
                 "Board changed before dispatch",
             )
-            record("PREPARED", index=index, step=step, before_fingerprint=fresh["fingerprint"])
+            record(
+                "PREPARED", index=index, step=step, before=fresh, before_fingerprint=fresh["fingerprint"]
+            )
             record("SENT", index=index)
             entry = dict(index=index, verb=step["verb"], targets=step["targets"])
             result["steps"].append(entry)
             reply = await dispatch(adapter, step)
+            record("ACK", index=index, reply=reply.raw)
             entry["native_result"] = reply.raw
             require(reply.backend == plan["backend"], "IN_DOUBT", "Write acknowledgement backend changed")
             require(acknowledged(step, reply.fields), "NATIVE_PARTIAL", "Native step count or result differs")
@@ -135,13 +146,7 @@ async def execute_patch(adapter, patch, baseline, journal):
         # Re-read the final state, including every verified prefix, before issuing the outcome.
         final = await read()
         proven(digest(final["board"]) == digest(latest["board"]), "Final board differs from verified steps")
-        delta = connectivity_delta(
-            *(connected_pad_pairs(project(c["board"], task)) for c in (baseline, final))
-        )
-        expected = {
-            k: sorted(sorted(pair) for pair in v) for k, v in patch["expected_connectivity_delta"].items()
-        }
-        proven(delta == expected, "Physical connectivity delta differs", observed=delta)
+        delta = verify_delta(patch, baseline, final)
         result.update(
             ok=True,
             status="READBACK_VERIFIED",
@@ -167,11 +172,44 @@ async def execute_patch(adapter, patch, baseline, journal):
 
 
 class MachineBExecutor:
-    """The trusted host supplies both dependencies outside the command arguments."""
+    """Operator-local interface. The host binds one board and one persistent state root."""
 
-    def __init__(self, adapter, journal):
-        self.adapter = adapter
-        self.journal = journal
+    def __init__(self, adapter, state_dir, *, journal_io=None):
+        from .transaction import Transactions
 
-    def native_patch(self, patch, capture):
-        return asyncio.run(execute_patch(self.adapter, patch, capture, self.journal))
+        self.transactions = Transactions(adapter, state_dir, journal_io)
+
+    @property
+    def board_path(self):
+        return self.transactions.path
+
+    def native_patch(self, patch, capture, **lease):
+        require(isinstance(patch, dict), "INVALID_SCHEMA", "Expected a patch object")
+        return asyncio.run(
+            self.transactions.run(
+                "patch", patch.get("operation_id"), patch=patch, baseline=capture, **lease
+            )
+        )
+
+    def _recover(self, action, operation_id, **arguments):
+        outcome = asyncio.run(self.transactions.run(action, operation_id, **arguments))
+        if outcome.get("classification") in ("RESTORED", "RESOLVED", "NOT_APPLIED"):
+            return {**outcome, "ok": True}
+        return outcome
+
+    def native_reconcile(self, operation_id, **lease):
+        return self._recover("reconcile", operation_id, **lease)
+
+    def native_restore(self, operation_id, ack_board, *, production_override=False, **lease):
+        return self._recover(
+            "restore", operation_id, ack_board=ack_board, production_override=production_override, **lease
+        )
+
+    def native_resolve(self, operation_id, ack_board, reason, **lease):
+        return self._recover("resolve", operation_id, ack_board=ack_board, reason=reason, **lease)
+
+    def native_save(self, operation_id, ack_board, **lease):
+        return asyncio.run(self.transactions.run("save", operation_id, ack_board=ack_board, **lease))
+
+    def native_reopen(self, operation_id, ack_board, **lease):
+        return asyncio.run(self.transactions.run("reopen", operation_id, ack_board=ack_board, **lease))

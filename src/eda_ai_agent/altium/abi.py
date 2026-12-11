@@ -2,11 +2,13 @@
 
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from enum import Enum, auto
 from pathlib import PureWindowsPath
+import ipaddress
 import ntpath
 import re
+import socket
 from typing import Callable
 
 from ..errors import require
@@ -14,6 +16,25 @@ from ..errors import require
 
 def valid(ok, message):
     require(ok, "INVALID_NATIVE_PARAMS", message)
+
+
+def loopback_server(server):
+    server = server.lower().rstrip(".")
+    if server.split(".")[0] in ("localhost", socket.gethostname().lower().split(".")[0]):
+        return True
+    if server.endswith(".localhost"):
+        return True
+    # Windows UNC uses e.g. --1.ipv6-literal.net for ::1. Winsock also accepts
+    # abbreviated IPv4 literals such as 127.1.
+    if server.endswith(".ipv6-literal.net"):
+        server = server.removesuffix(".ipv6-literal.net").replace("-", ":")
+    try:
+        if ":" in server:
+            address = ipaddress.IPv6Address(server.strip("[]"))
+            return address.is_loopback or bool(address.ipv4_mapped and address.ipv4_mapped.is_loopback)
+        return socket.inet_aton(server)[0] == 127
+    except (ValueError, OSError):
+        return False
 
 
 def board_path(value):
@@ -29,6 +50,15 @@ def board_path(value):
         and ":" not in str(path)[len(path.drive) :],
         "Expected an absolute .PcbDoc path",
     )
+    # Application.pas:747-753 rejects a tilde followed by any decimal digit.
+    valid(not re.search(r"~[0-9]", value), "Use the long Windows board path")
+    if path.drive.startswith("\\\\"):
+        server, share = path.drive[2:].lower().split("\\", 1)
+        valid(
+            not loopback_server(server)
+            and not re.fullmatch(r"[a-z]\$|admin\$|ipc\$", share),
+            "Use a local drive path or a remote non-administrative share",
+        )
     return ntpath.normpath(value)
 
 
@@ -249,6 +279,9 @@ def copy_as(path, destination):
 class Reopen(Enum):
     OPEN = auto()
     ACTIVATE = auto()
+    DISCARD_CLOSE = auto()
+    CLAIM_NAMED = auto()
+    RELEASE_NAMED = auto()
 
 
 @dataclass(frozen=True)
@@ -515,3 +548,19 @@ ABI[Reopen.ACTIVATE] = entry(
     upstream_only="project_path",
     source="Application.pas:1004-1099",
 )
+
+# Private restore profile. Public close() cannot accept a discard flag.
+ABI[Reopen.DISCARD_CLOSE] = entry(
+    "application.close_document",
+    "file_path closed discarded project_may_hold_edit",
+    lambda p: {**file(p), "discard": True},
+    effect="write",
+    timeout=120,
+    keys="file_path discard",
+    source="Application.pas:333-394",
+)
+
+# Ownership is indexed by the supplied path even when the editor has closed
+# it. These two fixed profiles cover the close/replace/open recovery window.
+ABI[Reopen.CLAIM_NAMED] = replace(ABI["application.claim_document"], target="session")
+ABI[Reopen.RELEASE_NAMED] = replace(ABI["application.release_document"], target="session")

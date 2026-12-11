@@ -9,8 +9,12 @@
       "targets":{"type":"array","items":{"type":"string"}},"native_result":{"type":"object"},
       "addresses":{"type":"array","items":{"type":"string"}}
     },"required":["index","verb","targets"],"additionalProperties":false}},
-    "status":{"enum":["READBACK_VERIFIED","REJECTED","IN_DOUBT"]},
+    "status":{"enum":["READBACK_VERIFIED","REJECTED","IN_DOUBT","SAVED","REOPEN_VERIFIED"]},
     "after_fingerprint":{"type":"string","pattern":"^[0-9a-f]{64}$"},
+    "classification":{"enum":["APPLIED","NOT_APPLIED","PARTIAL","UNKNOWN","RESTORED","RESOLVED"]},
+    "backup":{"type":"string"},"reason":{"type":"string"},"diff":{"type":"object"},
+    "restore_available":{"type":"boolean"},"disk":{"type":"object"},"capture":{"$ref":"normalized-capture.v1.json"},
+    "receipt":{"$ref":"receipt.v1.json"},
     "connectivity_delta":{"type":"object"},"error":{"type":"object"},"readback_error":{"type":"object"}
-  },"required":["ok","operation_id","backend","native_drc","steps","status"],"additionalProperties":false
+  },"required":["ok","operation_id","backend","native_drc","steps","status","receipt"],"additionalProperties":false
 }

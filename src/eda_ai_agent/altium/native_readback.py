@@ -84,7 +84,7 @@ def verify_step(before, after, step, desired, raw):
                 )
             else:
                 proven(obj["native"]["editable"] and not obj["locked"], "Readback copper is protected")
-            if verb == "rows.create_rows":
+            if verb == "rows.create_rows" and raw is not None:
                 proven(row["id"] == raw["ids"][i], "Created address differs from acknowledgement")
             if verb == "rows.write_rows":
                 old_row, old_layout = observation(before, kind, previous[label])

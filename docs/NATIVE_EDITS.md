@@ -1,6 +1,6 @@
 # Native copper edits
 
-`edit native_compile --patch patch.json --capture capture.json` checks a patch against an A04 capture and returns the ordered steps for review. The CLI, legacy MCP and SDK MCP can compile offline. They return `NATIVE_EXECUTOR_REQUIRED` for `edit.native_patch`. The in-process Machine B executor takes a document-bound adapter and a journal from its host. It compiles the original patch again. Machine B editor qualification and native DRC are **NOT_RUN**.
+`edit native_compile --patch patch.json --capture capture.json` checks a patch against an A04 capture and returns the ordered steps for review. The CLI, legacy MCP and SDK MCP can compile offline. They return `NATIVE_EXECUTOR_REQUIRED` for `edit.native_patch`. The in-process Machine B executor takes a document-bound adapter and an absolute state directory from its host. It compiles the original patch again. Machine B editor qualification and native DRC are **NOT_RUN**.
 
 ## Supported operations
 
@@ -27,9 +27,9 @@ Through-vias require the declared span and dimensions, a matching non-backdrill 
 
 1. Order deletions by ID, then updates by ID, then additions by kind (track, arc, via) and ID. Encode every step against the pinned ABI and simulate its layout-to-row matches. An intermediate identity collision returns `AMBIGUOUS_OBJECT` before the first write.
 2. Before each write, recheck the session and capture the entire focused PCB. Check pending target addresses, protection and old values, the rule fingerprint and the full board against the last verified state. The adapter also binds the acting request to the expected document.
-3. Record `PREPARED` and `SENT` before each dispatch. Keep the raw acknowledgement for the attempted step, including failed counts, individual results and addresses. A partial or failed acknowledgement stops the plan immediately.
+3. Record the operation checkpoint in `PREPARED` and the per-step capture in `STEP_PREPARED`, then append `SENT` before dispatch. Keep the raw acknowledgement for the attempted step, including failed counts, individual results and addresses. A partial or failed acknowledgement stops the plan immediately.
 4. Recapture after each acknowledged step. Additions must exist exactly once at a new address, updates must keep the old address with only the requested changes, and deleted geometry and addresses must disappear. Remove just the identified target observations from each normalized board, including their raw row/layout evidence hashes and counts. Compare digests of the remaining documents, including rules, component data, coverage and non-target copper.
-5. Take a final capture, compare it to the verified state and recompute pad-pair connectivity against the original board. Record the outcome in the injected journal. A05 supplies an in-memory journal. Durable recovery, serialization against other editors and replay belong to the Machine B transaction layer.
+5. Take a final capture, compare it to the verified state and recompute pad-pair connectivity against the original board. Record the outcome in the document journal. The executor serializes writers and preserves the evidence for replay or reconciliation. See [Machine B transaction recovery](NATIVE_RECOVERY.md).
 
 | Outcome | Meaning |
 |---|---|
