@@ -203,7 +203,7 @@ def test_guarded_update_delete_replace(kind, obj):
         ("scope", "OUT_OF_SCOPE"),
     ],
 )
-def test_refuse_existing_target(kind, obj, fault, code):
+def test_refuse_existing_target(kind, obj, fault, code, tmp_path):
     f, a, cap = setup(
         **{kind + "s": [{**obj, "locked": fault == "locked"}] * (2 if fault == "ambiguous" else 1)}
     )
@@ -216,7 +216,7 @@ def test_refuse_existing_target(kind, obj, fault, code):
     elif fault == "protected":
         p["task"]["protected_nets"] = [NET]
     with pytest.raises(EdaError) as e:
-        compile_patch(p, cap)
+        Service(tmp_path).native_compile(p, cap)
     assert e.value.code == code
     assert all(not w.startswith("rows.write") for w, _, _ in f.calls)
 
@@ -435,13 +435,13 @@ def test_arc_extent_and_clearance_use_entire_sweep():
     assert e.value.code == "GEOMETRY_REJECTED"
 
 
-def test_compile_rejects_forged_capture_or_changed_session():
+def test_compile_rejects_forged_capture_or_changed_session(tmp_path):
     _, _, cap = setup()
     p = patch(cap, tracks=[TRACK])
     forged = deepcopy(cap)
     forged["board"]["protected_nets"].append(NET)
     with pytest.raises(EdaError) as e:
-        compile_patch(p, forged)
+        Service(tmp_path).native_compile(p, forged)
     assert e.value.code == "CAPTURE_INCONSISTENT"
     session = deepcopy(cap["raw_geometry"]["session"])
     session["instance"]["pid"] += 1

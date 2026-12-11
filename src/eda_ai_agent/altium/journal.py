@@ -65,6 +65,9 @@ def make_directory(path):
 
 
 class JournalIO:
+    def sync_file(self, fd, event):
+        os.fsync(fd)
+
     def append(self, path, event):
         data = canonical(event) + b"\n"
         # O_APPEND without O_CREAT: loss of the permanent pathname must stop dispatch.
@@ -72,7 +75,7 @@ class JournalIO:
         with os.fdopen(fd, "ab") as stream:
             stream.write(data)
             stream.flush()
-            os.fsync(stream.fileno())
+            self.sync_file(stream.fileno(), event)
         sync_directory(path.parent)
 
 

@@ -4,6 +4,7 @@ import argparse
 import json
 import os
 from pathlib import Path
+from uuid import uuid4
 
 from .altium.native_executor import MachineBExecutor
 from .errors import EdaError, internal_error, require
@@ -19,6 +20,18 @@ def parser():
     parser.add_argument("--board-path")
     parser.add_argument("--state-dir")
     subs = parser.add_subparsers(required=True)
+    qualification = subs.add_parser("qualify", allow_abbrev=False)
+    qualification.set_defaults(action="qualify")
+    qualification.add_argument("--cases", required=True)
+    qualification.add_argument("--board", dest="board_path", required=True)
+    qualification.add_argument("--state-dir", required=True)
+    qualification.add_argument("--ack-board", required=True)
+    qualification.add_argument("--upstream-checkout", default=argparse.SUPPRESS)
+    qualification.add_argument("--contract-fake", action="store_true")
+    qualification.add_argument("--case-dir", type=Path)
+    qualification.add_argument("--operator-step", action="append", default=[])
+    qualification.add_argument("--evidence-out", type=Path)
+    qualification.add_argument("--hmac-key")
     job = (
         subs.add_parser("job")
         .add_subparsers(dest="action", required=True)
@@ -107,10 +120,50 @@ def run_file(args):
     return result
 
 
+def run_qualification(args):
+    from .qualification import qualify
+
+    output = args["evidence_out"] or Path(args["state_dir"]) / "qualifications" / (uuid4().hex + ".json")
+    require(
+        not output.exists()
+        and all(
+            output.resolve() != Path(value).resolve()
+            for value in (args["board_path"], args["ack_board"], args["hmac_key"])
+            if value
+        ),
+        "INVALID_FILE",
+        "Choose a fresh qualification evidence filename",
+    )
+    envelope = qualify(
+        args["cases"].split(","),
+        args["board_path"],
+        args["ack_board"],
+        args["state_dir"],
+        fake=args["contract_fake"],
+        checkout=args["upstream_checkout"] or os.environ.get("EDA_AI_UPSTREAM_CHECKOUT"),
+        case_dir=args["case_dir"],
+        armed=args["operator_step"],
+        key=key_bytes(args["hmac_key"]),
+    )
+    try:
+        atomic_json(output, envelope, create_only=True)
+    except OSError as exc:
+        raise EdaError("INVALID_FILE", "Could not publish fresh case evidence", path=str(output)) from exc
+    report = envelope["payload"]["report"]
+    return dict(
+        ok=all(c["status"] != "FAIL" for c in report["cases"]),
+        **report,
+        evidence_sha256=envelope["sha256"],
+        evidence_file=str(output),
+    )
+
+
 def main(argv=None):
     args = vars(parser().parse_args(argv))
     try:
-        if args["action"] == "run":
+        if args["action"] == "qualify":
+            result = run_qualification(args)
+        elif args["action"] == "run":
             result = run_file(args)
         else:
             require(

@@ -90,7 +90,7 @@ def test_no_autoroute_mode(service, task):
 
 def test_replay_bundle(service, task, tmp_path):
     p=service.propose(task)["candidate"]
-    bundle=service.export_bundle(p)
+    bundle=service.bundle_export(p)["bundle"]
     other=Service(tmp_path/"machine-b-fixture")
     result=other.run_bundle(bundle)
     assert result["status"]=="APPLIED_UNVERIFIED"

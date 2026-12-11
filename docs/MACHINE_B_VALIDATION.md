@@ -138,3 +138,39 @@ not qualify vias, differential pairs, deletion, library edits, manufacturing
 exports or recovery. Release only the exact capability matrix for which native
 evidence exists. The architecture supports a broader final product; this probe
 is its first native integration experiment.
+
+### Run and replay individual cases
+
+Run against an acknowledged disposable board. Supply the pinned checkout in
+`EDA_AI_UPSTREAM_CHECKOUT` or pass `--upstream-checkout`. Keep the same Machine B
+state directory across native runs so existing checkpoints and unresolved writes
+remain visible.
+
+```powershell
+python -m eda_ai_agent.machine_b qualify --cases B02,B03 --state-dir C:\EDA\state --board C:\EDA\tiny_eda_ai_test.PcbDoc --ack-board C:\EDA\tiny_eda_ai_test.PcbDoc --case-dir C:\EDA\cases --evidence-out C:\EDA\results\trial-01.json
+```
+
+Each native edit uses the current live baseline. Supply a matching
+`Bnn.patch.json` for B03–B06, B08–B10, B12 and B14. B07 takes a
+`B07.task.json` for a corridor with nearby diagonal foreign copper. B20 takes
+the original `B20.job.json` exported on A. B02 compares a measured
+`B02.reference.json` containing board units, the ordered list of layer
+`id`, `name` and `order`, a pad ID in `pad` and its centre in `at`.
+Coordinates are compared exactly in the recorded units. Prepare matching fresh
+copies for cases that require different board contents.
+
+Enable prepared operator scenarios with repeated `--operator-step Bnn` flags.
+B01 probes a mismatched document or bridge. B10 drops one consumed create
+acknowledgement at the adapter boundary and reconciles the physical result.
+B11 reads through an operator-opened modal dialog or stalled bridge. B13 runs
+batch DRC with an unavailable checker or known violation. Missing setup produces
+`NOT_RUN` with the next operator action. B15–B18 always return `DEFERRED`.
+Visual inspection is an operator check. Each case reports the seven check
+statuses with a source revision covering its recorded observations.
+
+On A, add `--contract-fake` to exercise the same runner on synthetic disposable
+boards. Simulated passing case checks are reported as `UNKNOWN`. Fake release acceptance is always `BLOCKED`. Replay a returned file with
+`eda-ai-agent bundle evidence_replay --evidence trial-01.json`. Replay uses the
+recorded inputs without opening Altium or changing plan state. Omitting `--evidence-out` writes a fresh file in the state directory’s
+`qualifications` folder. Both hosts accept `--hmac-key FILE` for authenticated exchange. Retain the original evidence
+privately, including the DRC reports and document paths.

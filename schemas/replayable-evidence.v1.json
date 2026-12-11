@@ -1,0 +1,5 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eda-ai-agent.invalid/schemas/replayable-evidence.v1.json",
+  "oneOf": [{"$ref": "qualification.v1.json"}, {"$ref": "evidence.v1.json"}]
+}

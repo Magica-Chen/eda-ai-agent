@@ -38,7 +38,7 @@ def read_json(path: str | Path):
         raise EdaError("INVALID_FILE", str(exc), path=str(path)) from exc
 
 
-def atomic_json(path: str | Path, value) -> None:
+def atomic_json(path: str | Path, value, *, create_only=False) -> None:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     data = canonical(value)
@@ -48,7 +48,10 @@ def atomic_json(path: str | Path, value) -> None:
             stream.write(data)
             stream.flush()
             os.fsync(stream.fileno())
-        os.replace(name, path)
+        if create_only:
+            os.link(name, path)  # Atomically publish without replacing another run’s evidence.
+        else:
+            os.replace(name, path)
         if os.name == "posix":
             directory_fd = os.open(path.parent, os.O_RDONLY)
             try:

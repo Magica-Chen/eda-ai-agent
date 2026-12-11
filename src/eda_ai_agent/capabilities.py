@@ -123,6 +123,8 @@ COMMANDS = (
             check_args=lambda patch, **args: check_patch_fields(patch)),
     Command("bundle.evidence_import", "workflow", "evidence-import.v1", "evidence-import-result.v1", "fixture_write", Service.bundle_evidence_import,
             "Verify returned evidence against the exported job and record checked results.", ("matching_export",), "partial"),
+    Command("bundle.evidence_replay", "check", "evidence-replay.v1", "evidence-replay-result.v1", "read",
+            Service.bundle_evidence_replay, "Replay qualification observations or evidence from an exported job."),
     Command("bundle.export", "workflow", "patch-args.v1", "bundle-result.v1", "plan", Service.bundle_export,
             "Prepare a fixture replay bundle.", ("verified_patch",), output_field="bundle", check_args=check_patch_fields),
     Command("bundle.run", "workflow", "bundle-args.v1", "receipt.v1", "fixture_write", Service.run_bundle,

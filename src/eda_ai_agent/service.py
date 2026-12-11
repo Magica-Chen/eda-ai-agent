@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from . import __version__, planning, repair
 from .plan_service import PlanningService
-from .exchange import ExchangeService, fixture_job, register, run_fixture
+from .exchange import ExchangeService, export_context, fixture_job, register, run_fixture
 from .jobs import job_patch, key_bytes
 from .access import access_layers, is_access_track
 from .errors import EdaError, internal_error, require
@@ -398,7 +398,7 @@ class Service(PlanningService, ExchangeService):
             after, _ = self._inspect_workspace(state, patch)
             key = key_bytes(self.hmac_key)
             require(key is not None or not self.require_hmac, "HMAC_REQUIRED", "Export requires an operator key")
-            job = register(self, fixture_job(board, patch, digest(after), key))
+            job = register(self, fixture_job(board, patch, digest(after), key, **export_context(state, patch)))
             payload = {"backend": "fixture", "version": __version__, "board": board, "patch": patch, "job": job}
             return {"schema": "eda-ai-agent.bundle.v1", "payload": payload, "sha256": digest(payload)}
 

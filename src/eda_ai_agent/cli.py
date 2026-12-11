@@ -57,7 +57,7 @@ def parser():
                 type=int if spec.get("type") == "integer" else str,
                 metavar="FILE" if is_file else None,
             )
-        if command.name in ("bundle.native_export", "bundle.evidence_import", "bundle.export", "bundle.run"):
+        if command.name in ("bundle.native_export", "bundle.evidence_import", "bundle.evidence_replay", "bundle.export", "bundle.run"):
             hmac_options(p)
         if command.output_field:
             p.add_argument("--out", help="Atomically write the result document to this path")

@@ -1,0 +1,1633 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eda-ai-agent.invalid/schemas/qualification.v1.json",
+  "$defs": {
+    "report": {
+      "type": "object",
+      "properties": {
+        "backend": {"enum": ["pinned_upstream", "contract_fake"]},
+        "release_acceptance": {"enum": ["BLOCKED", "INCOMPLETE"]},
+        "cases": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "case": {
+                "enum": [
+                  "B01",
+                  "B02",
+                  "B03",
+                  "B04",
+                  "B05",
+                  "B06",
+                  "B07",
+                  "B08",
+                  "B09",
+                  "B10",
+                  "B11",
+                  "B12",
+                  "B13",
+                  "B14",
+                  "B15",
+                  "B16",
+                  "B17",
+                  "B18",
+                  "B19",
+                  "B20"
+                ]
+              },
+              "status": {"enum": ["PASS", "FAIL", "NOT_RUN", "DEFERRED"]},
+              "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+              "visual_inspection": {"enum": ["NOT_RUN"]},
+              "instruction": {"type": "string"}
+            },
+            "required": ["case", "status", "checks", "visual_inspection", "instruction"],
+            "additionalProperties": false
+          }
+        }
+      },
+      "required": ["backend", "release_acceptance", "cases"],
+      "additionalProperties": false
+    },
+    "probe-event": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "verb": {"const": "application.ping"},
+            "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+            "raw": {"$ref": "evidence-types.v1.json#/$defs/ping"}
+          },
+          "required": ["verb", "params", "raw"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "verb": {"const": "application.ping"},
+            "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+            "failure": {"$ref": "qualification.v1.json#/$defs/probe-failure"}
+          },
+          "required": ["verb", "params", "failure"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "verb": {"const": "application.get_active_document"},
+            "params": {
+              "type": "object",
+              "properties": {"front": {"const": true}},
+              "required": ["front"],
+              "additionalProperties": false
+            },
+            "raw": {
+              "type": "object",
+              "properties": {
+                "file_path": {"type": "string"},
+                "file_name": {"type": "string"},
+                "document_kind": {"type": "string"},
+                "loaded": {"type": "boolean"},
+                "modified": {"type": "boolean"},
+                "edited": {"type": "boolean"},
+                "unsaved": {"type": "boolean"},
+                "last_edit": {"type": "string"},
+                "last_command": {"type": "string"},
+                "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+                "success": {"type": "boolean"},
+                "next_step": {"type": "string"},
+                "session_document": {
+                  "type": "object",
+                  "properties": {
+                    "restored": {"type": "string"},
+                    "from": {"type": "string"},
+                    "missing": {"type": "string"},
+                    "not_restored": {"type": "string"},
+                    "kept": {"type": "string"},
+                    "note": {"type": "string"}
+                  },
+                  "required": [],
+                  "additionalProperties": false
+                },
+                "active_document_changed": {
+                  "type": "object",
+                  "properties": {"from": {"type": "string"}, "to": {"type": "string"}, "note": {"type": "string"}},
+                  "required": ["from", "to", "note"],
+                  "additionalProperties": false
+                }
+              },
+              "required": [],
+              "additionalProperties": false
+            }
+          },
+          "required": ["verb", "params", "raw"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "verb": {"const": "application.get_active_document"},
+            "params": {
+              "type": "object",
+              "properties": {"front": {"const": true}},
+              "required": ["front"],
+              "additionalProperties": false
+            },
+            "failure": {"$ref": "qualification.v1.json#/$defs/probe-failure"}
+          },
+          "required": ["verb", "params", "failure"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "verb": {"const": "application.get_open_documents"},
+            "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+            "raw": {
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "file_path": {"type": "string"},
+                  "file_name": {"type": "string"},
+                  "document_kind": {"type": "string"},
+                  "loaded": {"type": "boolean"},
+                  "modified": {"type": "boolean"},
+                  "edited": {"type": "boolean"},
+                  "unsaved": {"type": "boolean"},
+                  "last_edit": {"type": "string"},
+                  "last_command": {"type": "string"}
+                },
+                "required": ["file_path", "loaded"],
+                "additionalProperties": false
+              }
+            }
+          },
+          "required": ["verb", "params", "raw"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "verb": {"const": "application.get_open_documents"},
+            "params": {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+            "failure": {"$ref": "qualification.v1.json#/$defs/probe-failure"}
+          },
+          "required": ["verb", "params", "failure"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "verb": {"const": "pcb.layer_info"},
+            "params": {
+              "type": "object",
+              "properties": {"target_document": {"type": "string"}},
+              "required": ["target_document"],
+              "additionalProperties": false
+            },
+            "raw": {"$ref": "evidence-types.v1.json#/$defs/layer-info"}
+          },
+          "required": ["verb", "params", "raw"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "verb": {"const": "pcb.layer_info"},
+            "params": {
+              "type": "object",
+              "properties": {"target_document": {"type": "string"}},
+              "required": ["target_document"],
+              "additionalProperties": false
+            },
+            "failure": {"$ref": "qualification.v1.json#/$defs/probe-failure"}
+          },
+          "required": ["verb", "params", "failure"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "frontend-reply": {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "ok": {"const": true},
+            "backend": {"const": "fixture"},
+            "fingerprint": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+          },
+          "required": ["ok", "backend", "fingerprint"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ok": {"const": true},
+            "backend": {"const": "fixture"},
+            "fingerprint": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+            "board": {"$ref": "evidence-types.v1.json#/$defs/board"}
+          },
+          "required": ["ok", "backend", "fingerprint", "board"],
+          "additionalProperties": false
+        },
+        {
+          "type": "object",
+          "properties": {
+            "ok": {"const": false},
+            "error": {
+              "type": "object",
+              "properties": {
+                "code": {"const": "NATIVE_EXECUTOR_REQUIRED"},
+                "message": {"type": "string"},
+                "details": {"type": "object", "properties": {}, "required": [], "additionalProperties": false}
+              },
+              "required": ["code", "message", "details"],
+              "additionalProperties": false
+            }
+          },
+          "required": ["ok", "error"],
+          "additionalProperties": false
+        }
+      ]
+    },
+    "patch": {
+      "type": "object",
+      "properties": {
+        "plan_ref": {"$ref": "patch.v2.json#/properties/plan_ref"},
+        "repair": {"$ref": "patch.v2.json#/properties/repair"},
+        "schema": {"$ref": "patch.v2.json#/properties/schema"},
+        "operation_id": {"$ref": "patch.v2.json#/properties/operation_id"},
+        "board_id": {"$ref": "patch.v2.json#/properties/board_id"},
+        "units": {"$ref": "patch.v2.json#/properties/units"},
+        "base_fingerprint": {"$ref": "patch.v2.json#/properties/base_fingerprint"},
+        "constraint_fingerprint": {"$ref": "patch.v2.json#/properties/constraint_fingerprint"},
+        "task": {"$ref": "patch.v2.json#/properties/task"},
+        "add_tracks": {"$ref": "patch.v2.json#/properties/add_tracks"},
+        "add_arcs": {"$ref": "patch.v2.json#/properties/add_arcs"},
+        "add_vias": {"$ref": "patch.v2.json#/properties/add_vias"},
+        "deletions": {"$ref": "patch.v2.json#/properties/deletions"},
+        "updates": {"$ref": "patch.v2.json#/properties/updates"},
+        "max_mutations": {"$ref": "patch.v2.json#/properties/max_mutations"},
+        "expected_connectivity_delta": {"$ref": "patch.v2.json#/properties/expected_connectivity_delta"},
+        "evidence": {
+          "type": "object",
+          "properties": {
+            "algorithm": {"enum": ["astar", "dijkstra"]},
+            "expansions": {"type": "integer", "minimum": 0},
+            "access_tracks": {"type": "array", "items": {"type": "string"}, "maxItems": 2, "uniqueItems": true},
+            "length": {
+              "type": "object",
+              "properties": {
+                "access_squared": {"type": "array", "maxItems": 2, "items": {"type": "integer", "minimum": 1}},
+                "axial": {"type": "integer", "minimum": 0},
+                "diagonal": {"type": "integer", "minimum": 0}
+              },
+              "required": ["axial", "diagonal"],
+              "additionalProperties": false
+            },
+            "via_count": {"type": "integer", "minimum": 0},
+            "cost_model": {
+              "type": "object",
+              "additionalProperties": false,
+              "properties": {
+                "axial": {"const": 1000},
+                "diagonal": {"const": 1414},
+                "bend": {"type": "integer", "minimum": 0},
+                "via": {"type": "integer", "minimum": 0}
+              },
+              "required": ["axial", "diagonal", "bend", "via"]
+            },
+            "search_cost": {"type": "number"},
+            "native_drc": {"const": "NOT_RUN"},
+            "optimality_scope": {"type": "string", "minLength": 1, "pattern": "\\S"},
+            "legacy_length_ratio": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2},
+            "legacy_search_cost": {"type": "number"}
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": [
+        "schema",
+        "operation_id",
+        "board_id",
+        "units",
+        "base_fingerprint",
+        "constraint_fingerprint",
+        "task",
+        "add_tracks",
+        "add_arcs",
+        "add_vias",
+        "deletions",
+        "updates",
+        "max_mutations",
+        "expected_connectivity_delta"
+      ],
+      "additionalProperties": false
+    },
+    "unsupported-task": {
+      "type": "object",
+      "properties": {
+        "schema": {"$ref": "task.v2.json#/properties/schema"},
+        "task_id": {"$ref": "task.v2.json#/properties/task_id"},
+        "mode": {"$ref": "task.v2.json#/properties/mode"},
+        "units": {"$ref": "task.v2.json#/properties/units"},
+        "net": {"$ref": "task.v2.json#/properties/net"},
+        "source": {"$ref": "task.v2.json#/properties/source"},
+        "target": {"$ref": "task.v2.json#/properties/target"},
+        "route_layers": {"$ref": "task.v2.json#/properties/route_layers"},
+        "via_spans": {"$ref": "task.v2.json#/properties/via_spans"},
+        "width": {"$ref": "task.v2.json#/properties/width"},
+        "grid": {"$ref": "task.v2.json#/properties/grid"},
+        "pad_entries": {"$ref": "task.v2.json#/properties/pad_entries"},
+        "bend_cost": {"$ref": "task.v2.json#/properties/bend_cost"},
+        "via_cost": {"$ref": "task.v2.json#/properties/via_cost"},
+        "max_vias": {"$ref": "task.v2.json#/properties/max_vias"},
+        "corridor": {"$ref": "task.v2.json#/properties/corridor"},
+        "allow_delete_ids": {"$ref": "task.v2.json#/properties/allow_delete_ids"},
+        "decision_summary": {"$ref": "task.v2.json#/properties/decision_summary"},
+        "via_diameter": {"$ref": "task.v2.json#/properties/via_diameter"},
+        "via_drill": {"$ref": "task.v2.json#/properties/via_drill"},
+        "constraint_sources": {"$ref": "task.v2.json#/properties/constraint_sources"},
+        "excluded_rules": {"$ref": "task.v2.json#/properties/excluded_rules"},
+        "protected_nets": {"$ref": "task.v2.json#/properties/protected_nets"},
+        "max_mutations": {"$ref": "task.v2.json#/properties/max_mutations"},
+        "impedance_ohms": {"type": "number"},
+        "differential_pair": {"oneOf": [{"type": "string"}, {"type": "boolean"}, {"type": "array", "items": {"type": "string"}}]}
+      },
+      "required": [
+        "schema",
+        "task_id",
+        "mode",
+        "units",
+        "net",
+        "source",
+        "target",
+        "route_layers",
+        "via_spans",
+        "width",
+        "grid",
+        "max_vias",
+        "corridor",
+        "allow_delete_ids",
+        "decision_summary"
+      ],
+      "additionalProperties": false
+    },
+    "unsupported-patch": {
+      "type": "object",
+      "properties": {
+        "plan_ref": {"$ref": "patch.v2.json#/properties/plan_ref"},
+        "repair": {"$ref": "patch.v2.json#/properties/repair"},
+        "schema": {"$ref": "patch.v2.json#/properties/schema"},
+        "operation_id": {"$ref": "patch.v2.json#/properties/operation_id"},
+        "board_id": {"$ref": "patch.v2.json#/properties/board_id"},
+        "units": {"$ref": "patch.v2.json#/properties/units"},
+        "base_fingerprint": {"$ref": "patch.v2.json#/properties/base_fingerprint"},
+        "constraint_fingerprint": {"$ref": "patch.v2.json#/properties/constraint_fingerprint"},
+        "task": {"$ref": "qualification.v1.json#/$defs/unsupported-task"},
+        "add_tracks": {"$ref": "patch.v2.json#/properties/add_tracks"},
+        "add_arcs": {"$ref": "patch.v2.json#/properties/add_arcs"},
+        "add_vias": {"$ref": "patch.v2.json#/properties/add_vias"},
+        "deletions": {"$ref": "patch.v2.json#/properties/deletions"},
+        "updates": {"$ref": "patch.v2.json#/properties/updates"},
+        "max_mutations": {"$ref": "patch.v2.json#/properties/max_mutations"},
+        "expected_connectivity_delta": {"$ref": "patch.v2.json#/properties/expected_connectivity_delta"},
+        "evidence": {"$ref": "qualification.v1.json#/$defs/patch/properties/evidence"}
+      },
+      "required": [
+        "schema",
+        "operation_id",
+        "board_id",
+        "units",
+        "base_fingerprint",
+        "constraint_fingerprint",
+        "task",
+        "add_tracks",
+        "add_arcs",
+        "add_vias",
+        "deletions",
+        "updates",
+        "max_mutations",
+        "expected_connectivity_delta"
+      ],
+      "additionalProperties": false
+    },
+    "receipt": {
+      "type": "object",
+      "properties": {
+        "schema": {"$ref": "receipt.v1.json#/properties/schema"},
+        "backend": {"$ref": "receipt.v1.json#/properties/backend"},
+        "status": {"$ref": "receipt.v1.json#/properties/status"},
+        "operation_id": {"$ref": "receipt.v1.json#/properties/operation_id"},
+        "payload_fingerprint": {"$ref": "receipt.v1.json#/properties/payload_fingerprint"},
+        "ok": {"$ref": "receipt.v1.json#/properties/ok"},
+        "before_fingerprint": {"$ref": "receipt.v1.json#/properties/before_fingerprint"},
+        "after_fingerprint": {"$ref": "receipt.v1.json#/properties/after_fingerprint"},
+        "checkpoint_id": {"$ref": "receipt.v1.json#/properties/checkpoint_id"},
+        "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
+        "replayed": {"$ref": "receipt.v1.json#/properties/replayed"},
+        "effect_current": {"$ref": "receipt.v1.json#/properties/effect_current"}
+      },
+      "required": ["schema", "backend", "status", "operation_id", "payload_fingerprint"],
+      "additionalProperties": false
+    },
+    "native-job": {
+      "type": "object",
+      "properties": {
+        "schema": {"$ref": "job.v1.json#/properties/schema"},
+        "payload": {
+          "type": "object",
+          "properties": {
+            "job_id": {"$ref": "job.v1.json#/properties/payload/properties/job_id"},
+            "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+            "created_by": {"$ref": "job.v1.json#/properties/payload/properties/created_by"},
+            "upstream_pin": {"$ref": "job.v1.json#/properties/payload/properties/upstream_pin"},
+            "target": {"$ref": "job.v1.json#/properties/payload/properties/target"},
+            "expected_after_sha256": {"$ref": "job.v1.json#/properties/payload/properties/expected_after_sha256"},
+            "steps": {
+              "type": "array",
+              "items": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {"const": "capture"},
+                      "expect": {"const": "CAPTURED"},
+                      "payload": {"type": "object", "properties": {}, "required": [], "additionalProperties": false}
+                    },
+                    "required": ["action", "expect", "payload"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {"const": "compile"},
+                      "expect": {"const": "COMPILED"},
+                      "payload": {
+                        "type": "object",
+                        "properties": {"expected_plan": {"$ref": "qualification.v1.json#/$defs/native-plan"}},
+                        "required": [],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": ["action", "expect", "payload"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {"const": "apply_patch"},
+                      "expect": {"enum": ["ACCEPTED", "APPLIED_UNVERIFIED"]},
+                      "payload": {
+                        "type": "object",
+                        "properties": {"patch": {"$ref": "qualification.v1.json#/$defs/patch"}},
+                        "required": ["patch"],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": ["action", "expect", "payload"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {"const": "verify"},
+                      "expect": {"const": "NATIVE_CHECKED"},
+                      "payload": {"type": "object", "properties": {}, "required": [], "additionalProperties": false}
+                    },
+                    "required": ["action", "expect", "payload"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {"const": "drc"},
+                      "expect": {"const": "NATIVE_CHECKED"},
+                      "payload": {"type": "object", "properties": {}, "required": [], "additionalProperties": false}
+                    },
+                    "required": ["action", "expect", "payload"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {"const": "save"},
+                      "expect": {"const": "SAVED"},
+                      "payload": {"type": "object", "properties": {}, "required": [], "additionalProperties": false}
+                    },
+                    "required": ["action", "expect", "payload"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {"const": "reopen"},
+                      "expect": {"const": "REOPEN_VERIFIED"},
+                      "payload": {"type": "object", "properties": {}, "required": [], "additionalProperties": false}
+                    },
+                    "required": ["action", "expect", "payload"],
+                    "additionalProperties": false
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "action": {"const": "reconcile_report"},
+                      "expect": {"const": "REPORTED"},
+                      "payload": {"type": "object", "properties": {}, "required": [], "additionalProperties": false}
+                    },
+                    "required": ["action", "expect", "payload"],
+                    "additionalProperties": false
+                  }
+                ]
+              },
+              "minItems": 1,
+              "maxItems": 8
+            },
+            "stop_policy": {"$ref": "job.v1.json#/properties/payload/properties/stop_policy"},
+            "durability": {"$ref": "job.v1.json#/properties/payload/properties/durability"},
+            "acknowledgement": {"$ref": "job.v1.json#/properties/payload/properties/acknowledgement"},
+            "plans": {"type": "array", "items": {"$ref": "qualification.v1.json#/$defs/plan"}, "minItems": 0},
+            "authorization_id": {"$ref": "job.v1.json#/properties/payload/properties/authorization_id"}
+          },
+          "required": [
+            "job_id",
+            "backend",
+            "created_by",
+            "upstream_pin",
+            "target",
+            "expected_after_sha256",
+            "steps",
+            "stop_policy",
+            "durability",
+            "acknowledgement"
+          ],
+          "additionalProperties": false
+        },
+        "sha256": {"$ref": "job.v1.json#/properties/sha256"},
+        "hmac_sha256": {"$ref": "job.v1.json#/properties/hmac_sha256"}
+      },
+      "required": ["schema", "payload", "sha256"],
+      "additionalProperties": false
+    },
+    "plan": {
+      "type": "object",
+      "properties": {
+        "schema": {"$ref": "plan.v1.json#/properties/schema"},
+        "id": {"$ref": "plan.v1.json#/properties/id"},
+        "board_id": {"$ref": "plan.v1.json#/properties/board_id"},
+        "base_fingerprint": {"$ref": "plan.v1.json#/properties/base_fingerprint"},
+        "units": {"$ref": "plan.v1.json#/properties/units"},
+        "order": {"$ref": "plan.v1.json#/properties/order"},
+        "budgets": {"$ref": "plan.v1.json#/properties/budgets"},
+        "connections": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+              "net": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+              "source": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+              "target": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+              "status": {"enum": ["pending", "proposed", "applied", "verified", "failed", "blocked", "skipped"]},
+              "attempts": {
+                "type": "array",
+                "items": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
+                "maxItems": 1000,
+                "uniqueItems": true
+              },
+              "last_failure": {
+                "type": "object",
+                "properties": {
+                  "code": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+                  "message": {"type": "string"},
+                  "details": {
+                    "type": "object",
+                    "properties": {
+                      "attempt_key": {"type": "string"},
+                      "budget_status": {"type": "string"},
+                      "limits": {
+                        "type": "object",
+                        "properties": {
+                          "max_expansions": {"type": "integer"},
+                          "max_open_set": {"type": "integer"},
+                          "max_corridor_cells": {"type": "integer"}
+                        },
+                        "required": [],
+                        "additionalProperties": false
+                      },
+                      "expanded": {"type": "integer"},
+                      "peak_open_set": {"type": "integer"},
+                      "corridor_cells": {"type": "integer"},
+                      "expanded_bounds": {"oneOf": [{"type": "array", "items": {"type": "integer"}}, {"const": null}]},
+                      "blockers": {
+                        "type": "array",
+                        "items": {"type": "array", "items": {"oneOf": [{"type": "string"}, {"type": "integer"}]}}
+                      },
+                      "cheapest_frontier": {
+                        "oneOf": [
+                          {
+                            "type": "object",
+                            "properties": {
+                              "state": {"type": "array", "items": {"oneOf": [{"type": "string"}, {"type": "integer"}]}},
+                              "arrived_by_via": {"type": "boolean"},
+                              "g": {"type": "integer"},
+                              "f": {"type": "integer"},
+                              "remaining_cost": {"type": "integer"}
+                            },
+                            "required": ["state", "arrived_by_via", "g", "f", "remaining_cost"],
+                            "additionalProperties": false
+                          },
+                          {"const": null}
+                        ]
+                      },
+                      "closest_reached_cost": {"oneOf": [{"type": "integer"}, {"const": null}]},
+                      "suggested_actions": {"type": "array", "items": {"type": "string"}},
+                      "layer": {"type": "string"},
+                      "object_ids": {"type": "array", "items": {"type": "string"}},
+                      "overlap": {"type": "array", "items": {"type": "array", "items": {"type": "integer"}}},
+                      "connection_ids": {"type": "array", "items": {"type": "string"}},
+                      "reservation_ids": {"type": "array", "items": {"type": "string"}},
+                      "plan_id": {"type": "string"},
+                      "object_id": {"type": "string"},
+                      "receipt_id": {"type": "string"},
+                      "checks": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "name": {"type": "string"},
+                            "status": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+                            "source_revision": {"type": "string"}
+                          },
+                          "required": ["name", "status", "source_revision"],
+                          "additionalProperties": false
+                        },
+                        "minItems": 1
+                      }
+                    },
+                    "required": [],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["code", "message", "details"],
+                "additionalProperties": false
+              },
+              "receipt_ids": {
+                "type": "array",
+                "items": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+                "maxItems": 256,
+                "uniqueItems": true
+              },
+              "proposal_ids": {
+                "type": "array",
+                "items": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+                "maxItems": 1000,
+                "uniqueItems": true
+              },
+              "skip_reason": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+              "verification": {"$ref": "evidence-types.v1.json#/$defs/check-report"}
+            },
+            "required": ["id", "net", "source", "target", "status", "attempts", "receipt_ids", "proposal_ids"],
+            "additionalProperties": false
+          },
+          "maxItems": 256,
+          "minItems": 1
+        },
+        "reservations": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+                  "owner": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+                  "layers": {
+                    "type": "array",
+                    "items": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+                    "maxItems": 256,
+                    "minItems": 1,
+                    "uniqueItems": true
+                  },
+                  "rect": {"$ref": "common.json#/$defs/rect"},
+                  "expiry": {
+                    "type": "string",
+                    "const": "owner_verified_or_skipped",
+                    "default": "owner_verified_or_skipped"
+                  }
+                },
+                "required": ["id", "owner", "layers", "rect"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "id": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+                  "owner": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+                  "layers": {
+                    "type": "array",
+                    "items": {"type": "string", "minLength": 1, "maxLength": 160, "pattern": "\\S"},
+                    "maxItems": 256,
+                    "minItems": 1,
+                    "uniqueItems": true
+                  },
+                  "polygon": {
+                    "type": "array",
+                    "items": {"$ref": "common.json#/$defs/point"},
+                    "maxItems": 128,
+                    "minItems": 3
+                  },
+                  "expiry": {
+                    "type": "string",
+                    "const": "owner_verified_or_skipped",
+                    "default": "owner_verified_or_skipped"
+                  }
+                },
+                "required": ["id", "owner", "layers", "polygon"],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "maxItems": 256
+        },
+        "authorizations": {"$ref": "plan.v1.json#/properties/authorizations"},
+        "ripped_by": {"$ref": "plan.v1.json#/properties/ripped_by"},
+        "topology_suggestions": {"$ref": "plan.v1.json#/properties/topology_suggestions"},
+        "released_reservation_ids": {"$ref": "plan.v1.json#/properties/released_reservation_ids"}
+      },
+      "required": [
+        "schema",
+        "id",
+        "board_id",
+        "base_fingerprint",
+        "units",
+        "order",
+        "budgets",
+        "connections",
+        "reservations",
+        "authorizations",
+        "ripped_by",
+        "topology_suggestions",
+        "released_reservation_ids"
+      ],
+      "additionalProperties": false
+    },
+    "native-plan": {
+      "type": "object",
+      "properties": {
+        "operation_id": {"$ref": "native-plan.v1.json#/properties/operation_id"},
+        "backend": {"$ref": "native-plan.v1.json#/properties/backend"},
+        "board_path": {"$ref": "native-plan.v1.json#/properties/board_path"},
+        "base_fingerprint": {"$ref": "native-plan.v1.json#/properties/base_fingerprint"},
+        "constraint_fingerprint": {"$ref": "native-plan.v1.json#/properties/constraint_fingerprint"},
+        "session_instance": {
+          "type": "object",
+          "properties": {
+            "pid": {"oneOf": [{"type": "integer"}, {"const": null}]},
+            "exe_path": {"oneOf": [{"type": "string"}, {"const": null}]},
+            "running": {"type": "boolean"},
+            "attached": {"type": "boolean"},
+            "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+            "ambiguous": {"type": "boolean"},
+            "reason": {"type": "string"},
+            "selected_by": {"oneOf": [{"type": "string"}, {"const": null}]},
+            "candidate_count": {"type": "integer"},
+            "candidate_pids": {"type": "array", "items": {"type": "integer"}}
+          },
+          "required": ["pid", "running"],
+          "additionalProperties": false
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {"const": "track"},
+                  "verb": {"const": "rows.create_rows"},
+                  "targets": {"type": "array", "items": {"type": "string"}},
+                  "arguments": {
+                    "type": "object",
+                    "properties": {
+                      "rows": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "net": {"type": "string"},
+                            "x1": {"type": "integer"},
+                            "x2": {"type": "integer"},
+                            "y1": {"type": "integer"},
+                            "y2": {"type": "integer"},
+                            "width": {"type": "integer"},
+                            "layer": {"type": "string"}
+                          },
+                          "required": ["net", "x1", "x2", "y1", "y2", "width", "layer"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "kind": {"const": "track"}
+                    },
+                    "required": ["rows", "kind"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["kind", "verb", "targets", "arguments"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {"const": "track"},
+                  "verb": {"const": "rows.write_rows"},
+                  "targets": {"type": "array", "items": {"type": "string"}},
+                  "arguments": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {"const": "track"},
+                      "rows": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {"type": "string"},
+                            "old": {
+                              "type": "object",
+                              "properties": {
+                                "net": {"type": "string"},
+                                "x1": {"type": "integer"},
+                                "x2": {"type": "integer"},
+                                "y1": {"type": "integer"},
+                                "y2": {"type": "integer"},
+                                "width": {"type": "integer"},
+                                "layer": {"type": "string"},
+                                "owner": {"type": "string"},
+                                "locked": {"type": "boolean"},
+                                "poured": {"type": "boolean"},
+                                "keepout": {"type": "boolean"}
+                              },
+                              "required": [
+                                "net",
+                                "x1",
+                                "x2",
+                                "y1",
+                                "y2",
+                                "width",
+                                "layer",
+                                "owner",
+                                "locked",
+                                "poured",
+                                "keepout"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "changes": {
+                              "type": "object",
+                              "properties": {
+                                "x1": {"type": "integer"},
+                                "x2": {"type": "integer"},
+                                "y1": {"type": "integer"},
+                                "y2": {"type": "integer"},
+                                "width": {"type": "integer"},
+                                "layer": {"type": "string"}
+                              },
+                              "required": [],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": ["id", "old", "changes"],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": ["kind", "rows"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["kind", "verb", "targets", "arguments"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {"const": "track"},
+                  "verb": {"const": "rows.delete_rows"},
+                  "targets": {"type": "array", "items": {"type": "string"}},
+                  "arguments": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {"const": "track"},
+                      "where": {
+                        "type": "object",
+                        "properties": {
+                          "id": {"type": "string"},
+                          "net": {"type": "string"},
+                          "x1": {"type": "integer"},
+                          "x2": {"type": "integer"},
+                          "y1": {"type": "integer"},
+                          "y2": {"type": "integer"},
+                          "width": {"type": "integer"},
+                          "layer": {"type": "string"},
+                          "owner": {"type": "string"},
+                          "locked": {"type": "boolean"},
+                          "poured": {"type": "boolean"},
+                          "keepout": {"type": "boolean"}
+                        },
+                        "required": [
+                          "id",
+                          "net",
+                          "x1",
+                          "x2",
+                          "y1",
+                          "y2",
+                          "width",
+                          "layer",
+                          "owner",
+                          "locked",
+                          "poured",
+                          "keepout"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": ["kind", "where"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["kind", "verb", "targets", "arguments"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {"const": "arc"},
+                  "verb": {"const": "rows.create_rows"},
+                  "targets": {"type": "array", "items": {"type": "string"}},
+                  "arguments": {
+                    "type": "object",
+                    "properties": {
+                      "rows": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "net": {"type": "string"},
+                            "cx": {"type": "integer"},
+                            "cy": {"type": "integer"},
+                            "radius": {"type": "integer"},
+                            "width": {"type": "integer"},
+                            "start_angle": {"type": "integer"},
+                            "end_angle": {"type": "integer"},
+                            "layer": {"type": "string"}
+                          },
+                          "required": ["net", "cx", "cy", "radius", "width", "start_angle", "end_angle", "layer"],
+                          "additionalProperties": false
+                        }
+                      },
+                      "kind": {"const": "arc"}
+                    },
+                    "required": ["rows", "kind"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["kind", "verb", "targets", "arguments"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {"const": "arc"},
+                  "verb": {"const": "rows.write_rows"},
+                  "targets": {"type": "array", "items": {"type": "string"}},
+                  "arguments": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {"const": "arc"},
+                      "rows": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "id": {"type": "string"},
+                            "old": {
+                              "type": "object",
+                              "properties": {
+                                "net": {"type": "string"},
+                                "cx": {"type": "integer"},
+                                "cy": {"type": "integer"},
+                                "radius": {"type": "integer"},
+                                "width": {"type": "integer"},
+                                "start_angle": {"type": "integer"},
+                                "end_angle": {"type": "integer"},
+                                "layer": {"type": "string"},
+                                "owner": {"type": "string"},
+                                "locked": {"type": "boolean"},
+                                "poured": {"type": "boolean"},
+                                "keepout": {"type": "boolean"}
+                              },
+                              "required": [
+                                "net",
+                                "cx",
+                                "cy",
+                                "radius",
+                                "width",
+                                "start_angle",
+                                "end_angle",
+                                "layer",
+                                "owner",
+                                "locked",
+                                "poured",
+                                "keepout"
+                              ],
+                              "additionalProperties": false
+                            },
+                            "changes": {
+                              "type": "object",
+                              "properties": {
+                                "cx": {"type": "integer"},
+                                "cy": {"type": "integer"},
+                                "radius": {"type": "integer"},
+                                "width": {"type": "integer"},
+                                "start_angle": {"type": "integer"},
+                                "end_angle": {"type": "integer"},
+                                "layer": {"type": "string"}
+                              },
+                              "required": [],
+                              "additionalProperties": false
+                            }
+                          },
+                          "required": ["id", "old", "changes"],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": ["kind", "rows"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["kind", "verb", "targets", "arguments"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {"const": "arc"},
+                  "verb": {"const": "rows.delete_rows"},
+                  "targets": {"type": "array", "items": {"type": "string"}},
+                  "arguments": {
+                    "type": "object",
+                    "properties": {
+                      "kind": {"const": "arc"},
+                      "where": {
+                        "type": "object",
+                        "properties": {
+                          "id": {"type": "string"},
+                          "net": {"type": "string"},
+                          "cx": {"type": "integer"},
+                          "cy": {"type": "integer"},
+                          "radius": {"type": "integer"},
+                          "width": {"type": "integer"},
+                          "start_angle": {"type": "integer"},
+                          "end_angle": {"type": "integer"},
+                          "layer": {"type": "string"},
+                          "owner": {"type": "string"},
+                          "locked": {"type": "boolean"},
+                          "poured": {"type": "boolean"},
+                          "keepout": {"type": "boolean"}
+                        },
+                        "required": [
+                          "id",
+                          "net",
+                          "cx",
+                          "cy",
+                          "radius",
+                          "width",
+                          "start_angle",
+                          "end_angle",
+                          "layer",
+                          "owner",
+                          "locked",
+                          "poured",
+                          "keepout"
+                        ],
+                        "additionalProperties": false
+                      }
+                    },
+                    "required": ["kind", "where"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["kind", "verb", "targets", "arguments"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "kind": {"const": "via"},
+                  "verb": {"const": "pcb.place_vias"},
+                  "targets": {"type": "array", "items": {"type": "string"}},
+                  "arguments": {
+                    "type": "object",
+                    "properties": {
+                      "rows": {
+                        "type": "array",
+                        "items": {
+                          "type": "object",
+                          "properties": {
+                            "net": {"type": "string"},
+                            "x": {"type": "integer"},
+                            "y": {"type": "integer"},
+                            "size": {"type": "integer"},
+                            "hole_size": {"type": "integer"},
+                            "low_layer": {"type": "string"},
+                            "high_layer": {"type": "string"}
+                          },
+                          "required": ["net", "x", "y", "size", "hole_size", "low_layer", "high_layer"],
+                          "additionalProperties": false
+                        }
+                      }
+                    },
+                    "required": ["rows"],
+                    "additionalProperties": false
+                  }
+                },
+                "required": ["kind", "verb", "targets", "arguments"],
+                "additionalProperties": false
+              }
+            ]
+          }
+        },
+        "native_drc": {"$ref": "native-plan.v1.json#/properties/native_drc"}
+      },
+      "required": [
+        "operation_id",
+        "backend",
+        "board_path",
+        "base_fingerprint",
+        "constraint_fingerprint",
+        "session_instance",
+        "steps",
+        "native_drc"
+      ],
+      "additionalProperties": false
+    },
+    "probe-failure": {
+      "type": "object",
+      "properties": {
+        "code": {"oneOf": [{"type": "string"}, {"const": null}]},
+        "details": {
+          "type": "object",
+          "properties": {
+            "request_withdrawn": {"type": "boolean"},
+            "dialogs": {
+              "type": "object",
+              "properties": {"summary": {"type": "string"}},
+              "required": ["summary"],
+              "additionalProperties": false
+            },
+            "blocked_after_seconds": {"type": "number"},
+            "raised_by": {
+              "oneOf": [
+                {"const": null},
+                {
+                  "type": "object",
+                  "properties": {"session": {"type": "string"}, "command": {"type": "string"}, "yours": {"type": "boolean"}},
+                  "required": [],
+                  "additionalProperties": false
+                }
+              ]
+            }
+          },
+          "required": [],
+          "additionalProperties": false
+        }
+      },
+      "required": ["code", "details"],
+      "additionalProperties": false
+    }
+  },
+  "type": "object",
+  "properties": {
+    "schema": {"enum": ["eda-ai-agent.qualification.v1"]},
+    "payload": {
+      "type": "object",
+      "properties": {
+        "backend": {"enum": ["pinned_upstream", "contract_fake"]},
+        "board": {"type": "string"},
+        "cases": {
+          "type": "array",
+          "items": {
+            "enum": [
+              "B01",
+              "B02",
+              "B03",
+              "B04",
+              "B05",
+              "B06",
+              "B07",
+              "B08",
+              "B09",
+              "B10",
+              "B11",
+              "B12",
+              "B13",
+              "B14",
+              "B15",
+              "B16",
+              "B17",
+              "B18",
+              "B19",
+              "B20"
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 20,
+          "uniqueItems": true
+        },
+        "observations": {
+          "type": "array",
+          "items": {
+            "oneOf": [
+              {
+                "type": "object",
+                "properties": {
+                  "case": {"enum": ["B01", "B11"]},
+                  "data": {
+                    "oneOf": [
+                      {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+                      {
+                        "type": "object",
+                        "properties": {"failure": {"type": "string"}},
+                        "required": ["failure"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "code": {"type": "string"},
+                          "events": {
+                            "type": "array",
+                            "items": {"$ref": "qualification.v1.json#/$defs/probe-event"},
+                            "maxItems": 10
+                          }
+                        },
+                        "required": ["code", "events"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": ["case", "data"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "case": {"enum": ["B02"]},
+                  "data": {
+                    "oneOf": [
+                      {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+                      {
+                        "type": "object",
+                        "properties": {"failure": {"type": "string"}},
+                        "required": ["failure"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "raw": {"$ref": "evidence-types.v1.json#/$defs/raw-capture"},
+                          "reference": {
+                            "oneOf": [
+                              {"const": null},
+                              {
+                                "type": "object",
+                                "properties": {
+                                  "pad": {"type": "string"},
+                                  "at": {"type": "array", "items": {"type": "integer"}, "minItems": 2, "maxItems": 2},
+                                  "layers": {
+                                    "type": "array",
+                                    "items": {
+                                      "type": "object",
+                                      "properties": {
+                                        "id": {"type": "string"},
+                                        "name": {"type": "string"},
+                                        "order": {"type": "integer"}
+                                      },
+                                      "required": ["id", "name", "order"],
+                                      "additionalProperties": false
+                                    }
+                                  },
+                                  "units": {"$ref": "common.json#/$defs/units"}
+                                },
+                                "required": ["pad", "at", "layers", "units"],
+                                "additionalProperties": false
+                              }
+                            ]
+                          }
+                        },
+                        "required": ["raw", "reference"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": ["case", "data"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "case": {"enum": ["B03", "B04", "B05", "B07", "B08", "B12", "B20"]},
+                  "data": {
+                    "oneOf": [
+                      {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+                      {
+                        "type": "object",
+                        "properties": {"failure": {"type": "string"}},
+                        "required": ["failure"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "job": {"$ref": "qualification.v1.json#/$defs/native-job"},
+                          "evidence": {"$ref": "evidence.v1.json"}
+                        },
+                        "required": ["job", "evidence"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": ["case", "data"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "case": {"enum": ["B06", "B09"]},
+                  "data": {
+                    "oneOf": [
+                      {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+                      {
+                        "type": "object",
+                        "properties": {"failure": {"type": "string"}},
+                        "required": ["failure"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "raw": {"$ref": "evidence-types.v1.json#/$defs/raw-capture"},
+                          "patch": {"$ref": "qualification.v1.json#/$defs/patch"},
+                          "code": {"type": "string"}
+                        },
+                        "required": ["raw", "patch", "code"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": ["case", "data"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "case": {"enum": ["B14"]},
+                  "data": {
+                    "oneOf": [
+                      {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+                      {
+                        "type": "object",
+                        "properties": {"failure": {"type": "string"}},
+                        "required": ["failure"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "raw": {"$ref": "evidence-types.v1.json#/$defs/raw-capture"},
+                          "patch": {"$ref": "qualification.v1.json#/$defs/unsupported-patch"},
+                          "code": {"type": "string"}
+                        },
+                        "required": ["raw", "patch", "code"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": ["case", "data"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "case": {"enum": ["B10"]},
+                  "data": {
+                    "oneOf": [
+                      {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+                      {
+                        "type": "object",
+                        "properties": {"failure": {"type": "string"}},
+                        "required": ["failure"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "raw": {"$ref": "evidence-types.v1.json#/$defs/raw-capture"},
+                          "after": {"$ref": "evidence-types.v1.json#/$defs/raw-capture"},
+                          "patch": {"$ref": "qualification.v1.json#/$defs/patch"},
+                          "journal": {
+                            "type": "array",
+                            "items": {
+                              "oneOf": [
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "phase": {"enum": ["CHECKPOINT_REQUEST", "BASELINE_CHECKS", "RECONCILE", "APPLIED"]},
+                                    "sequence": {"type": "integer"},
+                                    "operation_id": {"type": "string"}
+                                  },
+                                  "required": ["phase", "sequence", "operation_id"],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "phase": {"enum": ["REQUEST"]},
+                                    "sequence": {"type": "integer"},
+                                    "operation_id": {"type": "string"},
+                                    "payload": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                                  },
+                                  "required": ["phase", "sequence", "operation_id", "payload"],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "phase": {"enum": ["PREPARED"]},
+                                    "sequence": {"type": "integer"},
+                                    "operation_id": {"type": "string"},
+                                    "checkpoint": {"type": "string"}
+                                  },
+                                  "required": ["phase", "sequence", "operation_id", "checkpoint"],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "phase": {"enum": ["STEP_PREPARED", "SENT"]},
+                                    "sequence": {"type": "integer"},
+                                    "operation_id": {"type": "string"},
+                                    "index": {"type": "integer"}
+                                  },
+                                  "required": ["phase", "sequence", "operation_id", "index"],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "phase": {"enum": ["READBACK_VERIFIED"]},
+                                    "sequence": {"type": "integer"},
+                                    "operation_id": {"type": "string"},
+                                    "board_digest": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                                  },
+                                  "required": ["phase", "sequence", "operation_id", "board_digest"],
+                                  "additionalProperties": false
+                                },
+                                {
+                                  "type": "object",
+                                  "properties": {
+                                    "phase": {"enum": ["OUTCOME"]},
+                                    "sequence": {"type": "integer"},
+                                    "operation_id": {"type": "string"},
+                                    "receipt_sha256": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+                                  },
+                                  "required": ["phase", "sequence", "operation_id", "receipt_sha256"],
+                                  "additionalProperties": false
+                                }
+                              ]
+                            }
+                          },
+                          "first": {"$ref": "qualification.v1.json#/$defs/receipt"},
+                          "retry": {"$ref": "qualification.v1.json#/$defs/receipt"},
+                          "recovered": {"$ref": "qualification.v1.json#/$defs/receipt"},
+                          "classification": {"oneOf": [{"const": null}, {"type": "string"}]}
+                        },
+                        "required": ["raw", "after", "patch", "journal", "first", "retry", "recovered", "classification"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": ["case", "data"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "case": {"enum": ["B13"]},
+                  "data": {
+                    "oneOf": [
+                      {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+                      {
+                        "type": "object",
+                        "properties": {"failure": {"type": "string"}},
+                        "required": ["failure"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "raw": {"$ref": "evidence-types.v1.json#/$defs/raw-capture"},
+                          "observation": {"$ref": "evidence-types.v1.json#/$defs/observation"},
+                          "receipt": {"$ref": "qualification.v1.json#/$defs/receipt"},
+                          "content": {"oneOf": [{"const": null}, {"type": "string"}]}
+                        },
+                        "required": ["raw", "observation", "receipt", "content"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": ["case", "data"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "case": {"enum": ["B19"]},
+                  "data": {
+                    "oneOf": [
+                      {"type": "object", "properties": {}, "required": [], "additionalProperties": false},
+                      {
+                        "type": "object",
+                        "properties": {"failure": {"type": "string"}},
+                        "required": ["failure"],
+                        "additionalProperties": false
+                      },
+                      {
+                        "type": "object",
+                        "properties": {
+                          "raw": {"$ref": "evidence-types.v1.json#/$defs/raw-capture"},
+                          "replies": {
+                            "type": "object",
+                            "properties": {
+                              "cli": {
+                                "type": "array",
+                                "items": {"$ref": "qualification.v1.json#/$defs/frontend-reply"},
+                                "minItems": 3,
+                                "maxItems": 3
+                              },
+                              "mcp": {
+                                "type": "array",
+                                "items": {"$ref": "qualification.v1.json#/$defs/frontend-reply"},
+                                "minItems": 3,
+                                "maxItems": 3
+                              }
+                            },
+                            "required": ["cli", "mcp"],
+                            "additionalProperties": false
+                          }
+                        },
+                        "required": ["raw", "replies"],
+                        "additionalProperties": false
+                      }
+                    ]
+                  }
+                },
+                "required": ["case", "data"],
+                "additionalProperties": false
+              },
+              {
+                "type": "object",
+                "properties": {
+                  "case": {"enum": ["B15", "B16", "B17", "B18"]},
+                  "data": {"type": "object", "properties": {}, "required": [], "additionalProperties": false}
+                },
+                "required": ["case", "data"],
+                "additionalProperties": false
+              }
+            ]
+          },
+          "minItems": 1,
+          "maxItems": 20
+        },
+        "report": {"$ref": "qualification.v1.json#/$defs/report"}
+      },
+      "required": ["backend", "board", "cases", "observations", "report"],
+      "additionalProperties": false
+    },
+    "sha256": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
+    "hmac_sha256": {"$ref": "evidence-types.v1.json#/$defs/sha256"}
+  },
+  "required": ["schema", "payload", "sha256"],
+  "additionalProperties": false
+}

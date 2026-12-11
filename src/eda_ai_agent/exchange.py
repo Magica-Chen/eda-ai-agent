@@ -8,12 +8,13 @@ from .jobs import (
     job_patch,
     key_bytes,
     make_job,
+    plan_options,
     seal,
     target_for,
     unseal,
     validate_job,
 )
-from .job_import import verify_evidence
+from .job_import import recompile_export, replay_evidence, verify_evidence
 from .model import validate_board
 from .storage import atomic_json, digest, exclusive, read_json
 
@@ -31,7 +32,17 @@ def register(service, job):
     return job
 
 
-def fixture_job(board, patch, after_sha256, key=None):
+def export_context(state, patch):
+    context = {}
+    if state.get("plans"):
+        context["plans"] = list(state["plans"].values())
+    record = state.get("plan_candidates", {}).get(patch["operation_id"], {})
+    if record.get("authorization_id"):
+        context["authorization_id"] = record["authorization_id"]
+    return context
+
+
+def fixture_job(board, patch, after_sha256, key=None, **context):
     require("backend" not in board, "BACKEND_MISMATCH", "Fixture job needs a fixture board")
     target = dict(
         board_id=board["board_id"],
@@ -41,7 +52,16 @@ def fixture_job(board, patch, after_sha256, key=None):
     )
     return seal(
         "job.v1",
-        make_job(patch["operation_id"], "fixture", target, patch, after_sha256, "none", fixture_board=board),
+        make_job(
+            patch["operation_id"],
+            "fixture",
+            target,
+            patch,
+            after_sha256,
+            "none",
+            fixture_board=board,
+            **context,
+        ),
         key,
     )
 
@@ -167,12 +187,6 @@ class ExchangeService:
             )
             options = self._inspection_options(state, patch)
             plan, after = compile_with_after(patch, capture, inspection=options)
-            context = {}
-            if state.get("plans"):
-                context["plans"] = list(state["plans"].values())
-            record = state.get("plan_candidates", {}).get(patch["operation_id"], {})
-            if record.get("authorization_id"):
-                context["authorization_id"] = record["authorization_id"]
             key = key_bytes(self.hmac_key)
             require(
                 key is not None or not self.require_hmac, "HMAC_REQUIRED", "Export requires an operator key"
@@ -187,12 +201,62 @@ class ExchangeService:
                     after_state(after),
                     durability,
                     native_plan=plan,
-                    **context,
+                    **export_context(state, patch),
                 ),
                 key,
             )
             validate_job(job, key)
             return {"ok": True, "job": register(self, job)}
+
+    def bundle_evidence_replay(self, evidence):
+        from .qualification import replay
+
+        key = key_bytes(self.hmac_key)
+        if evidence.get("schema") == "eda-ai-agent.qualification.v1":
+            return {"ok": True, "report": replay(evidence, key, self.require_hmac)}
+        e = unseal("evidence.v1", evidence, key, self.require_hmac)
+        path = exported_path(self, e["job_id"])
+        require(path.is_file(), "JOB_MISMATCH", "No matching local export")
+        job = read_json(path)
+        p = validate_job(job, key, self.require_hmac)
+        proof, checks = replay_evidence(job, e)
+        if proof and p["backend"] == "fixture":
+            self._replay_fixture(job, e)
+        if proof and p["backend"] != "fixture":
+            recompile_export(p, e["before"])
+        return {
+            "ok": True,
+            "report": dict(job_id=e["job_id"], status=e["status"], proof=proof, reporting=checks),
+        }
+
+    def _replay_fixture(self, job, e):
+        from .service import inspect_patch
+
+        p = job["payload"]
+        patch = job_patch(p)
+        receipt = e["steps"][2]["receipt"]
+        if "plan_ref" in patch and "plans" not in p:
+            # Legacy planned exports kept their grant only on A. Import recorded
+            # the exact verified transition before closing the connection.
+            state = self._state()
+            prior = state.get("imported_jobs", {}).get(e["job_id"])
+            if prior is not None:
+                transition = digest([job["sha256"], "verified", e["after"], receipt["checks"]])
+                require(
+                    prior in (transition, digest(e["steps"])),
+                    "INVALID_EVIDENCE",
+                    "Imported fixture transition differs",
+                )
+                return
+            options = self._inspection_options(dict(state, board=e["before"]), patch)
+        else:
+            options = plan_options(self, e["before"], p)
+        board, checks = inspect_patch(e["before"], patch, **options)
+        require(
+            board == e["after"] and checks == receipt["checks"],
+            "INVALID_EVIDENCE",
+            "Fixture replay differs",
+        )
 
     def bundle_evidence_import(self, evidence):
         key = key_bytes(self.hmac_key)

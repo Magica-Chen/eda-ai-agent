@@ -417,6 +417,7 @@ class FakeDocumentFiles(DocumentFiles):
 
     def __init__(self, peer):
         self.peer = peer
+        self.fault_plan = None
         self.report_html = None
         self.report_revision = 0
         self.context = {}
@@ -444,6 +445,8 @@ class FakeDocumentFiles(DocumentFiles):
 
     def store(self, path, image):
         key = ntpath.normcase(path)
+        if key in self.destinations and self.fault_plan:
+            self.fault_plan.checkpoint_write()
         self.peer.disk[key] = deepcopy(image["rows"])
         self.context[key] = deepcopy({k: image[k] for k in ("sections", "probes")})
         self.age[key] = self.file_age_tick() * 2

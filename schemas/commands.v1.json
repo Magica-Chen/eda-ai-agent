@@ -2,6 +2,59 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://eda-ai-agent.invalid/schemas/commands.v1.json",
   "$defs": {
+    "evidence-replay.v1": {
+      "type": "object",
+      "properties": {"evidence": {"$ref": "replayable-evidence.v1.json"}},
+      "required": ["evidence"],
+      "additionalProperties": false
+    },
+    "evidence-replay-result.v1": {
+      "type": "object",
+      "properties": {
+        "ok": {"enum": [true]},
+        "report": {
+          "oneOf": [
+            {"$ref": "qualification.v1.json#/$defs/report"},
+            {
+              "type": "object",
+              "properties": {
+                "job_id": {"type": "string"},
+                "status": {"type": "string"},
+                "proof": {"oneOf": [{"type": "null"}, {"enum": ["applied", "verified"]}]},
+                "reporting": {
+                  "type": "object",
+                  "properties": {
+                    "native_write": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+                    "native_readback": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+                    "target_connectivity": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+                    "protected_geometry": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+                    "native_drc": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+                    "required_rule_coverage": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+                    "save_reload": {"enum": ["PASS", "FAIL", "UNKNOWN", "NOT_RUN"]},
+                    "release_acceptance": {"enum": ["BLOCKED", "INCOMPLETE"]}
+                  },
+                  "required": [
+                    "native_write",
+                    "native_readback",
+                    "target_connectivity",
+                    "protected_geometry",
+                    "native_drc",
+                    "required_rule_coverage",
+                    "save_reload",
+                    "release_acceptance"
+                  ],
+                  "additionalProperties": false
+                }
+              },
+              "required": ["job_id", "status", "proof", "reporting"],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": ["ok", "report"],
+      "additionalProperties": false
+    },
     "native-export.v1": {
       "type": "object",
       "properties": {

@@ -77,10 +77,13 @@ def test_protected_copper_not_deleted_in_search(board, task):
 
 
 @pytest.mark.parametrize("constraint", [["diff_pair"], ["length_matching"], ["return_path"]])
-def test_unsupported_signal_intent_refused(board, task, constraint):
+def test_unsupported_signal_intent_refused(board, task, constraint, tmp_path):
+    from eda_ai_agent.service import Service
     board["constraints"]["rules"].append({**board["constraints"]["rules"][0], "name":"electrical",
                                          "kind":constraint[0], "values":{}, "nets":["SIGNAL"]})
-    with pytest.raises(EdaError) as e: propose(board, task)
+    svc = Service(tmp_path)
+    svc.init(board)
+    with pytest.raises(EdaError) as e: svc.propose(task)
     assert e.value.code == "UNSUPPORTED_CONSTRAINT"
 
 

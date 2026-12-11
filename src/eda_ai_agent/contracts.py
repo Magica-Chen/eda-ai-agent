@@ -11,6 +11,7 @@ from fractions import Fraction
 from functools import cache
 from importlib.resources import files
 from pathlib import Path
+from urllib.parse import quote
 
 from .storage import strict_loads
 from .errors import EdaError, require
@@ -67,7 +68,8 @@ def _bundled_tool_schema(name):
             key = ref.replace(".json#/$defs/", ".").removesuffix(".json")
             if key not in definitions:
                 definitions[key] = bundle(resolve_ref(ref))
-            return {"$ref": "#/$defs/" + key}
+            pointer = key.replace("~", "~0").replace("/", "~1")
+            return {"$ref": "#/$defs/" + quote(pointer, safe="")}
         return {k: bundle(v) for k, v in node.items() if k not in ("$id", "$schema")}
 
     result = bundle(schema(name))

@@ -1,0 +1,408 @@
+{
+  "board": "examples/board.json",
+  "task": "examples/task.json",
+  "budgets": {
+    "max_expansions": 50000,
+    "max_open_set": 100000,
+    "max_corridor_cells": 250000
+  },
+  "cases": [
+    {
+      "id": "ordinary-signal",
+      "procedure": "route",
+      "expected": {
+        "outcome": "solved"
+      }
+    },
+    {
+      "id": "narrow-corridor",
+      "procedure": "route",
+      "expected": {
+        "outcome": "solved"
+      },
+      "changes": {
+        "board.keepouts": [
+          {
+            "id": "upper",
+            "rect": [
+              3000,
+              4450,
+              9000,
+              7800
+            ],
+            "layers": [
+              "Top",
+              "Bottom"
+            ],
+            "restrictions": [
+              "track",
+              "arc",
+              "via",
+              "copper",
+              "smd_pad",
+              "th_pad"
+            ]
+          },
+          {
+            "id": "lower",
+            "rect": [
+              3000,
+              200,
+              9000,
+              3550
+            ],
+            "layers": [
+              "Top",
+              "Bottom"
+            ],
+            "restrictions": [
+              "track",
+              "arc",
+              "via",
+              "copper",
+              "smd_pad",
+              "th_pad"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "competing-nets",
+      "procedure": "route",
+      "expected": {
+        "outcome": "refused",
+        "code": "NO_PATH_IN_SEARCH_GRAPH"
+      },
+      "changes": {
+        "board.keepouts": [],
+        "board.pads": [
+          {
+            "id": "U1.1",
+            "net": "SIGNAL",
+            "at": [
+              1000,
+              4000
+            ],
+            "layers": [
+              "Top"
+            ],
+            "shape": "round",
+            "size_x": 600,
+            "size_y": 600,
+            "rotation": 0
+          },
+          {
+            "id": "J1.1",
+            "net": "SIGNAL",
+            "at": [
+              11000,
+              4000
+            ],
+            "layers": [
+              "Top"
+            ],
+            "shape": "round",
+            "size_x": 600,
+            "size_y": 600,
+            "rotation": 0
+          },
+          {
+            "id": "N1.1",
+            "net": "NEIGHBOUR",
+            "at": [
+              6000,
+              1000
+            ],
+            "layers": [
+              "Top"
+            ],
+            "shape": "round",
+            "size_x": 600,
+            "size_y": 600,
+            "rotation": 0
+          },
+          {
+            "id": "N2.1",
+            "net": "NEIGHBOUR",
+            "at": [
+              6000,
+              7000
+            ],
+            "layers": [
+              "Top"
+            ],
+            "shape": "round",
+            "size_x": 600,
+            "size_y": 600,
+            "rotation": 0
+          }
+        ]
+      },
+      "next_task": {
+        "task_id": "competing-crossing",
+        "net": "NEIGHBOUR",
+        "source": "N1.1",
+        "target": "N2.1",
+        "decision_summary": "Connect the crossing net while preserving the first route."
+      }
+    },
+    {
+      "id": "rotated-offgrid",
+      "procedure": "route",
+      "expected": {
+        "outcome": "solved"
+      },
+      "changes": {
+        "board.pads.0.at": [
+          1040,
+          4093
+        ],
+        "board.pads.0.shape": "rect",
+        "board.pads.0.size_x": 700,
+        "board.pads.0.rotation": 30
+      }
+    },
+    {
+      "id": "same-net-overlap",
+      "procedure": "overlap",
+      "expected": {
+        "outcome": "refused",
+        "code": "OVERLAPPING_COPPER"
+      },
+      "changes": {
+        "board.keepouts": []
+      }
+    },
+    {
+      "id": "hidden-layer-via",
+      "procedure": "route",
+      "expected": {
+        "outcome": "refused",
+        "code": "NO_PATH_IN_SEARCH_GRAPH"
+      },
+      "changes": {
+        "board.layers": [
+          {
+            "id": "Top",
+            "name": "Top",
+            "kind": "signal",
+            "order": 0
+          },
+          {
+            "id": "Inner",
+            "name": "Inner signal",
+            "kind": "signal",
+            "order": 1
+          },
+          {
+            "id": "Bottom",
+            "name": "Bottom",
+            "kind": "signal",
+            "order": 2
+          }
+        ],
+        "board.pads.1.layers": [
+          "Bottom"
+        ],
+        "board.keepouts": [
+          {
+            "id": "inner-only",
+            "rect": [
+              0,
+              0,
+              12000,
+              8000
+            ],
+            "layers": [
+              "Inner"
+            ],
+            "restrictions": [
+              "track",
+              "arc",
+              "via",
+              "copper",
+              "smd_pad",
+              "th_pad"
+            ]
+          }
+        ],
+        "task.route_layers": [
+          "Top",
+          "Bottom"
+        ],
+        "task.via_spans": [
+          [
+            "Top",
+            "Bottom"
+          ]
+        ],
+        "task.grid": 1000,
+        "task.max_vias": 1,
+        "task.via_diameter": 600,
+        "task.via_drill": 300
+      }
+    },
+    {
+      "id": "unsupported-impedance",
+      "procedure": "route",
+      "expected": {
+        "outcome": "unsupported",
+        "code": "UNSUPPORTED_CONSTRAINT"
+      },
+      "changes": {
+        "board.constraints.rules": [
+          {
+            "name": "clearance",
+            "kind": "clearance",
+            "values": {
+              "clearance": 200
+            },
+            "priority": 0,
+            "enabled": true,
+            "scope1": "All",
+            "scope2": "All",
+            "mandatory": true,
+            "origin": "project_hard",
+            "source_revision": "aa2c1e6b3cd8cf96062c4327bc5dd944f5cb74bf6c2fb02c50dbb39ebb74fdeb"
+          },
+          {
+            "name": "width",
+            "kind": "width",
+            "values": {
+              "min": 200
+            },
+            "priority": 1,
+            "enabled": true,
+            "scope1": "All",
+            "scope2": "All",
+            "mandatory": true,
+            "origin": "project_hard",
+            "source_revision": "aa2c1e6b3cd8cf96062c4327bc5dd944f5cb74bf6c2fb02c50dbb39ebb74fdeb"
+          },
+          {
+            "name": "edge_clearance",
+            "kind": "edge_clearance",
+            "values": {
+              "clearance": 250
+            },
+            "priority": 2,
+            "enabled": true,
+            "scope1": "All",
+            "scope2": "All",
+            "mandatory": true,
+            "origin": "project_hard",
+            "source_revision": "aa2c1e6b3cd8cf96062c4327bc5dd944f5cb74bf6c2fb02c50dbb39ebb74fdeb"
+          },
+          {
+            "name": "impedance",
+            "kind": "impedance",
+            "values": {},
+            "priority": 0,
+            "enabled": true,
+            "scope1": "All",
+            "scope2": "All",
+            "mandatory": true,
+            "origin": "project_hard",
+            "source_revision": "aa2c1e6b3cd8cf96062c4327bc5dd944f5cb74bf6c2fb02c50dbb39ebb74fdeb"
+          }
+        ]
+      }
+    },
+    {
+      "id": "layer-name-unit",
+      "procedure": "native",
+      "expected": {
+        "outcome": "solved"
+      }
+    },
+    {
+      "id": "stale-snapshot",
+      "procedure": "native",
+      "expected": {
+        "outcome": "refused",
+        "code": "STALE_SNAPSHOT",
+        "observed_tracks": 0
+      }
+    },
+    {
+      "id": "wrong-document",
+      "procedure": "native",
+      "expected": {
+        "outcome": "refused",
+        "code": "WRONG_DOCUMENT"
+      }
+    },
+    {
+      "id": "modal-dialog",
+      "procedure": "native",
+      "expected": {
+        "outcome": "refused",
+        "code": "NATIVE_NOT_SENT",
+        "observed_tracks": 0
+      }
+    },
+    {
+      "id": "timeout",
+      "procedure": "native",
+      "expected": {
+        "outcome": "refused",
+        "code": "NATIVE_NOT_SENT",
+        "observed_tracks": 0
+      }
+    },
+    {
+      "id": "lost-response",
+      "procedure": "native",
+      "expected": {
+        "outcome": "in-doubt",
+        "code": "IN_DOUBT",
+        "observed_tracks": 1
+      }
+    },
+    {
+      "id": "partial-batch",
+      "procedure": "native",
+      "expected": {
+        "outcome": "in-doubt",
+        "code": "NATIVE_PARTIAL",
+        "observed_tracks": 1
+      }
+    },
+    {
+      "id": "human-edit",
+      "procedure": "native",
+      "expected": {
+        "outcome": "refused",
+        "code": "STALE_SNAPSHOT",
+        "observed_tracks": 1
+      }
+    },
+    {
+      "id": "lock-race",
+      "procedure": "native",
+      "expected": {
+        "outcome": "refused",
+        "code": "DOCUMENT_BUSY"
+      }
+    },
+    {
+      "id": "checkpoint-full",
+      "procedure": "native",
+      "expected": {
+        "outcome": "in-doubt",
+        "code": "IN_DOUBT",
+        "observed_tracks": 0
+      }
+    },
+    {
+      "id": "journal-fsync",
+      "procedure": "native",
+      "expected": {
+        "outcome": "in-doubt",
+        "code": "JOURNAL_IO_FAILURE",
+        "observed_tracks": 0
+      }
+    }
+  ]
+}

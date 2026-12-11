@@ -819,7 +819,8 @@ def test_every_durable_evidence_leaf_preserves_verified_transition(
             svc.file.write_bytes(original)
 
 
-def test_evidence_schema_closes_every_object():
+@pytest.mark.parametrize("name", ["evidence.v1", "qualification.v1"])
+def test_evidence_schema_closes_every_object(name):
     from eda_ai_agent.contracts import resolve_ref, schema
 
     visited = set()
@@ -837,7 +838,7 @@ def test_evidence_schema_closes_every_object():
             for field in node.values():
                 check(field)
 
-    check(schema("evidence.v1"))
+    check(schema(name))
 
 
 @pytest.mark.parametrize(

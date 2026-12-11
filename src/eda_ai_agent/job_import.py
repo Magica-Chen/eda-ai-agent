@@ -13,6 +13,21 @@ from .jobs import UPSTREAM, after_state, job_patch, match_capture, op_id, target
 from .storage import digest
 
 
+def recompile_export(payload, before):
+    """Check the recorded native plan against the exported scope, without a live workspace."""
+    from .altium.native_edits import compile_with_after
+    from .jobs import plan_options
+    from .service import Service
+
+    options = plan_options(Service("."), before["board"], payload)
+    plan, after = compile_with_after(job_patch(payload), before, inspection=options)
+    bound(
+        plan == payload["steps"][1]["payload"]["expected_plan"]
+        and after_state(after) == payload["expected_after_sha256"],
+        "Exported compilation differs",
+    )
+
+
 def verify_evidence(job, e):
     # Native verification details originate outside this process. Malformed
     # nested observations must fail before any workspace state is changed.
@@ -62,22 +77,7 @@ def _verify_evidence(job, e):
             )
         if "checks" in row:
             validate_check_report(row["checks"])
-    reports = {}
-    for report in e["reports"]:
-        sha = report["sha256"]
-        bound(sha not in reports, "Duplicate report")
-        reports[sha] = None
-        if "content_base64" in report:
-            try:
-                data = base64.b64decode(report["content_base64"], validate=True)
-            except (ValueError, binascii.Error) as exc:
-                raise EdaError("INTEGRITY_FAILURE", "Invalid report encoding") from exc
-            require(
-                hashlib.sha256(data).hexdigest() == report["sha256"],
-                "INTEGRITY_FAILURE",
-                "Report bytes differ",
-            )
-            reports[sha] = data
+    reports = archived_reports(e)
     verify_journal(p, e)
     if e["redacted"]:
         return
@@ -141,6 +141,119 @@ def _verify_evidence(job, e):
         )
         return "verified"
     return verify_native_evidence(p, e, reports, readback_only)
+
+
+def archived_reports(e):
+    reports = {}
+    for report in e["reports"]:
+        sha = report["sha256"]
+        bound(sha not in reports, "Duplicate report")
+        reports[sha] = None
+        if "content_base64" in report:
+            try:
+                data = base64.b64decode(report["content_base64"], validate=True)
+            except (ValueError, binascii.Error) as exc:
+                raise EdaError("INTEGRITY_FAILURE", "Invalid report encoding") from exc
+            require(
+                hashlib.sha256(data).hexdigest() == report["sha256"],
+                "INTEGRITY_FAILURE",
+                "Report bytes differ",
+            )
+            reports[sha] = data
+    return reports
+
+
+def replay_evidence(job, e):
+    level = verify_evidence(job, e)
+    if level:
+        return level, reporting(e["backend"], e["steps"])
+    fields = reporting(e["backend"], [])
+    if e["redacted"] or e["backend"] == "fixture":
+        return None, fields
+    try:
+        for row in e["steps"]:
+            receipt = row.get("receipt", {})
+            source = row.get("checks", receipt.get("checks", {}))
+            observed = {c["name"]: c["status"] for c in source.get("checks", []) if c["name"] in fields}
+            failed = {name for name, status in observed.items() if status == "FAIL"}
+            if failed:
+                failed &= stopped_failures(job["payload"], e, row)
+            for name, status in observed.items():
+                if fields[name] != "FAIL" and status != "NOT_RUN":
+                    fields[name] = "FAIL" if name in failed else "UNKNOWN"
+    except (KeyError, ValueError, IndexError, TypeError, AttributeError, StopIteration) as exc:
+        raise EdaError("INVALID_EVIDENCE", "Malformed stopped-job observations") from exc
+    return None, fields
+
+
+def stopped_failures(p, e, row):
+    """Recompute a negative diagnosis. A stopped step cannot establish a pass."""
+    from .altium.verification import absolute_checks, proof, report
+
+    if "after" not in e:
+        return set()
+    cap = replay_capture(e["after"]["raw_geometry"])
+    bound(cap == e["after"], "Stopped capture differs from its source")
+    action = row["action"]
+    if "checks" in row:
+        # The job can supersede an A06 receipt after a failed postcondition.
+        # Without a reproducible mismatch, the diagnosis remains unknown.
+        if action not in ("capture", "compile") and after_state(cap["board"]) != p["expected_after_sha256"]:
+            return {"save_reload" if action == "reopen" else "native_readback"}
+        return set()
+
+    run = row.get("verification", {})
+    if not run:
+        return set()
+    receipt = row["receipt"]
+    events = [ev for ev in e["journal"] if ev.get("operation_id") == receipt["operation_id"]]
+    outcome = one(events, "OUTCOME")
+    bound(
+        outcome.get("receipt_sha256") == digest(receipt)
+        and outcome.get("verification_sha256") == digest(run),
+        "Stopped verification differs from its native outcome",
+    )
+    reports = archived_reports(e)
+    if action == "drc":
+        from .altium.abi import same_path
+
+        request = one(events, "REQUEST")
+        bound(
+            cap["backend"] == e["backend"]
+            and same_path(cap["board_path"], p["target"]["path_hint"])
+            and request["payload"]
+            == receipt["payload_fingerprint"]
+            == digest(dict(action="drc", ack_board=cap["board_path"])),
+            "Stopped DRC names another board or request",
+        )
+        drc = verify_run(run, cap, reports)
+        checks = absolute_checks(drc)
+    elif action in ("apply_patch", "verify") and "post" in run:
+        before = replay_capture(e["before"]["raw_geometry"])
+        bound(before == e["before"], "Stopped baseline differs from its source")
+        patch = job_patch(p)
+        match_capture(p["target"], before, e["backend"])
+        plan = p["steps"][1]["payload"]["expected_plan"]
+        entries = [ev for ev in e["journal"] if ev.get("operation_id") == patch["operation_id"]]
+        readback = one(entries, "READBACK_VERIFIED")
+        for phase, capture in (("baseline", before), ("post", cap)):
+            drc = verify_run(run[phase], capture, reports)
+            verify_walks(capture, patch, run[phase]["connectivity"], stable=run[phase]["stable"])
+        writes = [ev["entry"] for ev in entries if ev["phase"] == "STEP_VERIFIED"]
+        checks, _ = proof(
+            run["baseline"],
+            run["post"],
+            patch,
+            before,
+            cap,
+            plan,
+            {"steps": writes},
+            readback["board_digest"],
+        )
+    else:
+        return set()
+    bound(receipt["checks"] == report(cap, drc, **checks), "Stopped diagnosis differs from observations")
+    return {name for name, status in checks.items() if status == "FAIL"}
 
 
 def bound(condition, message):
