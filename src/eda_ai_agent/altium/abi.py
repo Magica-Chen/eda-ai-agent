@@ -135,9 +135,12 @@ def batch(rows):
 def create_rows(path, kind, rows):
     valid(kind in ("track", "arc"), "Only tracks and arcs support row creation")
     encoded = []
-    for i, row in enumerate(batch(rows), 1):
+    records = batch(rows)
+    # RowsCore.pas:941,1066-1072 sorts string IDs before RowsCreate.pas:1888-1948 emits addresses.
+    width = len(str(len(records)))
+    for i, row in enumerate(records, 1):
         valid(row.keys() == {*GEOMETRY[kind], "layer", "net"}, "Incomplete or unknown creation fields")
-        encoded.append(predicate(kind, {"id": str(i), **row}))
+        encoded.append(predicate(kind, {"id": f"{i:0{width}d}", **row}))
     return {**row_params(kind), "rows": "~~".join(encoded)}
 
 
@@ -368,7 +371,7 @@ _VERBS = [
     ),
     entry(
         "rows.write_rows",
-        "written failed results",
+        "rows written failed results",
         write_rows,
         effect="write",
         units="coord",

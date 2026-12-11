@@ -23,4 +23,5 @@ Run the CLI with the workspace selected by the operator. File flags read JSON lo
 | `native preview --request FILE` | `eda_native_preview` | partial |
 | `native apply --request FILE` | `eda_native_apply` | planned |
 | `native drc` | `eda_native_drc` | planned |
-| `edit native_patch --patch FILE` | `eda_edit_native_patch` | planned |
+| `edit native_compile --patch FILE --capture FILE [--out FILE]` | `eda_edit_native_compile` | partial |
+| `edit native_patch --patch FILE --capture FILE` | `eda_edit_native_patch` | partial |

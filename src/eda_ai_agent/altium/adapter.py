@@ -129,8 +129,8 @@ class AltiumAdapter:
         self._path = board_path(path)
         self._session = None
 
-    async def session_info(self):
-        if self._session is None:
+    async def session_info(self, *, refresh=False):
+        if refresh or self._session is None:
             ping = await self._dispatch("application.ping")
             p = ping.fields
             response(p["pong"], "Host did not acknowledge ping")

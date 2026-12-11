@@ -152,6 +152,15 @@ def add_text(board, rows):
         )
 
 
+def addressed_rows(raw, kind, address):
+    return [
+        dict(zip(page["fields"], values))
+        for page in raw["rows"][kind]
+        for values in page["rows"]
+        if values[page["fields"].index("id")] == address
+    ]
+
+
 def row_key(kind, row):
     if kind == "via":
         # RowsPadVia.pas:241-249 reports the top-layer size even for a buried via.

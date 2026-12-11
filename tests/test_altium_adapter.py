@@ -702,3 +702,96 @@ def test_upstream_namespace_package_without_file_refused(tmp_path, monkeypatch):
     with pytest.raises(EdaError) as exc:
         PinnedUpstreamTransport(tmp_path)
     assert exc.value.code == "UPSTREAM_VERSION_MISMATCH" and bridge.sys.path == []
+
+
+@pytest.mark.parametrize("kind,geometry", [("track", TRACK), ("arc", ARC)])
+def test_native_create_uses_lexical_wire_ids(pair, kind, geometry):
+    _, peer = pair
+    create = ABI["rows.create_rows"]
+    widths = [40002, 40010, 40001]
+    p = create.build(PATH, kind=kind, rows=[dict(geometry, width=w) for w in widths])
+    # Exercise the raw peer with legacy unpadded labels, in unsorted input order.
+    labels = ["2", "10", "1"]
+    p["rows"] = "~~".join(
+        "id=" + label + "`" + line.split("`", 1)[1] for label, line in zip(labels, p["rows"].split("~~"))
+    )
+    reply = run(peer._exchange(create, {**p, "target_document": PATH}))
+    assert [peer.rows[kind][address]["width"] for address in reply.data["ids"]] == [40001, 40010, 40002]
+
+
+@pytest.mark.parametrize(
+    "kind,geometry,field", [("track", TRACK, "width"), ("arc", ARC, "width"), ("via", VIA, "hole")]
+)
+def test_native_reads_and_write_results_follow_board_iterator(pair, kind, geometry, field):
+    a, f = pair
+    f._next_address = 8
+    if kind == "via":
+        run(a.place_vias([dict(geometry, x=i) for i in range(3)]))
+    else:
+        create = a.create_tracks if kind == "track" else a.create_arcs
+        run(create([dict(geometry, width=40001 + i) for i in range(3)]))
+    # Deliberately choose three different orders for the board, request and sorted address list.
+    order = ["11", "9", "10"]
+    table = f.rows[kind]
+    f.rows[kind] = {address: table[address] for address in order}
+    first = run(a.read_rows(kind, limit=2)).fields
+    last = run(a.read_rows(kind, offset=2, limit=2)).fields
+    assert first["more"] and not last["more"]
+    assert [r["id"] for r in first["rows"] + last["rows"]] == order
+    changes = [dict(id=i, old={"net": "A"}, changes={field: 15000 + int(i)}) for i in reversed(order)]
+    out = run(a.write_rows(kind, changes)).raw
+    assert [(r["id"], r[field]) for r in out["results"]] == [(i, 15000 + int(i)) for i in order]
+
+
+@pytest.mark.parametrize("kind,geometry", [("track", TRACK), ("arc", ARC)])
+def test_delete_walk_recounts_partial_matches_without_id_list(pair, kind, geometry):
+    a, f = pair
+    create = a.create_tracks if kind == "track" else a.create_arcs
+    first, second = run(create([geometry, geometry])).fields["ids"]
+    # Inject repeated observed addresses to exercise the all-matches path.
+    table = f.rows[kind]
+    table[second]["id"] = first
+    f.rows[kind] = {second: table[second], first: table[first]}
+    f.fail_next("rows.delete_rows", "partial")
+    r = run(a.delete_rows(kind, dict(id=first, net="A", locked=False))).raw
+    assert (r["route"], r["matched"], r["removed"], r["left"]) == ("board", 2, 1, 1)
+    assert list(f.rows[kind]) == [first] and "ids" not in r
+
+
+@pytest.mark.parametrize("kind,geometry", [("track", TRACK), ("arc", ARC)])
+@pytest.mark.parametrize("fault,code", [("poured", "ROWS_REFUSED"), ("layer", "BAD_VALUE")])
+def test_rows_write_validates_whole_scope_and_layers_before_edit(pair, kind, geometry, fault, code):
+    a, f = pair
+    create = a.create_tracks if kind == "track" else a.create_arcs
+    first, second = run(create([geometry, geometry])).fields["ids"]
+    f.rows[kind][second]["poured"] = fault == "poured"
+    changes = {"layer": "unknown-copper-layer"} if fault == "layer" else {"width": 60000}
+    batch = [
+        dict(id=first, old={"net": "A"}, changes={"width": 50000}),
+        dict(id=second, old={"net": "A"}, changes=changes),
+    ]
+    serial = f.serial
+    with pytest.raises(EdaError) as e:
+        run(a.write_rows(kind, batch))
+    assert e.value.details["upstream_code"] == code and f.serial == serial
+    assert [r["width"] for r in f.rows[kind].values()] == [geometry["width"]] * 2
+
+
+def test_rows_write_resolves_renamed_layer(pair):
+    a, f = pair
+    f.sections["board"]["layers"][-1]["name"] = "L2 signal"
+    (address,) = run(a.create_tracks([TRACK])).fields["ids"]
+    run(a.write_rows("track", [dict(id=address, old={"layer": "Top Layer"}, changes={"layer": "l2SIGNAL"})]))
+    (row,) = run(a.read_rows("track")).fields["rows"]
+    assert (row["layer"], row["layer_name"]) == ("BottomLayer", "L2 signal")
+
+
+def test_native_via_encoder_rounds_decimal_mils_before_placement(pair):
+    from eda_ai_agent.altium.fake_encoders import place_vias
+
+    _, peer = pair
+    # Probe the Pascal conversion independently of the ABI's four-place wire grammar.
+    ack = place_vias(peer, "0.00025,-0.00035,2.00016,0.80006,TopLayer,BottomLayer,A", None)
+    (via,) = peer.rows["via"].values()
+    assert ack["placed"] == 1
+    assert (via["x"], via["y"], via["size"], via["hole"]) == (2, -4, 20002, 8001)

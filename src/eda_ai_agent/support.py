@@ -26,7 +26,7 @@ def rect_outline(vertices):
     return box
 
 
-def rule_limits(board, task):
+def rule_limits(board, task, *, native_edits=False):
     rules = {}
     evidence = board["constraints"].get("native_evidence")
     if evidence:
@@ -37,12 +37,6 @@ def rule_limits(board, task):
                 "UNSUPPORTED_CONSTRAINT",
                 "Differential-pair routing is unresolved",
                 pair=pair["name"],
-            )
-        if task:
-            require(
-                not (task["via_spans"] and task["max_vias"]),
-                "UNSUPPORTED_CONSTRAINT",
-                "Native via style and drill-pair eligibility are unresolved",
             )
     excluded = excluded_rule_names(board, task) if task else set()
     for rule in board["constraints"]["rules"]:
@@ -90,6 +84,11 @@ def rule_limits(board, task):
                 "Routing layer restricted",
             )
         if task["via_spans"] and task["max_vias"]:
+            if evidence:
+                spans = [[p.get("low_layer"), p.get("high_layer")] for p in evidence["drill_pairs"]
+                         if p.get("backdrill") is False]
+                require(native_edits and rules.get("via_style") and all(span in spans for span in task["via_spans"]),
+                        "UNSUPPORTED_CONSTRAINT", "Native via style and drill-pair eligibility are unresolved")
             for style in rules.get("via_style", []):
                 require(
                     (task["via_diameter"], task["via_drill"]) == (style["diameter"], style["drill"]),
@@ -143,8 +142,8 @@ def distant(item, task, gap):
     return box[2] < x0 - gap or box[0] > x1 + gap or box[3] < y0 - gap or box[1] > y1 + gap
 
 
-def kernel_board(board, task=None):
-    rules = rule_limits(board, task)
+def kernel_board(board, task=None, *, native_edits=False):
+    rules = rule_limits(board, task, native_edits=native_edits)
     layers = stack_order(board)
     through = [layers[0], layers[-1]]
     rect = rect_outline(board["outline"]["vertices"])

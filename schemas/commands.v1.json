@@ -16,6 +16,14 @@
       },
       "required": ["task"], "additionalProperties": false
     },
+    "native-edit-args.v1": {
+      "type": "object", "properties": {"patch":{"$ref":"patch.v2.json"},"capture":{"$ref":"normalized-capture.v1.json"}},
+      "required":["patch","capture"], "additionalProperties":false
+    },
+    "native-plan-result.v1": {
+      "type":"object", "properties":{"ok":{"const":true},"plan":{"$ref":"native-plan.v1.json"}},
+      "required":["ok","plan"], "additionalProperties":false
+    },
     "patch-args.v1": {
       "type": "object", "properties": {"patch": {"$ref": "patch.v2.json"}},
       "required": ["patch"], "additionalProperties": false

@@ -24,41 +24,57 @@ def now():
     return datetime.now(timezone.utc).isoformat()
 
 
-def inspect_patch(board: dict, patch: dict) -> tuple[dict, dict]:
+def inspect_patch(board: dict, patch: dict, *, native=False) -> tuple[dict, dict]:
     validate_board(board)
     validate_patch(board, patch)
     require(patch["board_id"] == board["board_id"], "WRONG_BOARD", "Patch targets another board")
     require(patch["base_fingerprint"] == digest(board), "STALE_SNAPSHOT", "Re-read before replanning")
     require(patch["constraint_fingerprint"] == digest(board["constraints"]), "STALE_CONSTRAINTS", "Rule set changed")
-    check_patch_support(patch)
+    if native:
+        from .altium.native_policy import project as project_board
+    else:
+        check_patch_support(patch)
+        project_board = kernel_board
     task = patch["task"]
-    before = kernel_board(board, task)
+    before = project_board(board, task)
     deleted = {d["id"] for d in patch["deletions"]}
-    require(deleted <= set(task["allow_delete_ids"]), "OUT_OF_SCOPE", "Deletion not authorized by task")
-    additions = patch["add_tracks"] + patch["add_vias"]
-    require(additions, "EMPTY_PATCH", "A route patch must create copper")
+    mutated = deleted | {u["id"] for u in patch["updates"]}
+    require(mutated <= set(task["allow_delete_ids"]), "OUT_OF_SCOPE", "Existing object change is outside the task allowlist")
+    additions = patch["add_tracks"] + patch["add_arcs"] + patch["add_vias"]
+    require(additions or (native and mutated), "EMPTY_PATCH", "A route patch must create copper")
     existing = {item["id"]: item for group in GROUPS for item in board[group]}
     require(all(item["id"] not in existing for item in additions), "ID_REUSE", "New objects require new IDs")
     after = copy.deepcopy(with_copper_edits(board, deleted, patch["add_tracks"], patch["add_vias"]))
-    for deletion in patch["deletions"]:
-        item = existing.get(deletion["id"])
-        require(item is not None and item in board[deletion["kind"]+"s"], "NOT_FOUND", "Wrong deletion ID or kind")
+    after["arcs"] = [a for a in after["arcs"] if a["id"] not in deleted] + copy.deepcopy(patch["add_arcs"])
+    updated = []
+    for mutation in [*patch["deletions"], *patch["updates"]]:
+        item = existing.get(mutation["id"])
+        require(item is not None and item in board[mutation["kind"]+"s"], "NOT_FOUND", "Wrong deletion ID or kind")
         require(editable_copper(item, task["net"]),
                 "PROTECTED_OBJECT", "Protected or foreign copper")
-        require(all(k in item and item[k] == v for k,v in deletion["old"].items()),
-                "STALE_OBJECT", "Deletion guard failed", object_id=item["id"])
-    validate_board(after)
-    modeled = kernel_board(after, task)
-    changed = {x["id"] for x in additions}
-    c = task["corridor"]
+        require(all(k in item and item[k] == v for k,v in mutation["old"].items()),
+                "STALE_OBJECT", "Object guard failed", object_id=item["id"])
+        if "new" in mutation:
+            target = next(x for x in after[mutation["kind"] + "s"] if x["id"] == item["id"])
+            target.update(mutation["new"])
+            updated.append(target)
     for item in additions:
         require(item["net"] == task["net"] and not any(item.get(k) for k in ("locked","owner","native","parent_polygon")),
                 "OUT_OF_SCOPE", "New copper must be free and belong to the task net")
-    for item in [t for t in copper(modeled) if t["id"] in changed] + [t for t in copper(before) if t["id"] in deleted]:
+    validate_board(after)
+    modeled = project_board(after, task)
+    changed = {x["id"] for x in additions + updated}
+    c = task["corridor"]
+    for item in [t for t in copper(modeled) if t["id"] in changed] + [t for t in copper(before) if t["id"] in mutated]:
         a, b, radius = capsule(item)
+        a, b = item.get("arc_extents", (a, b))
         require(all(c[0]+radius <= p[0] <= c[2]-radius and c[1]+radius <= p[1] <= c[3]-radius for p in (a,b)),
                 "OUT_OF_SCOPE", "Entire changed copper must stay inside corridor")
-    for track in patch["add_tracks"]:
+        if native:
+            require(set(occupied_layers(item)) & set(task["route_layers"]), "OUT_OF_SCOPE", "Changed layer outside task")
+    for arc in patch["add_arcs"] + [u for u in updated if "center" in u]:
+        require(arc["width"] == task["width"], "INVALID_ROUTE_GEOMETRY", "Arc width differs from task")
+    for track in patch["add_tracks"] + [u for u in updated if "a" in u]:
         require(track["layer"] in task["route_layers"], "OUT_OF_SCOPE", "Track layer not authorized")
         require(track["width"] == task["width"] and octilinear(track["a"], track["b"]),
                 "INVALID_ROUTE_GEOMETRY", "Width/angle not permitted by task")
@@ -92,7 +108,7 @@ def inspect_patch(board: dict, patch: dict) -> tuple[dict, dict]:
             d, e, rb = capsule(other)
             if segment_distance(a, b, d, e) <= ra + rb + 1e-7:
                 reachable.add(identity); queue.append(identity)
-    require({x["id"] for x in additions} <= reachable, "STRAY_COPPER", "Candidate includes disconnected extra copper")
+    require(changed <= reachable, "STRAY_COPPER", "Candidate includes disconnected extra copper")
     after["revision"] = board["revision"] + 1
     report = check_report({"geometry":"PASS", "target_connectivity":"PASS",
                            "existing_connectivity":"PASS", "native_drc":"NOT_RUN"}, digest(after))
@@ -191,6 +207,10 @@ class Service:
         require(self.upstream_checkout and self.board_path and ntpath.isabs(self.board_path),
                 "NATIVE_SESSION_REQUIRED", "Select a native checkout and absolute board path at launch")
         return {"ok": True, "capture": asyncio.run(capture(self._native_adapter()))}
+
+    def native_compile(self, patch, capture):
+        from .altium.native_edits import compile_patch
+        return {"ok": True, "plan": compile_patch(patch, capture)}
 
     def native_preview(self, request):
         from .native import native_args, retire_waypoints

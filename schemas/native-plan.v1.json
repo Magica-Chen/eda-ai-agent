@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eda-ai-agent.invalid/schemas/native-plan.v1.json",
+  "type":"object",
+  "properties":{
+    "operation_id":{"$ref":"common.json#/$defs/operation-id"},
+    "backend":{"enum":["contract_fake","pinned_upstream"]},
+    "board_path":{"type":"string"},
+    "base_fingerprint":{"type":"string","pattern":"^[0-9a-f]{64}$"},
+    "constraint_fingerprint":{"type":"string","pattern":"^[0-9a-f]{64}$"},
+    "session_instance":{"type":"object"},
+    "steps":{"type":"array","minItems":1,"items":{
+      "type":"object","properties":{
+        "verb":{"enum":["rows.create_rows","rows.write_rows","rows.delete_rows","pcb.place_vias"]},
+        "kind":{"enum":["track","arc","via"]},"targets":{"type":"array","minItems":1,"items":{"type":"string"}},
+        "arguments":{"type":"object"}
+      },"required":["verb","kind","targets","arguments"],"additionalProperties":false
+    }},
+    "native_drc":{"const":"NOT_RUN"}
+  },
+  "required":["operation_id","backend","board_path","base_fingerprint","constraint_fingerprint","session_instance","steps","native_drc"],"additionalProperties":false
+}

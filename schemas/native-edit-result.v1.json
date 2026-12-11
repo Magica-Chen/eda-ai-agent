@@ -1,0 +1,16 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://eda-ai-agent.invalid/schemas/native-edit-result.v1.json",
+  "type":"object","properties":{
+    "ok":{"type":"boolean"},"operation_id":{"$ref":"common.json#/$defs/operation-id"},
+    "backend":{"enum":["contract_fake","pinned_upstream"]},"native_drc":{"const":"NOT_RUN"},
+    "steps":{"type":"array","items":{"type":"object","properties":{
+      "index":{"type":"integer","minimum":0},"verb":{"type":"string"},
+      "targets":{"type":"array","items":{"type":"string"}},"native_result":{"type":"object"},
+      "addresses":{"type":"array","items":{"type":"string"}}
+    },"required":["index","verb","targets"],"additionalProperties":false}},
+    "status":{"enum":["READBACK_VERIFIED","REJECTED","IN_DOUBT"]},
+    "after_fingerprint":{"type":"string","pattern":"^[0-9a-f]{64}$"},
+    "connectivity_delta":{"type":"object"},"error":{"type":"object"},"readback_error":{"type":"object"}
+  },"required":["ok","operation_id","backend","native_drc","steps","status"],"additionalProperties":false
+}

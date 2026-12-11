@@ -4,13 +4,22 @@ from __future__ import annotations
 
 from collections import defaultdict, deque
 from copy import deepcopy
-from decimal import Decimal
 import ntpath
 
 from .abi import GEOMETRY, same_path
 from .bridge import PIN, WireReply
 from .fake_boards import NUMBERS, clearance_cells, design, observations
-from .fake_encoders import component_text, layout_copper, pcb_row, primitive_counts
+from .fake_encoders import (
+    component_text,
+    layout_copper,
+    layer_user_name,
+    read_copper_rows,
+    primitive_counts,
+    place_vias,
+    create_copper_rows,
+    delete_copper_rows,
+    write_copper_rows,
+)
 from .fake_wire import FakeCommandError, cells, check_wire
 
 
@@ -31,6 +40,7 @@ class FakeAltiumTransport:
         self.rows = {k: {} for k in (*GEOMETRY, "text")}
         defaults, reads, live = observations(path, scenario)
         self.sections = deepcopy({**defaults, **(sections or {})})
+        self.nets = {"A", "GND", *(p["net"] for p in self.sections["pads"])}
         self.probes = deepcopy({**reads, **(probes or {})})
         for kind, record in live:
             self._put(kind, record)
@@ -48,6 +58,7 @@ class FakeAltiumTransport:
             "timeout_before_consume",
             "lost_response",
             "partial",
+            "setter_failure",
             "stale_stamp",
             "wrong_document",
             "unfocused",
@@ -93,7 +104,7 @@ class FakeAltiumTransport:
             item.setdefault("size_mid", item["size"])
             item.setdefault("size_bottom", item["size"])
         else:
-            item["layer_name"] = item["layer"]
+            item["layer_name"] = layer_user_name(self.sections["board"], item["layer"])
         self.rows[kind][address] = item
         self.modified = True
         return address
@@ -246,18 +257,8 @@ class FakeAltiumTransport:
         if wire.startswith("rows."):
             return self._rows(wire, p, fault)
         if wire == "pcb.place_vias":
-            # PCB.pas:10758-10927, decimal mil text on this verb only.
-            rows = p["vias"].split("|")
-            failed = int(fault == "partial")
-            for line in rows[: len(rows) - failed]:
-                x, y, size, hole, low, high, net = line.split(",")
-                dims = [int(Decimal(v) * 10000) for v in (x, y, size, hole)]
-                self._put(
-                    "via",
-                    dict(zip(("x", "y", "size", "hole"), dims), low_layer=low, high_layer=high, net=net),
-                )
             self.serial += 1
-            return dict(placed=len(rows) - failed, failed=failed, unknown_nets="", unknown_layers="")
+            return place_vias(self, p["vias"], fault)
         if wire == "pcb.get_design_rules":
             rules = [design(r) for r in self.sections["rules"]["rules"]]
             return dict(rules=rules, count=len(rules), board_path=self.path)
@@ -372,75 +373,16 @@ class FakeAltiumTransport:
     def _rows(self, wire, p, fault):
         # RowsCore.pas:641-659, RowsCreate.pas:1942-1950, RowsPcb.pas:1452-1488.
         kind = p["kind"]
-        table = self.rows[kind]
-        base = {"doc": "pcb", "kind": kind}
         if wire in ("rows.read_rows", "rows.delete_rows"):
             where = cells(p["where"])
-            observed = (pcb_row(kind, obj) for obj in table.values())
-            selected = [
-                row
-                for row in observed
-                if matches(row, where)
-                and (kind == "via" or p.get("poured") == "include" or not row["poured"])
-            ]
-            if wire == "rows.delete_rows":
-                selected = [r for r in selected if r["owner"] == "free" and not r["poured"]]
-                for row in selected:
-                    del table[row["id"]]
-                self.modified |= bool(selected)
-                self.serial += 1
-                return dict(base, matched=len(selected), removed=len(selected), left=0, route="free")
-            fields, offset = p["fields"].split(","), p["offset"]
-            page = selected[offset : offset + p["limit"]]
-            return dict(
-                base,
-                fields=fields,
-                rows=[[r[k] for k in fields] for r in page],
-                count=len(page),
-                offset=offset,
-                more=offset + len(page) < len(selected),
-                units="coord",
-                scanned=len(table),
-            )
+            if wire == "rows.read_rows":
+                return read_copper_rows(self, kind, p, lambda row: matches(row, where))
+            self.serial += 1
+            return delete_copper_rows(self, kind, lambda row: matches(row, where), fault)
         rows = [cells(line) for line in p["rows"].split("~~")]
         if wire == "rows.write_rows":
-            for row in rows:
-                old = {k[1:]: v for k, v in row.items() if k.startswith("?")}
-                if row["id"] not in table or not matches(pcb_row(kind, table[row["id"]]), old):
-                    raise FakeCommandError("ROWS_REFUSED", "Row address or old-value guard differs")
-        ids, results = [], []
-        for i, row in enumerate(rows):
-            ident = row.pop("id")
-            omit = fault == "partial" and i == len(rows) - 1
-            changes = {
-                k: int(v) if k in GEOMETRY[kind] else v for k, v in row.items() if not k.startswith("?")
-            }
-            if kind == "arc":
-                for k in changes.keys() & {"start_angle", "end_angle"}:
-                    changes[k] /= 10000
-            if wire == "rows.create_rows":
-                ids.append("-" if omit else self._put(kind, changes))
-            else:
-                ok = not omit
-                if ok:
-                    if kind == "via":
-                        if "layer_sizes" in table[ident]:
-                            # RowsPadVia.pas:517-534 writes the top cell of a full stack.
-                            if "size" in changes:
-                                table[ident]["layer_sizes"]["TopLayer"] = changes.pop("size")
-                            if "size_bottom" in changes:
-                                table[ident]["layer_sizes"]["BottomLayer"] = changes["size_bottom"]
-                        elif "size" in changes:
-                            changes.setdefault("size_mid", changes["size"])
-                            changes.setdefault("size_bottom", changes["size"])
-                    table[ident].update(changes)
-                    if "layer" in changes:
-                        table[ident]["layer_name"] = changes["layer"]
-                    self.modified = True
-                results.append(dict(id=ident, ok=ok))
+            reply = write_copper_rows(self, kind, rows, fault, matches)
+        else:
+            reply = create_copper_rows(self, kind, rows, fault)
         self.serial += 1
-        if wire == "rows.create_rows":
-            failed = ids.count("-")
-            return dict(base, rows=len(rows), created=len(rows) - failed, failed=failed, ids=ids)
-        written = sum(row["ok"] for row in results)
-        return dict(base, rows=len(rows), written=len(rows), failed=len(rows) - written, results=results)
+        return reply

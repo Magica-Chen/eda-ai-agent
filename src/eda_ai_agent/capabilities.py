@@ -10,6 +10,7 @@ from .model import check_board_fields, check_bundle_fields, check_patch_fields
 from .native import native_args
 from .routing import check_proposal_args
 from .service import Service, check_decision_args
+from .altium.native_executor import MachineBExecutor
 
 
 @dataclass(frozen=True)
@@ -119,9 +120,12 @@ COMMANDS = (
     Command("native.drc", "check", "empty.v1", "check-report.v1", "native_write",
             description="Gated native DRC. Requires the Machine B executor.",
             preconditions=("qualified_native_adapter",), state="planned"),
-    Command("edit.native_patch", "edit", "patch-args.v1", "receipt.v1", "native_write",
-            description="Gated native patch. Requires the Machine B executor.",
-            preconditions=("qualified_native_adapter",), state="planned", features=("native_patch_transaction",)),
+    Command("edit.native_compile", "edit", "native-edit-args.v1", "native-plan-result.v1", "plan", Service.native_compile,
+            "Compile scoped copper edits against a supplied native capture.", ("current_capture",), "partial",
+            output_field="plan", check_args=lambda patch,capture: check_patch_fields(patch)),
+    Command("edit.native_patch", "edit", "native-edit-args.v1", "native-edit-result.v1", "native_write",
+            MachineBExecutor.native_patch, "Apply a guarded patch through the Machine B executor.",
+            ("qualified_native_adapter", "current_capture"), "partial", features=("native_patch_transaction",), native_host=True),
     reserved("route.autoroute", "route", "route-request.v1", "patch.v2", "native_write", "outside_agent_only", features=("whole_board_autoroute",)),
     reserved("pcb.normalize", "pcb", "native-capture.v1", "board.v2", "read", "pinned_host", "planned", ("standalone_native_capture_import",)),
     reserved("route.shove", "route", "task.v2", "patch.v2", "plan", "qualified_solver", features=("push_and_shove",)),
@@ -153,7 +157,7 @@ def registry():
         if "mcp" in c.interfaces:
             row["mcp_tool"] = c.tool_name
         commands.append(row)
-        if c.state in ("planned", "unsupported"):
+        if c.state in ("planned", "unsupported") or c.effect == "native_write":
             unavailable_features.extend(c.features or [c.name])
         elif not c.native_host:
             supported.extend(c.features or [c.name])
