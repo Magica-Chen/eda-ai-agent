@@ -1,7 +1,8 @@
-"""Certify the projection into the existing capsule/rectangle fixture kernel."""
+"""Resolve board rules and project supported physical geometry into per-layer shapes."""
 
-from .errors import require
-from .geometry import half
+from .errors import EdaError, require
+from .geometry import Face, Solid, expand, half, rectangle_solid
+from .shapes import arc_face, bore, contour_face, disk, drilled, exact, pad_face, polygon_geometry
 from .model import GROUPS, RULE_KINDS, excluded_rule_names, span_layers, stack_order
 
 
@@ -86,17 +87,29 @@ def rule_limits(board, task, *, native_edits=False):
             )
         if task["via_spans"] and task["max_vias"]:
             if evidence:
-                spans = [[p.get("low_layer"), p.get("high_layer")] for p in evidence["drill_pairs"]
-                         if p.get("backdrill") is False]
-                require(native_edits and rules.get("via_style") and all(span in spans for span in task["via_spans"]),
-                        "UNSUPPORTED_CONSTRAINT", "Native via style and drill-pair eligibility are unresolved")
+                spans = [
+                    [p.get("low_layer"), p.get("high_layer")]
+                    for p in evidence["drill_pairs"]
+                    if p.get("backdrill") is False
+                ]
+                require(
+                    native_edits
+                    and rules.get("via_style")
+                    and all(span in spans for span in task["via_spans"]),
+                    "UNSUPPORTED_CONSTRAINT",
+                    "Native via style and drill-pair eligibility are unresolved",
+                )
             for style in rules.get("via_style", []):
                 require(
                     (task["via_diameter"], task["via_drill"]) == (style["diameter"], style["drill"]),
                     "UNSUPPORTED_CONSTRAINT",
                     "Task violates via style",
                 )
-    return {key: max(v["clearance"] for v in rules[key]) for key in ("clearance", "edge_clearance")}
+    return {
+        key: max(v["clearance"] for v in rules[key])
+        for key in ("clearance", "edge_clearance", "hole_clearance")
+        if key in rules
+    }
 
 
 def bounds(item):
@@ -145,6 +158,7 @@ def distant(item, task, gap):
 
 def kernel_board(board, task=None, *, native_edits=False):
     rules = rule_limits(board, task, native_edits=native_edits)
+    gap = max(rules["clearance"], rules.get("hole_clearance", 0))
     layers = stack_order(board)
     through = [layers[0], layers[-1]]
     rect = rect_outline(board["outline"]["vertices"])
@@ -155,8 +169,18 @@ def kernel_board(board, task=None, *, native_edits=False):
             for i in board["coverage"].get("identity", [])
             if i["kind"] == "pad" and i["id"] in (task["source"], task["target"])
         )
+    boundary = None
     if rect is None or board["outline"]["cutouts"]:
-        blocked.append("board_outline")
+        try:
+            boundary = polygon_geometry(
+                dict(outer=board["outline"]["vertices"], holes=board["outline"]["cutouts"])
+            )
+        except EdaError:
+            raise EdaError(
+                "UNSUPPORTED_GEOMETRY", "Unresolved board boundary", object_ids=["board_outline"]
+            ) from None
+        boxes = [boundary[0].box, *(s.box for s in boundary[1])]
+        rect = [f(b[i] for b in boxes) for i, f in enumerate((min, min, max, max))]
     if task and rect:
         a, b, c, d = task["corridor"]
         require(
@@ -164,7 +188,7 @@ def kernel_board(board, task=None, *, native_edits=False):
             "OUT_OF_SCOPE",
             "Corridor must lie within board",
         )
-        if any(span != through for span in task["via_spans"]):
+        if native_edits and any(span != through for span in task["via_spans"]):
             blocked.append("task.via_spans")
     non_signal = {layer["id"] for layer in board["layers"] if layer["kind"] != "signal"}
     needed_layers = set(layers)
@@ -184,9 +208,15 @@ def kernel_board(board, task=None, *, native_edits=False):
         "tracks": [],
         "vias": [],
         "keepouts": [],
+        "solids": [],
     }
+    if boundary:
+        land, uncertain = boundary
+        # Exact polygon complement, limited to a frame outside the checked box.
+        exterior = Solid(rectangle_solid(expand(rect, 1)).points, holes=(land.points,))
+        result["outside"] = (exterior, *(Solid(h) for h in land.holes), *uncertain)
     for issue in board["coverage"]["unknown"] + board["coverage"]["unsupported"]:
-        if not distant(issue, task, rules["clearance"]):
+        if not distant(issue, task, gap):
             blocked.append(issue["id"])
     for group in GROUPS:
         for item in board[group]:
@@ -202,60 +232,24 @@ def kernel_board(board, task=None, *, native_edits=False):
             confined_to_layers = group != "pads" or (len(occupied) == 1 and "hole" not in item)
             if confined_to_layers and non_signal.issuperset(occupied):
                 continue
-            supported = True
-            projected = item
-            if group == "pads":
-                supported = (
-                    item["shape"] == "round"
-                    and item["size_x"] == item["size_y"]
-                    and not any(k in item for k in ("hole", "contour"))
-                    and (
-                        "stack" not in item
-                        or (
-                            board.get("native_setup")
-                            and {s["layer"] for s in item["stack"]} == set(occupied)
-                        )
-                    )
-                    and all(
-                        s["shape"] == "round"
-                        and s["size_x"] == s["size_y"] == item["size_x"]
-                        and s.get("offset", [0, 0]) == [0, 0]
-                        and not s.get("removed")
-                        and "contour" not in s
-                        for s in item.get("stack", [])
-                    )
-                    and (len(occupied) == 1 or (set(occupied) == set(layers) and item.get("plated", True)))
-                )
-                projected = {
-                    **item,
-                    "layers": [layer for layer in occupied if layer not in non_signal],
-                    "radius": half(item["size_x"]),
-                }
-            elif group == "vias":
-                supported = item["span"] == through and (
-                    "stack" not in item
-                    or (
-                        board.get("native_setup")
-                        and {s["layer"] for s in item["stack"]} == set(signal_layers)
-                        and all(s["diameter"] == item["diameter"] for s in item["stack"])
-                    )
-                )
-                projected = {**item, "layers": signal_layers, "radius": half(item["diameter"])}
-            elif group == "keepouts":
-                supported = "rect" in item and set(item["restrictions"]) == {
-                    "track",
-                    "arc",
-                    "via",
-                    "copper",
-                    "smd_pad",
-                    "th_pad",
-                }
-            elif group != "tracks":
-                supported = False
-            if supported:
-                result[group].append(projected)
-            elif not distant(item, task, rules["clearance"]):
-                blocked.append(item["id"])
+            if group == "tracks":
+                result[group].append(item)
+                continue
+            if distant(item, task, gap) and (
+                group not in ("pads", "vias") or group == "pads" and item["shape"] != "round"
+            ):
+                continue
+            try:
+                projected = project_shape(group, item, occupied, signal_layers, layers, task)
+            except EdaError as exc:
+                if exc.code != "UNSUPPORTED_GEOMETRY":
+                    raise
+                if not distant(item, task, gap):
+                    blocked.append(item["id"])
+                continue
+            if projected is not None:
+                dest = group if group in ("pads", "vias", "keepouts") else "solids"
+                result[dest].append(projected)
     require(
         not blocked,
         "UNSUPPORTED_GEOMETRY",
@@ -263,6 +257,95 @@ def kernel_board(board, task=None, *, native_edits=False):
         object_ids=sorted(set(blocked)),
     )
     return result
+
+
+def project_shape(group, item, occupied, signal_layers, layers, task):
+    available = [l for l in occupied if l in signal_layers]
+    if group == "pads":
+        stack = {c["layer"]: c for c in item.get("stack", [])}
+        require(not stack or set(stack) == set(occupied), "UNSUPPORTED_GEOMETRY", "Incomplete pad stack")
+        multi = len(occupied) > 1
+        require(
+            not multi or set(occupied) == set(layers) and item.get("plated", "hole" not in item),
+            "UNSUPPORTED_GEOMETRY",
+            "Unproven multilayer pad connection",
+        )
+        if multi and stack and "hole" not in item:
+            require(
+                all(
+                    not c.get("removed")
+                    and not any(c.get("offset", (0, 0)))
+                    and c["shape"] == item["shape"]
+                    and c["size_x"] == item["size_x"]
+                    and c["size_y"] == item["size_y"]
+                    and not c.get("contour")
+                    for c in stack.values()
+                ),
+                "UNSUPPORTED_GEOMETRY",
+                "Nonuniform multilayer land needs barrel evidence",
+            )
+        hole = None
+        if "hole" in item:
+            require(
+                set(signal_layers) == set(layers),
+                "UNSUPPORTED_GEOMETRY",
+                "Unknown drill interaction with plane",
+            )
+            hole = bore(item["at"], item["hole"], item["rotation"])
+        faces = {}
+        for l in signal_layers if hole else available:
+            cell = stack.get(l, item)
+            if l not in available or cell.get("removed"):
+                if hole:
+                    # PCB.pas:29088-29098: removal leaves the barrel. Keep its nominal
+                    # land and bore as an outer obstacle; no observed land proves contact.
+                    uncertain = ()
+                    if item.get("plated") and cell.get("removed"):
+                        uncertain = (*pad_face(item["at"], item["rotation"], cell).outer, hole)
+                    faces[l] = Face(uncertain, (), hole)
+                continue
+            f = pad_face(item["at"], item["rotation"], cell)
+            faces[l] = drilled(f, hole) if hole else f
+        require(faces, "UNSUPPORTED_GEOMETRY", "No observed land")
+        return {
+            **item,
+            "layers": list(faces),
+            "faces": faces,
+            "radius": half(item["size_x"]),
+            "primitive": "th_pad" if hole else "smd_pad",
+        }
+    if group == "vias":
+        sizes = {c["layer"]: c["diameter"] for c in item.get("stack", [])}
+        require(
+            set(occupied) <= set(signal_layers) and (not sizes or set(sizes) == set(occupied)),
+            "UNSUPPORTED_GEOMETRY",
+            "Unresolved via stack or plane connection",
+        )
+        hole = disk(item["at"], half(item["drill"]))
+        faces = {}
+        for l in available:
+            diameter = sizes.get(l, item["diameter"])
+            require(diameter > item["drill"], "UNSUPPORTED_GEOMETRY", "Via annulus missing")
+            faces[l] = drilled(exact(disk(item["at"], half(diameter))), hole)
+        return {**item, "layers": available, "radius": half(item["diameter"]), "faces": faces}
+    if group == "fills":
+        x, y, u, v = item["rect"]
+        at = (half(x + u), half(y + v))
+        f = pad_face(at, item["rotation"], dict(shape="rect", size_x=u - x, size_y=v - y))
+    elif group == "arcs":
+        f = arc_face(item)
+    elif group == "keepouts" and "rect" in item:
+        f = exact(rectangle_solid(item["rect"]))
+    else:
+        if group == "regions":
+            require(item["kind"] == "copper", "UNSUPPORTED_GEOMETRY", "Unresolved region semantics")
+        f = contour_face(item["contours"])
+        if group == "polygons" and not item.get("poured"):
+            # PCB.pas:29553-29579 exposes the placement boundary; only child primitives
+            # prove actual poured copper. Never use the boundary to connect a net.
+            require(task and item["net"] != task["net"], "UNSUPPORTED_GEOMETRY", "Pour state unavailable")
+            return {**item, "faces": {l: Face(f.outer, ()) for l in available}, "boundary_only": True}
+    return {**item, "faces": {l: f for l in available}, "primitive": group[:-1]}
 
 
 def check_patch_support(patch):

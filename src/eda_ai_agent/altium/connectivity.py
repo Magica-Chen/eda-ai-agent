@@ -6,6 +6,7 @@ from itertools import combinations
 from math import floor
 
 from ..geometry import half
+from ..shapes import pad_face
 from ..errors import EdaError, require
 from .native_geometry import identified_records, pad_base, copper_base
 from .native_policy import arc_projection
@@ -35,14 +36,24 @@ def object_box(kind, obj):
         radius = half(max([obj["diameter"], *(c["diameter"] for c in obj.get("stack", []))]))
         return bounds([obj["at"]], radius, radius)
     if kind == "pad":
-        if obj["rotation"] % 90 or any(c["shape"] == "custom" or any(c["offset"]) for c in obj["stack"]):
+        cells = [c for c in obj["stack"] if not c.get("removed")]
+        if not cells or any(c["shape"] == "custom" for c in cells):
             return None
-        sx, sy = (max(c[k] for c in obj["stack"]) for k in ("size_x", "size_y"))
-        if obj["rotation"] % 180:
-            sx, sy = sy, sx
-        return bounds([obj["at"]], half(sx), half(sy))
-    if kind == "fill" and obj["rotation"] == 0:
-        return obj["rect"]
+        # PCB.pas:29087-29110,14842-14847. Centre matching requires concentric
+        # faces; asymmetric mask openings and a displaced bore can shift the box.
+        if (
+            len({tuple(c["offset"]) for c in obj["stack"]}) != 1
+            or obj.get("hole")
+            and any(cells[0]["offset"])
+        ):
+            return None
+        boxes = [pad_face(obj["at"], obj["rotation"], c).box for c in cells]
+        return tuple(f(b[i] for b in boxes) for i, f in enumerate((min, min, max, max)))
+    if kind == "fill":
+        x, y, u, v = obj["rect"]
+        return pad_face(
+            (half(x + u), half(y + v)), obj["rotation"], dict(shape="rect", size_x=u - x, size_y=v - y)
+        ).box
     if kind == "region" and all(p["kind"] == "line" for p in obj["contours"]["outer"]):
         return bounds([p["at"] for p in obj["contours"]["outer"]])
     return None
@@ -66,7 +77,7 @@ def index_objects(board, raw_pads, raw_copper):
             if box is None:
                 unresolved.add(key)
             else:
-                x = obj["at"][0] if k in ("pad", "via") else box[0]
+                x = Fraction(box[0] + box[2], 2) if k in ("pad", "via") else box[0]
                 index[key, floor(x)].append((ident, box))
     return index, unresolved
 
@@ -105,9 +116,7 @@ def map_object(row, object_index):
     masked = row["kind"] in ("pad", "via")
     left, bottom, right, top = coord
     x = (left + right) // 2 if masked else left
-    candidates = (
-        item for bucket in range(x - 1, x + 2) for item in index.get((key, bucket), ())
-    )
+    candidates = (item for bucket in range(x - 1, x + 2) for item in index.get((key, bucket), ()))
     if masked:
         # Utils.pas:2264-2268,2314-2318. Symmetric unoffset copper retains its centre
         # under mask expansion. Require the centre itself to identify one object.
@@ -147,15 +156,14 @@ async def connectivity(adapter, capture, patch):
         layers = board["layers"]
         span = {layers[0]["id"], layers[-1]["id"]}
         sections = capture["raw_geometry"]["sections"]
-        known(
-            all(
-                {r.get("low"), r.get("high")} == span
-                for page in sections["copper"]
-                for r in page["copper"]
-                if r["k"] == "via"
-            ),
-            "Blind or buried via on board",
-        )
+        # Library.pas:19464-19467 classifies every via as spanning layers.
+        # PCB.pas:14681-14688 uses this predicate before PrimPrimDistance.
+        # A blind via elsewhere cannot contribute to an uncapped walk unless visited.
+        blind = {o["id"] for o in board["vias"] if set(o["span"]) != span}
+        raw_copper = [r for page in sections["copper"] for r in page["copper"]]
+        # Vias with unresolved endpoints are present in the walk and raw capture,
+        # but absent from board["vias"]. Require a mapped walk to rule them out.
+        raw_non_through = any({r.get("low"), r.get("high")} != span for r in raw_copper if r["k"] == "via")
         raw_pads = [p for page in sections["pads"] for p in page["pads"]]
         pads = {p["id"]: p for p in board["pads"] if p["net"] == net}
         known(
@@ -164,7 +172,7 @@ async def connectivity(adapter, capture, patch):
             "Touched pad missing from capture",
         )
         seeds = Counter((p["comp"], p["name"]) for p in raw_pads)
-        index = index_objects(board, raw_pads, [r for page in sections["copper"] for r in page["copper"]])
+        index = index_objects(board, raw_pads, raw_copper)
         components = {}
         pairs = set()
         for ident, p in pads.items():
@@ -176,9 +184,14 @@ async def connectivity(adapter, capture, patch):
                 reply = await adapter.connected_copper(owner, name)
                 walk.update(capped=reply.raw["capped"], response=reply.raw)
                 nets = walk_nets(reply.raw, net)
-                if nets - {net, "(no net)"}:
+                short = bool(nets - {net, "(no net)"})
+                ambiguous_span = bool((blind or raw_non_through) and reply.raw["vias"])
+                if short and not ambiguous_span:
                     result["shorts"].append(dict(seed=ident, nets=sorted(nets)))
                 ids = mapped_walk(reply.raw, index, ident)
+                known(blind.isdisjoint(ids), "Blind or buried via in native walk")
+                if short and ambiguous_span:
+                    result["shorts"].append(dict(seed=ident, nets=sorted(nets)))
                 group = frozenset(ids)
                 known(all(components.get(i, group) == group for i in ids), "Native walks disagree")
                 components.update(dict.fromkeys(ids, group))

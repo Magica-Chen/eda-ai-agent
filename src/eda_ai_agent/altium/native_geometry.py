@@ -299,13 +299,6 @@ def add_copper(board, items, rows):
                 issue(board, "unsupported", identity, "cutout", "Board cutout with internal islands")
             else:
                 board["outline"]["cutouts"].append(loop(o["pts"]))
-                issue(
-                    board,
-                    "unsupported",
-                    identity,
-                    "cutout",
-                    "Fixture kernel cannot enforce native board cutouts",
-                )
             continue
         if kind not in ("track", "arc", "via", "fill", "region", "polygon") or (
             kind != "via" and layer not in layers
@@ -346,14 +339,6 @@ def add_copper(board, items, rows):
             data["contours"] = dict(
                 outer=loop(o["pts"]), holes=[loop(h) for h in (o["holes"] if kind == "region" else [])]
             )
-            if any(len(p) == 7 for p in o["pts"]):
-                issue(
-                    board,
-                    "unsupported",
-                    identity,
-                    kind,
-                    "Raw arc interval retained; traversal direction unresolved",
-                )
             if kind == "region":
                 data["kind"] = (
                     "split_plane"

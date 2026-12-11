@@ -5,7 +5,7 @@ from .errors import require
 
 
 GROUPS = ("pads", "tracks", "arcs", "vias", "regions", "fills", "polygons", "keepouts")
-RULE_KINDS = {"clearance", "width", "edge_clearance", "via_style", "routing_layers"}
+RULE_KINDS = {"clearance", "width", "edge_clearance", "hole_clearance", "via_style", "routing_layers"}
 
 
 def top_fields(document, version, code):
@@ -207,8 +207,8 @@ def validate_task(board, task):
         "NET_MISMATCH",
         "Expected distinct pads on the task net",
     )
-    for pad in (source, target):
-        x, y = pad["at"]
+    for role,pad in (("source",source),("target",target)):
+        x,y=task.get("pad_entries",{}).get(role,pad["at"])
         require(x0 <= x <= x1 and y0 <= y <= y1, "OUT_OF_SCOPE", "Pad outside corridor")
         require(set(pad["layers"]) & set(task["route_layers"]), "NO_PAD_ACCESS", "Pad has no route layer")
     excluded_rule_names(board, task)

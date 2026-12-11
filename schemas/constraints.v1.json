@@ -74,7 +74,7 @@
           {
             "type": "object",
             "properties": {
-              "kind": {"const": "clearance"},
+              "kind": {"enum": ["clearance", "hole_clearance"]},
               "values": {
                 "type": "object",
                 "properties": {"clearance": {"type": "integer", "minimum": 0}},
@@ -106,7 +106,7 @@
           {
             "type": "object",
             "properties": {
-              "kind": {"const": "edge_clearance"},
+              "kind": {"enum": ["edge_clearance", "hole_clearance"]},
               "origin": {"const": "native_rule"},
               "supported": {"const": false},
               "values": {"type": "object", "additionalProperties": false}
@@ -173,7 +173,7 @@
                 "type": "string",
                 "minLength": 1,
                 "pattern": "\\S",
-                "not": {"enum": ["clearance", "width", "edge_clearance", "via_style", "routing_layers"]}
+                "not": {"enum": ["clearance", "width", "edge_clearance", "hole_clearance", "via_style", "routing_layers"]}
               },
               "values": {
                 "type": "object",

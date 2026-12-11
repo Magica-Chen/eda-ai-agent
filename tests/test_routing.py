@@ -46,10 +46,12 @@ def test_search_budget(board, task):
     assert e.value.code == "SEARCH_BUDGET_EXHAUSTED"
 
 
-def test_off_grid_refuses(board, task):
-    board["pads"][0]["at"][0] += 1
-    with pytest.raises(EdaError) as e: propose(board, task)
-    assert e.value.code == "UNSUPPORTED_PAD_ACCESS"
+def test_off_grid_access_starts_at_the_actual_center(board,task):
+    board["pads"][0]["at"][0]+=1
+    candidate=propose(board,task)
+    assert candidate["add_tracks"][0]["a"]==board["pads"][0]["at"]
+    assert candidate["add_tracks"][0]["id"] in candidate["evidence"]["access_tracks"]
+    inspect_patch(board,candidate)
 
 
 def test_no_path_is_not_physical_impossibility(board, task):

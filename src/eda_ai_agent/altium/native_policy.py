@@ -1,12 +1,11 @@
-"""Certify straight connections for isolated circular arcs in the A01 kernel."""
+"""Resolve native via rules and project captured geometry for native edit inspection."""
 
 import math
 import re
 from fractions import Fraction
 
 from ..errors import require
-from ..geometry import capsule, copper, occupied_layers, point_segment_squared
-from ..support import distant, kernel_board
+from ..support import kernel_board
 
 
 def via_style(descriptor):
@@ -71,55 +70,5 @@ def arc_projection(arc):
     return {**arc, "a": a, "b": b, "arc_extents": ((min(xs), min(ys)), (max(xs), max(ys)))}
 
 
-def separate(lower, upper, rect, margin):
-    return (
-        upper[0] + margin < rect[0]
-        or lower[0] - margin > rect[2]
-        or upper[1] + margin < rect[1]
-        or lower[1] - margin > rect[3]
-    )
-
-
 def project(board, task):
-    modeled = kernel_board({**with_via_rules(board, task), "arcs": []}, task, native_edits=True)
-    gap, edge = (modeled["rules"][k] for k in ("clearance", "edge_clearance"))
-    for arc in board["arcs"]:
-        if distant(arc, task, gap):
-            continue
-        chord = arc_projection(arc)
-        lo, hi = chord["arc_extents"]
-        a, b, r = capsule(chord)
-        x0, y0, x1, y1 = modeled["outline"]
-        require(
-            x0 + r + edge <= lo[0]
-            and y0 + r + edge <= lo[1]
-            and hi[0] + r + edge <= x1
-            and hi[1] + r + edge <= y1,
-            "GEOMETRY_REJECTED",
-            "Arc crosses the modeled edge margin",
-        )
-        for keepout in modeled["keepouts"]:
-            if arc["layer"] in keepout["layers"]:
-                require(
-                    separate(lo, hi, keepout["rect"], gap + r), "UNSUPPORTED_GEOMETRY", "Arc near keepout"
-                )
-        for other in copper(modeled):
-            if arc["layer"] not in occupied_layers(other):
-                continue
-            c, d, radius = capsule(other)
-            lower, upper = other.get("arc_extents", (tuple(map(min, zip(c, d))), tuple(map(max, zip(c, d)))))
-            same = other["net"] == arc["net"] and bool(arc["net"])
-            if separate(lo, hi, [*lower, *upper], r + radius + (0 if same else gap)):
-                continue
-            # Within overlapping envelopes a shared endpoint contact certifies the
-            # same graph edge for both the real arc and its straight projection.
-            require(
-                same
-                and "arc_extents" not in other
-                and min(point_segment_squared(p, c, d) for p in (a, b)) <= (r + radius) ** 2,
-                "UNSUPPORTED_GEOMETRY",
-                "Arc interaction outside the certified endpoint subset",
-                object_ids=[arc["id"], other["id"]],
-            )
-        modeled["tracks"].append(chord)
-    return modeled
+    return kernel_board(with_via_rules(board, task), task, native_edits=True)

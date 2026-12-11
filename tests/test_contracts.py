@@ -75,7 +75,7 @@ def test_deterministic_proposals(board, task):
 
 
 @pytest.mark.parametrize("shape", ["rect", "roundrect", "octagon", "custom"])
-def test_pad_shapes_are_representable_and_refused(board, task, shape):
+def test_drilled_pad_requires_an_entry_on_its_land(board, task, shape):
     pad = board["pads"][0]
     pad.update(
         shape=shape,
@@ -88,10 +88,11 @@ def test_pad_shapes_are_representable_and_refused(board, task, shape):
     )
     pad["stack"] = [{"layer": "Top", "shape": shape, "size_x": 600, "size_y": 300, "offset": [20, 0]}]
     validate_board(board)
-    assert pad["id"] in refusal("UNSUPPORTED_GEOMETRY", propose, board, task)["object_ids"]
+    code = "UNSUPPORTED_GEOMETRY" if shape in ("custom","roundrect") else "UNSUPPORTED_PAD_ACCESS"
+    assert pad["id"] in refusal(code, propose, board, task)["object_ids"]
 
 
-def test_outside_scope_keeps_unsupported_foreign_pad(board, task):
+def test_foreign_rectangular_pad_is_preserved(board, task):
     item = {
         **board["pads"][0],
         "id": "outside",
@@ -105,7 +106,8 @@ def test_outside_scope_keeps_unsupported_foreign_pad(board, task):
     after, _ = inspect_patch(board, propose(board, task))
     assert after["pads"][-1] == item
     item["at"] = [480, 600]
-    assert "outside" in refusal("UNSUPPORTED_GEOMETRY", propose, board, task)["object_ids"]
+    after,_=inspect_patch(board,propose(board,task))
+    assert after["pads"][-1]==item
 
 
 def test_outline_arc_cutout_and_native_primitives(board, task):
@@ -132,7 +134,7 @@ def test_outline_arc_cutout_and_native_primitives(board, task):
     board["coverage"]["unknown"].append({"id": "unread", "kind": "plane", "reason": "missing geometry"})
     validate_board(board)
     ids = refusal("UNSUPPORTED_GEOMETRY", propose, board, task)["object_ids"]
-    assert {"board_outline", "cut", "p", "f", "KEEP1", "unread"} <= set(ids)
+    assert "board_outline" in ids  # Cutout touches the outer boundary.
     board["outline"]["vertices"].pop()
     refusal("INVALID_SCHEMA", validate_board, board)
 
@@ -203,7 +205,7 @@ def test_reversed_missing_and_blind_spans(board, task):
     multilayer(board, task)
     for span in (["Bottom", "Top"], ["Top", "Ghost"]):
         refusal("INVALID_SPAN", validate_task, board, {**task, "via_spans": [span]})
-    refusal("UNSUPPORTED_GEOMETRY", propose, board, {**task, "via_spans": [["Top", "Inner"]]})
+    refusal("NO_PATH_IN_SEARCH_GRAPH", propose, board, {**task, "via_spans": [["Top", "Inner"]]})
     via = {
         "id": "v",
         "at": [1000, 4000],
@@ -214,7 +216,7 @@ def test_reversed_missing_and_blind_spans(board, task):
     }
     board["vias"] = [via]
     validate_board(board)
-    assert "v" in refusal("UNSUPPORTED_GEOMETRY", propose, board, task)["object_ids"]
+    assert kernel_board(board,task)["vias"][0]["layers"]==["Inner","Bottom"]
     via["span"] = ["Bottom", "Inner"]
     refusal("INVALID_SPAN", validate_board, board)
 

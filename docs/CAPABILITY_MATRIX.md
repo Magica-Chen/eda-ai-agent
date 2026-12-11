@@ -12,7 +12,7 @@ report for the actual test count; do not infer native qualification from it.
 | Local A*/Dijkstra route proposal | Integer octile costs, deterministic ties and expansion, heap and corridor budgets | 240 seeded A*/Dijkstra comparisons, candidate inspection and byte-for-byte replay | Not qualified |
 | Yen alternatives / Prim topology | Generic integer-weight helpers | Loopless alternatives and Euclidean MST edge ordering | Not integrated native routing |
 | Trace width/clearance/edge capsule checks | Exact squared-distance comparisons and half-unit radii | Sampled geometry oracle, exact tangencies and one-unit violations | Not Altium DRC |
-| Through vias in local search | Track layers and via spans authorized separately | Intermediate-layer blocker tested | NOT_RUN |
+| Through, blind and buried vias in local search | Separate track layers, drill spans and per-layer copper | Intermediate-layer blockers, removed lands and hole spacing | NOT_RUN |
 | Guarded same-net replacement | Fixture track/via delete and create, deterministic candidate IDs | Old values, mutation budget and expected pad-pair delta | NOT_RUN |
 | Native patch compilation and execution | Guarded track/arc create, update, delete and replacement. Through-via creation with style and drill-pair evidence | Contract fake, including partial writes, unrelated changes and independent readback | NOT_RUN |
 | Existing via resize, move, span change and deletion | **Round-1 exclusion**. Via rows omit lock state. Geometry-map deletion matches ordinal and XY without verifying lock, net, dimensions or address. | Compiler protection refusals | NOT_RUN |
@@ -40,7 +40,7 @@ report for the actual test count; do not infer native qualification from it.
 
 ## Geometry limitations
 
-Board v2 preserves native integer coordinates or integer micrometres, together with pad stacks, arcs, cutouts, regions, fills, polygons and rule scopes. The fixture solver checks a narrower subset comprising rectangular outlines/keepouts, round pads, straight tracks and uniform through vias. Search terminals must align to the selected grid. Unsupported task geometry and mandatory rules produce explicit refusals. See [the solver and budgets](SOLVER.md), [the contract formats](CONTRACTS.md), [native edit coverage](NATIVE_EDITS.md), [native verification](NATIVE_VERIFICATION.md) and [Machine B recovery](NATIVE_RECOVERY.md).
+Board v2 preserves native integer coordinates or integer micrometres, together with pad stacks, arcs, cutouts, regions, fills, polygons and rule scopes. The fixture solver checks exact or outward-bounded pad stacks, drills, copper arcs, fills, regions with holes, board boundaries and cutouts. Off-grid terminal access and per-layer indexed searches are tested. Native capture, protected readback and physical-walk identity remain separate checks. A partial-span via in a native walk requires stronger evidence for connectivity. Unsupported task geometry and mandatory rules produce explicit refusals. See [the solver and budgets](SOLVER.md), [the contract formats](CONTRACTS.md), [native edit coverage](NATIVE_EDITS.md), [native verification](NATIVE_VERIFICATION.md) and [Machine B recovery](NATIVE_RECOVERY.md).
 
 The geometric connectivity model regards touching same-net copper on a shared
 layer as connected and supported vias/pads as joining their declared layers. It

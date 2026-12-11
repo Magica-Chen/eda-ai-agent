@@ -10,9 +10,10 @@ import ntpath
 from datetime import datetime, timezone
 from pathlib import Path
 from . import __version__
+from .access import access_layers, is_access_track
 from .errors import EdaError, internal_error, require
-from .geometry import (capsule, collisions, connected_pad_pairs, copper,
-                       occupied_layers, octilinear, collinear_overlap, same_net, touches)
+from .geometry import (collisions, connected_pad_pairs, copper,
+                       occupied_layers, octilinear, collinear_overlap, same_net, copper_components, face_on, inside)
 from .model import GROUPS, check_bundle_fields, validate_board, validate_patch, with_copper_edits
 from .contracts import Lifecycle, check_report, command_envelope, structure, validate_receipt
 from .support import check_patch_support, editable_copper, kernel_board
@@ -63,24 +64,61 @@ def inspect_patch(board: dict, patch: dict, *, native=False) -> tuple[dict, dict
                 "OUT_OF_SCOPE", "New copper must be free and belong to the task net")
     validate_board(after)
     modeled = project_board(after, task)
+    for role in task.get("pad_entries",{}):
+        pad = next(p for p in modeled["pads"] if p["id"] == task[role])
+        access_layers(task, role, pad)
+    labeled = set(patch.get("evidence", {}).get("access_tracks", []))
+    require(
+        labeled
+        <= {t["id"] for t in patch["add_tracks"] if t["id"] in labeled and is_access_track(t, task, modeled)},
+        "INVALID_ROUTE_GEOMETRY",
+        "Invalid recorded terminal access",
+    )
     changed = {x["id"] for x in additions + updated}
     c = task["corridor"]
-    for item in [t for t in copper(modeled) if t["id"] in changed] + [t for t in copper(before) if t["id"] in mutated]:
-        a, b, radius = capsule(item)
-        a, b = item.get("arc_extents", (a, b))
-        require(all(c[0]+radius <= p[0] <= c[2]-radius and c[1]+radius <= p[1] <= c[3]-radius for p in (a,b)),
-                "OUT_OF_SCOPE", "Entire changed copper must stay inside corridor")
+    for item in [t for t in copper(modeled) if t["id"] in changed] + [
+        t for t in copper(before) if t["id"] in mutated
+    ]:
+        boxes = [face_on(item, l).box for l in occupied_layers(item)]
+        require(
+            all(inside(box[:2], c) and inside(box[2:], c) for box in boxes),
+            "OUT_OF_SCOPE",
+            "Entire changed copper must stay inside corridor",
+        )
         if native:
-            require(set(occupied_layers(item)) & set(task["route_layers"]), "OUT_OF_SCOPE", "Changed layer outside task")
+            require(
+                set(occupied_layers(item)) & set(task["route_layers"]),
+                "OUT_OF_SCOPE",
+                "Changed layer outside task",
+            )
     for arc in patch["add_arcs"] + [u for u in updated if "center" in u]:
+        require(
+            0 <= arc["start_angle"] <= 360
+            and 0 <= arc["end_angle"] <= 360
+            and (arc["end_angle"] - arc["start_angle"]) % 360 != 0,
+            "UNSUPPORTED_GEOMETRY",
+            "A native arc edit needs distinct angular endpoints",
+        )
         require(arc["width"] == task["width"], "INVALID_ROUTE_GEOMETRY", "Arc width differs from task")
     for track in patch["add_tracks"] + [u for u in updated if "a" in u]:
         require(track["layer"] in task["route_layers"], "OUT_OF_SCOPE", "Track layer not authorized")
-        require(track["width"] == task["width"] and octilinear(track["a"], track["b"]),
-                "INVALID_ROUTE_GEOMETRY", "Width/angle not permitted by task")
+        require(
+            track["width"] == task["width"]
+            and (octilinear(track["a"], track["b"]) or is_access_track(track, task, modeled)),
+            "INVALID_ROUTE_GEOMETRY",
+            "Width/angle not permitted by task",
+        )
         for other in after["tracks"]:
-            if other["id"] != track["id"] and other["net"] == track["net"] and other["layer"] == track["layer"]:
-                require(not collinear_overlap(track["a"], track["b"], other["a"], other["b"]), "OVERLAPPING_COPPER", "Delete/replace old copper; do not stack duplicate segments")
+            if (
+                other["id"] != track["id"]
+                and other["net"] == track["net"]
+                and other["layer"] == track["layer"]
+            ):
+                require(
+                    not collinear_overlap(track["a"], track["b"], other["a"], other["b"]),
+                    "OVERLAPPING_COPPER",
+                    "Delete/replace old copper; do not stack duplicate segments",
+                )
     require(len(patch["add_vias"]) <= task["max_vias"], "VIA_BUDGET_EXCEEDED", "Too many vias")
     for via in patch["add_vias"]:
         require(via["diameter"] == task.get("via_diameter") and via["drill"] == task.get("via_drill")
@@ -98,16 +136,8 @@ def inspect_patch(board: dict, patch: dict, *, native=False) -> tuple[dict, dict
     require(not delta["disconnect"] and after_pairs - before_pairs == expected,
             "CONNECTIVITY_DELTA_MISMATCH", "Observed pad-pair delta differs from the patch")
     # Every added object must be in the source pad's connected component.
-    items = {x["id"]: x for x in copper(modeled) if x["net"] == task["net"]}
-    reachable, queue = {task["source"]}, [task["source"]]
-    while queue:
-        item = items[queue.pop()]; a, b, ra = capsule(item)
-        for identity, other in items.items():
-            if identity in reachable or not set(occupied_layers(item)) & set(occupied_layers(other)):
-                continue
-            d, e, rb = capsule(other)
-            if touches(a, b, ra, d, e, rb):
-                reachable.add(identity); queue.append(identity)
+    components = copper_components(modeled)
+    reachable = {i for i,root in components.items() if root==components[task["source"]]}
     require(changed <= reachable, "STRAY_COPPER", "Candidate includes disconnected extra copper")
     after["revision"] = board["revision"] + 1
     report = check_report({"geometry":"PASS", "target_connectivity":"PASS",

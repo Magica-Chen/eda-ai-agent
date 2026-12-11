@@ -208,7 +208,7 @@ def test_walk_requires_unique_uncapped_identity(fault):
     result = asyncio.run(connectivity(adapter, cap, request))
     assert result["status"] == "UNKNOWN" and result["error"]
     if fault == "blind":
-        assert "Blind" in result["error"]
+        assert result["walks"]  # The adapter inspected the touched walks.
 
 
 def test_native_walk_preserves_previously_connected_branch_even_with_empty_ratsnest(tmp_path, monkeypatch):
@@ -663,6 +663,15 @@ def test_partial_walk_preserves_positive_short_evidence(issue, foreign, expected
     )
     if issue == "cap":
         peer.walk_cap = 2
+    if issue == "unresolved":
+        # Preserve the observed wire prefix, then supply a capture whose custom
+        # contour is unavailable. A rotated round pad now has a proven box.
+        observations={}
+        for name in ("J1","U1"):
+            seed=f"Component={name}|Name=1"
+            observations[seed]=copper_walk(peer,dict(filter=seed,max=20000))
+        peer.probes["pcb.connected_copper"]=observations
+        peer.sections["pads"][-1]["copper"][0][1]="custom"
     cap = asyncio.run(capture(adapter))
     r = asyncio.run(connectivity(adapter, cap, patch(cap)))
     assert r["status"] == expected

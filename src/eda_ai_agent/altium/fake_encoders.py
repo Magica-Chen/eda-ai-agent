@@ -10,7 +10,9 @@ from html import escape
 import ntpath
 from pathlib import PureWindowsPath
 
-from ..geometry import half, point_segment, touches
+from ..geometry import Solid, expand, half, near, point_segment, stroke, touches
+from ..shapes import pad_face, contour_face
+from .native_geometry import loop
 
 from ..storage import canonical
 from .document_files import DocumentFiles
@@ -683,6 +685,8 @@ class Stroke:
     arc: dict | None = None
     mask_margin: float = 0
 
+    land: Solid | None = None
+
     def at(self, angle):
         a = math.radians(angle)
         return (
@@ -714,6 +718,8 @@ class Stroke:
         # (Utils.pas:2264-2268,2314-2318). PrimPrimDistance uses copper (PCB.pas:14681-14688).
         w = self.half_width + self.mask_margin
         bounds = (min(xs) - w, min(ys) - w, max(xs) + w, max(ys) + w)
+        if self.land:
+            bounds = expand(self.land.box,self.mask_margin)
         return dict(
             kind=self.kind,
             layer=self.layer,
@@ -727,6 +733,15 @@ class Stroke:
 def strokes_touch(a, b):
     if a.layer != b.layer and "MultiLayer" not in (a.layer, b.layer):
         return False
+    if a.land or b.land:
+        # PCB.pas:14681-14688 uses PrimPrimDistance on copper, independent of mask.
+        if a.arc or b.arc:
+            raise FakeCommandError(
+                "UNSUPPORTED_MODEL", "Supply walk observations for arc-to-shaped-pad contact"
+            )
+        return near(
+            a.land or stroke(*a.ends, a.half_width), b.land or stroke(*b.ends, b.half_width), contact=True
+        )
     margin = a.half_width + b.half_width
     if not a.arc and not b.arc:
         return touches(*a.ends, a.half_width, *b.ends, b.half_width)
@@ -808,13 +823,23 @@ def walk_shapes(peer):
         point = (p["x"], p["y"])
         shape, sx, sy = p["top"] if p["layer"] != "BottomLayer" else p["bot"]
         if (
-            shape != "round"
-            or sx != sy
-            or not p["simple"]
+            not p["simple"]
             or len(p["copper"]) != 1
-            or any(p["copper"][0][5:7])
+            or p["hole"]
+            or shape not in ("round", "rect", "roundrect", "octagon")
+            or p["rotation"] % 90
+            and not (shape == "round" and sx == sy and not any(p["copper"][0][5:7]))
         ):
             raise FakeCommandError("UNSUPPORTED_MODEL", "Supply a wire observation for this pad stack")
+        # PCB.pas:29087-29110 publishes [layer,shape,sx,sy,corner,ox,oy].
+        cell = p["copper"][0]
+        if cell[1:4] != [shape, sx, sy] or (len(cell) > 7 and cell[7]):
+            raise FakeCommandError("UNSUPPORTED_MODEL", "Supply a wire observation for effective copper")
+        land = pad_face(
+            point,
+            p["rotation"],
+            dict(shape=shape, size_x=sx, size_y=sy, corner_percent=cell[4], offset=cell[5:7]),
+        ).outer[0]
         yield Stroke(
             "pad",
             p["layer"],
@@ -822,6 +847,7 @@ def walk_shapes(peer):
             (point, point),
             half(sx),
             f"Component={p['comp']}|Name={p['name']}",
+            land=None if shape == "round" and sx == sy and not any(cell[5:7]) else land,
             mask_margin=mask_margin(peer, "pad", p, sx, {c[0] for c in p["copper"]}),
         )
     for t in peer.rows["track"].values():
@@ -836,6 +862,11 @@ def walk_shapes(peer):
             yield stroke
     for v in peer.rows["via"].values():
         p = (v["x"], v["y"])
+        # PCB.pas:14681-14688, Library.pas:19464-19467. The script checks no
+        # via endpoints here; the editor supplies PrimPrimDistance. A partial
+        # span needs an observed walk rather than a synthetic all-layer disc.
+        if set((v["low_layer"], v["high_layer"])) != {"TopLayer", "BottomLayer"}:
+            raise FakeCommandError("UNSUPPORTED_MODEL", "Supply an observed walk for a blind or buried via")
         if any(size_on_layer(v, l) != v["size"] for l in layers):
             raise FakeCommandError("UNSUPPORTED_MODEL", "Supply a wire observation for this via stack")
         yield Stroke(
@@ -846,10 +877,31 @@ def walk_shapes(peer):
             half(v["size"]),
             mask_margin=mask_margin(peer, "via", v, v["size"], {v["low_layer"], v["high_layer"]}),
         )
-    if peer.sections["copper"]:
-        raise FakeCommandError(
-            "UNSUPPORTED_MODEL", "Supply walk observations for additional layout primitives"
-        )
+    for raw in peer.sections["copper"]:
+        # Library.pas:19452-19462 and PCB.pas:14668-14678 filter keepouts,
+        # artwork and non-copper regions. Polygon parents are absent from
+        # the walk iterator (PCB.pas:14791); the poured children are present.
+        kind = raw["k"]
+        if raw["keepout"] or raw["layer"] not in layers or kind == "polygon":
+            continue
+        if kind == "region":
+            if not raw["copper"] or raw["cutout"]:
+                continue
+            if raw.get("shape") or any(len(p) != 2 for ring in (raw["pts"], *raw["holes"]) for p in ring):
+                raise FakeCommandError(
+                    "UNSUPPORTED_MODEL", "Supply a wire observation for curved region copper"
+                )
+            land = contour_face(dict(outer=loop(raw["pts"]), holes=[loop(h) for h in raw["holes"]])).outer[0]
+        elif kind == "fill" and raw["v"][4] % 90 == 0:
+            # PCB.pas:29540-29551 emits two corners and rotation; the pinned
+            # layout/read_altium.py:365-372 rotates around their midpoint.
+            x, y, u, v, angle = raw["v"]
+            land = pad_face(
+                (half(x + u), half(y + v)), angle, dict(shape="rect", size_x=abs(u - x), size_y=abs(v - y))
+            ).outer[0]
+        else:
+            raise FakeCommandError("UNSUPPORTED_MODEL", "Supply a wire observation for this copper")
+        yield Stroke(kind, raw["layer"], raw["net"], (land.points[0],) * 2, 0, land=land)
 
 
 def copper_walk(peer, params):

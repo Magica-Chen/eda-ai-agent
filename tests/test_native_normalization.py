@@ -218,7 +218,11 @@ def test_stack_hole_shapes_and_untrusted_custom_bounds(shape):
     assert obj["shape"] == (shape if shape != "new-shape" else "custom")
     if obj["shape"] == "custom":
         assert any(r["id"] == obj["id"] and "bounds" not in r for r in board["coverage"]["unsupported"])
-    assert obj["id"] in refusal("UNSUPPORTED_GEOMETRY", kernel_board, board, task(board))["object_ids"]
+        assert obj["id"] in refusal("UNSUPPORTED_GEOMETRY",kernel_board,board,task(board))["object_ids"]
+    else:
+        modeled=next(p for p in kernel_board(board,task(board))["pads"] if p["id"]==obj["id"])
+        assert modeled["faces"][TOP].outer and not modeled["faces"][BOTTOM].inner
+        assert modeled["faces"][BOTTOM].drill
 
 
 def test_region_holes_fills_cutout_true_arc_keepout_and_polygon_arc():
@@ -243,10 +247,8 @@ def test_region_holes_fills_cutout_true_arc_keepout_and_polygon_arc():
     assert arc == dict(kind="arc", at=[0, 10], center=[0, 0], radius=10, start_angle=0, end_angle=90)
     rejected = refusal("UNSUPPORTED_GEOMETRY", kernel_board, board, task(board))["object_ids"]
     assert {r["kind"] for r in board["coverage"]["unsupported"]} == {
-        "cutout",
         "region",
         "keepout",
-        "polygon",
     }
     assert {r["id"] for r in board["coverage"]["unsupported"]} <= set(rejected)
 
@@ -445,7 +447,7 @@ def test_realistic_capture_routes_clear_corridor_and_names_touching_obstacles(tm
         service.propose,
         task(board, net="NEAR", source="U2.1", target="J2.1", corridor=[100000, 600000, 900000, 700000]),
     )
-    assert blocked["object_ids"] == sorted((arc["id"], via["id"], polygon["id"], text_issue["id"]))
+    assert blocked["object_ids"] == [text_issue["id"]]
 
 
 @pytest.mark.parametrize(

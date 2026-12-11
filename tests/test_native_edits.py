@@ -432,7 +432,7 @@ def test_arc_extent_and_clearance_use_entire_sweep():
     f, a, cap = setup(tracks=[{**TRACK, "net": "GND", "a": [500000, 590000], "b": [500000, 610000]}])
     with pytest.raises(EdaError) as e:
         compile_patch(patch(cap, arcs=[ARC]), cap)
-    assert e.value.code == "UNSUPPORTED_GEOMETRY"
+    assert e.value.code == "GEOMETRY_REJECTED"
 
 
 def test_compile_rejects_forged_capture_or_changed_session():

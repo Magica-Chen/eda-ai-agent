@@ -127,6 +127,14 @@ def normalize_rules(raw, section, classes, top):
             kind = "edge_clearance"
             values = {"clearance": t["gap"]} if "gap" in t else {}
             evidence["per_object_clearance"] = "unknown"
+        elif desc.startswith("hole to hole clearance"):
+            # layout/rules.py:39 identifies the rule by descriptor. PCB.pas:29720-29732
+            # uses the ordinal to read a typed TCoord gap for several rule classes.
+            kind, values, supported = (
+                "hole_clearance",
+                ({"clearance": t["gap"]} if "gap" in t else {}),
+                "gap" in t,
+            )
         elif name in rooms:
             kind = "room"
             evidence.update(room=rooms[name], room_rule=room_details[name])

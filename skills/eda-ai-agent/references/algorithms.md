@@ -26,7 +26,7 @@ Use the same task and budgets when comparing algorithms.
 
 For `SEARCH_BUDGET_EXHAUSTED`, compare the reported limits with expansions,
 peak heap size and layered corridor-cell count. A narrower corridor or a
-coarser grid can fit a cell cap. Check that both pad centres still align.
+coarser grid can fit a cell cap. Check that each pad has a clear access segment to the new grid.
 For `NO_PATH_IN_SEARCH_GRAPH`, review the expanded bounds and recurring
 blocker IDs. The cheapest pending state includes its estimated remaining
 planar cost, and an empty queue reports a null frontier. Consider a wider

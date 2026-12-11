@@ -234,14 +234,6 @@ def _normalize(raw):
         )
     else:
         issue(board, "unknown", "primitive-counter", "board", "Native primitive counts unavailable")
-    if any(len(p) == 7 for p in source["outline"]):
-        issue(
-            board,
-            "unsupported",
-            "board_outline",
-            "outline",
-            "Native arc interval retained; traversal direction unresolved",
-        )
     for split in source["split_planes"]:
         if not split["regions"]:
             issue(board, "unknown", "split-" + digest(split), "split_plane", "Missing split-plane boundary")
