@@ -11,6 +11,10 @@ from .bridge import PIN, WireReply
 from .fake_boards import NUMBERS, clearance_cells, design, observations
 from .fake_encoders import (
     FakeDocumentFiles,
+    FAKE_WORKSPACE,
+    batch_drc,
+    copper_walk,
+    unrouted_nets,
     document_command,
     component_text,
     layout_copper,
@@ -41,6 +45,9 @@ class FakeAltiumTransport:
         self.serial, self._next_address = 0, 1000
         self.rows = {k: {} for k in (*GEOMETRY, "text")}
         defaults, reads, live = observations(path, scenario)
+        self.drc_runs = deque()
+        self.walk_cap = 20000
+        self.ratsnest = {}
         self.sections = deepcopy({**defaults, **(sections or {})})
         self.nets = {"A", "GND", *(p["net"] for p in self.sections["pads"])}
         self.probes = deepcopy({**reads, **(probes or {})})
@@ -158,7 +165,7 @@ class FakeAltiumTransport:
                 pong=True,
                 protocol_version=self.protocol_version,
                 script_version=self.script_version,
-                workspace_dir="contract",
+                workspace_dir=FAKE_WORKSPACE,
                 altium_version="contract",
                 script_projects=[],
             )
@@ -268,22 +275,11 @@ class FakeAltiumTransport:
             )
             return {field: [], "count": 0}
         if wire == "pcb.run_drc":
-            # PCB.pas:3239-3251. Even an empty model cannot confirm a native DRC.
-            return dict(
-                mode="batch",
-                board_path=self.path,
-                drc_triggered=False,
-                drc_confirmed=False,
-                batch_returned=False,
-                report_present=False,
-                report_path="",
-                violation_count=0,
-                violations=[],
-            )
+            return batch_drc(self)
         if wire == "pcb.get_unrouted_nets":
-            return dict(unrouted_nets=[], net_count=0, total_unrouted=0, reanalyzed=True)
+            return unrouted_nets(self)
         if wire == "pcb.connected_copper":
-            raise FakeCommandError("NOT_FOUND", "No modeled pad walk for that seed")
+            return copper_walk(self, p)
         raise AssertionError(wire)
 
     def _layout(self, p, fault):

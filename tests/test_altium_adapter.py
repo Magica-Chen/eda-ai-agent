@@ -225,6 +225,7 @@ def test_probe_fields_and_fake_provenance(pair):
     peer.probes["pcb.get_rule_properties"] = {
         "Clearance": dict(name="Clearance", rule_kind=0, enabled=True, priority=1, descriptor="Clearance")
     }
+    peer.drc_runs.append({"confirmed": False})
     peer.probes["pcb.connected_copper"] = {
         "Component=U1|Name=1": dict(total=1, capped=False, nets=["A"], objects=[{"kind": "pad"}])
     }

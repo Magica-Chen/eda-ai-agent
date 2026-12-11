@@ -17,5 +17,14 @@
     "effect_current": {"type": "boolean"}
   },
   "required": ["schema", "backend", "status", "operation_id", "payload_fingerprint"],
-  "additionalProperties": false
+  "additionalProperties": false,
+  "if": {"type":"object","properties":{"backend":{"const":"fixture"}},"required":["backend"]},
+  "then": {
+    "type":"object","properties":{"checks":{"type":"object","properties":{"checks":{
+      "type":"array","items":{
+        "if":{"type":"object","properties":{"name":{"const":"native_drc"}},"required":["name"]},
+        "then":{"type":"object","properties":{"status":{"const":"NOT_RUN"}}}
+      }
+    }}}}
+  }
 }

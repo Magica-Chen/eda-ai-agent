@@ -33,7 +33,7 @@ Through-vias require the declared span and dimensions, a matching non-backdrill 
 
 | Outcome | Meaning |
 |---|---|
-| `READBACK_VERIFIED` | All acknowledgements, document comparisons and the observed connectivity delta passed. DRC remains `NOT_RUN`. |
+| `READBACK_VERIFIED` | All edit acknowledgements, document comparisons and the observed connectivity delta passed. The executor then performs [native verification](NATIVE_VERIFICATION.md) before acceptance. |
 | `REJECTED` | The attempt failed and fresh readback proved the pre-dispatch document intact. After any dispatched write, the comparison uses the original baseline. |
 | `IN_DOUBT` | A partial change, drift, uncertain outstanding write or unproven readback needs reconciliation. |
 

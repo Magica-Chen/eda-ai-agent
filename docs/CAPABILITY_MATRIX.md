@@ -17,7 +17,10 @@ report for the actual test count; do not infer native qualification from it.
 | Native patch compilation and execution | Guarded track/arc create, update, delete and replacement. Through-via creation with style and drill-pair evidence | Contract fake, including partial writes, unrelated changes and independent readback | NOT_RUN |
 | Existing via resize, move, span change and deletion | **Round-1 exclusion**. Via rows omit lock state. Geometry-map deletion matches ordinal and XY without verifying lock, net, dimensions or address. | Compiler protection refusals | NOT_RUN |
 | Locked/protected object refusal | Fixture policy and A04 live identity/lock checks before each native write | Lock, ownership, ambiguity, stale address and protected net refusals | NOT_RUN |
-| Existing pad connectivity preservation | Fixture model | Yes | Normalized subsets tested offline |
+| Target and branch connectivity | Physical pad-seeded walks joined to normalized copper, baseline pair preservation, supporting ratsnest reanalysis | Contract fake, capped/ambiguous walks and broken branch with zero ratsnest lines | NOT_RUN |
+| Protected geometry | Whole-patch A05 remainder with live identities and native source digests | Changed IDs and source-only drift | NOT_RUN |
+| Batch DRC and mandatory rules | Archived per-run HTML and SHA-256, checked descriptors and first-100 marker delta | Stale, stopped, missing, truncated and pre-existing violations | NOT_RUN |
+| Requested durable patch | Verified save, geometry/rule fingerprints and fresh walks after reopen | Changed addresses, failed reopen, uncertain save and fake release gate | NOT_RUN |
 | Idempotent patch receipts | Atomic fixture store and per-document Machine B journal | Replay, conflict, process interruption, per-step sync and cross-workspace refusal | NOT_RUN |
 | Checkpoint, reconcile and restore | Fixture checkpoints and verified native save-copy, discard-close, backup, replacement and reopen | Contract fake, including unsaved copper, partial replacement and failed restore | NOT_RUN |
 | Machine B single writer and persistence | OS lock, upstream claim, recorded lease break, explicit save and reopen | Contention, dead process, disk change and fresh row identities | NOT_RUN |
@@ -37,7 +40,7 @@ report for the actual test count; do not infer native qualification from it.
 
 ## Geometry limitations
 
-Board v2 preserves native integer coordinates or integer micrometres, together with pad stacks, arcs, cutouts, regions, fills, polygons and rule scopes. The fixture solver checks a narrower subset comprising rectangular outlines/keepouts, round pads, straight tracks and uniform through vias. Search terminals must align to the selected grid. Unsupported task geometry and mandatory rules produce explicit refusals. See [the contract formats](CONTRACTS.md), [native edit coverage](NATIVE_EDITS.md) and [Machine B recovery](NATIVE_RECOVERY.md).
+Board v2 preserves native integer coordinates or integer micrometres, together with pad stacks, arcs, cutouts, regions, fills, polygons and rule scopes. The fixture solver checks a narrower subset comprising rectangular outlines/keepouts, round pads, straight tracks and uniform through vias. Search terminals must align to the selected grid. Unsupported task geometry and mandatory rules produce explicit refusals. See [the contract formats](CONTRACTS.md), [native edit coverage](NATIVE_EDITS.md), [native verification](NATIVE_VERIFICATION.md) and [Machine B recovery](NATIVE_RECOVERY.md).
 
 The geometric connectivity model regards touching same-net copper on a shared
 layer as connected and supported vias/pads as joining their declared layers. It

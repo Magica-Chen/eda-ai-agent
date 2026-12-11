@@ -149,7 +149,8 @@ def check_wire(verb, params, path):
         check(params["object1"], "NO_OBJECT", "Expected a rule object")
     elif wire == "pcb.connected_copper":
         check(
-            params["object_type"] == "pad"
+            params["max"] == 20000
+            and params["object_type"] == "pad"
             and re.fullmatch(r"Component=[^|=]+\|Name=[^|=]+", params["filter"]),
             "BAD_PARAM",
             "Expected one component/pad seed",

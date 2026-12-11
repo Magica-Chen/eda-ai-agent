@@ -16,13 +16,16 @@ def parser():
     parser.add_argument("--state-dir", required=True)
     subs = parser.add_subparsers(required=True)
     native = subs.add_parser("native").add_subparsers(dest="action", required=True)
-    for name in ("patch", "save", "reopen", "reconcile", "restore", "resolve"):
+    for name in ("patch", "save", "reopen", "reconcile", "restore", "resolve", "drc", "verify"):
         p = native.add_parser(name, allow_abbrev=False)
         if name == "patch":
+            p.add_argument("--durable", action="store_true")
             p.add_argument("--patch", required=True)
             p.add_argument("--capture", required=True)
         else:
             p.add_argument("operation_id")
+        if name == "verify":
+            p.add_argument("--patch-operation-id", required=True)
         if name != "reconcile":
             p.add_argument("--ack-board", required=True)
         p.add_argument("--break-lease", action="store_true")

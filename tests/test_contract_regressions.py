@@ -111,7 +111,7 @@ def test_registry_separates_native_probes_from_fixture_capabilities():
         assert "mcp" in entries[name]["interfaces"]
     assert "mcp" in entries["route.apply"]["interfaces"]
     assert "mcp" in entries["bundle.run"]["interfaces"]
-    assert entries["native.drc"]["implementation_state"] == "planned"
+    assert entries["native.drc"]["implementation_state"] == "partial"
 
 
 def test_partial_multilayer_pad_cannot_hide_inner_layer_collision(board, task):

@@ -3,9 +3,14 @@
 from collections import Counter
 from copy import deepcopy
 from itertools import count
+from dataclasses import dataclass
 import hashlib
+import math
+from html import escape
 import ntpath
 from pathlib import PureWindowsPath
+
+from ..geometry import point_segment, segment_distance
 
 from ..storage import canonical
 from .document_files import DocumentFiles
@@ -74,9 +79,9 @@ def layout_primitive(kind, obj, layers):
             low=low,
             high=high,
             sizes=sizes,
-            tent=[False, False],
-            from_hole=False,
-            mask=None,
+            tent=obj.get("tent", [False, False]),
+            from_hole=obj.get("from_hole", False),
+            mask=obj.get("mask"),
         )
     return out
 
@@ -171,7 +176,8 @@ def resolve_layer(board, name):
 def layer_user_name(board, token):
     # RowsCore.pas:1502-1519 returns the stack layer name or empty on a missing entry.
     return next(
-        (layer["name"] for layer in [*board["layers"], *board["mech_layers"]] if layer["id"] == token), ""
+        (layer["name"] for layer in [*board["layers"], *board["mech_layers"]] if layer["id"] == token),
+        "",
     )
 
 
@@ -409,11 +415,23 @@ class FakeDocumentFiles(DocumentFiles):
 
     def __init__(self, peer):
         self.peer = peer
+        self.report_html = None
+        self.report_revision = 0
         self.context = {}
         self.age = {}
         self.file_age_tick = count(1).__next__  # Each tick represents two seconds.
         self.destinations = {}
         self.store(peer.path, self.image())
+
+    def report_metadata(self, workspace):
+        if self.report_html is not None:
+            return dict(mtime_ns=self.report_revision, size=len(self.report_html))
+        return None
+
+    def read_report(self, workspace):
+        if self.report_html is None:
+            raise FileNotFoundError("No contract batch report")
+        return self.report_html
 
     def image(self):
         return deepcopy(dict(rows=self.peer.rows, sections=self.peer.sections, probes=self.peer.probes))
@@ -481,7 +499,10 @@ def document_command(peer, wire, p):
         saved = files.age[ntpath.normcase(path)] > old
         peer.modified = was and not saved
         return dict(
-            file_path=path, saved=saved, was_modified=was, reason="" if saved else "File did not get newer"
+            file_path=path,
+            saved=saved,
+            was_modified=was,
+            reason="" if saved else "File did not get newer",
         )
     if wire == "application.close_document":
         # Application.pas:333-394. KeptByProject is a SchDoc-only exception.
@@ -558,3 +579,306 @@ def document_command(peer, wire, p):
             dirty_after=int(peer.modified),
         )
     return None
+
+
+FAKE_WORKSPACE = r"C:\contract"
+
+
+def batch_drc(peer):
+    # PCB.pas:3012-3129,3227-3249. The shared HTML can survive a failed deletion.
+    # Altium's summary and rule table are captured in tests/fixtures/drc_batch_report_clean.html upstream.
+    spec = peer.drc_runs.popleft() if peer.drc_runs else {}
+    files = peer.document_files
+    markers = spec.get("violations", [])
+    sheet = peer.sections["rules"]["rules"]
+    checked = spec.get("checked", [r["name"] for r in sheet if r["enabled"]])
+    if not spec.get("stale"):
+        if not spec.get("confirmed", True):
+            files.report_html = None
+        else:
+
+            def row(prefix, k, v):
+                return (
+                    f'<tr><td class="{prefix}1">{escape(k)}</td><td class="{prefix}2"></td>'
+                    f'<td class="{prefix}3">{escape(str(v))}</td></tr>'
+                )
+
+            page = [
+                '<html><head><meta name="eda-ai-agent-backend" content="contract_fake"></head><table>',
+                row("front_matter_column", "Filename:", spec.get("board_path", peer.path)),
+                "</table><table>",
+                row("DRC_summary_header_col", "Warnings:", spec.get("warnings", 0)),
+                row("DRC_summary_header_col", "Rule Violations:", len(markers)),
+            ]
+            if "waived" in spec:
+                page.append(row("DRC_summary_header_col", "Waived Violations:", spec["waived"]))
+            page.append(
+                '</table><table><tr><th class="column1">Rule Violations</th><th class="column2">Count</th></tr>'
+            )
+            counts = Counter(m.get("rule") for m in markers)
+            rows = [(r["descriptor"], counts[r["name"]]) for r in sheet if r["name"] in checked]
+            for name, value in [*rows, ("Total", sum(n for _, n in rows))]:
+                page.append(
+                    f'<tr><td class="column1">{escape(name)}</td><td class="column2">{value}</td></tr>'
+                )
+            page.append("</table>")
+            if "limit" in spec:
+                page.append(f"More than {spec['limit']} violations detected, DRC was stopped")
+            page.append("</html>")
+            files.report_revision += 1
+            files.report_html = spec.get("html", "".join(page).encode())
+    present = files.report_html is not None
+    return dict(
+        mode="batch",
+        board_path=peer.path,
+        drc_triggered=True,
+        drc_confirmed=present,
+        batch_returned=spec.get("batch_returned", present and not spec.get("stale")),
+        report_present=present,
+        report_path=ntpath.join(FAKE_WORKSPACE, "drc_batch_report.html"),
+        violation_count=len(markers),
+        violations=markers[:100],
+    )
+
+
+def unrouted_nets(peer):
+    # PCB.pas:13717-13838. Only nets with existing connection objects enter reanalysis.
+    rows = []
+    for net in list(peer.ratsnest):
+        if peer.ratsnest[net]:
+            seen = set()
+            islands = 0
+            for p in peer.sections["pads"]:
+                if p["net"] != net:
+                    continue
+                seed = f"Component={p['comp']}|Name={p['name']}"
+                walk = copper_walk(peer, dict(filter=seed, max=20000))
+                if walk["capped"]:
+                    raise FakeCommandError("UNSUPPORTED_MODEL", "Incomplete contract ratsnest model")
+                first = tuple(walk["objects"][0].items())
+                if first not in seen:
+                    islands += 1
+                    seen.update(tuple(o.items()) for o in walk["objects"] if o["kind"] == "pad")
+            peer.ratsnest[net] = max(0, islands - 1)
+            if peer.ratsnest[net]:
+                rows.append(dict(net=net, unrouted_connections=peer.ratsnest[net]))
+    return dict(
+        unrouted_nets=rows,
+        net_count=len(rows),
+        total_unrouted=sum(r["unrouted_connections"] for r in rows),
+        reanalyzed=True,
+    )
+
+
+@dataclass
+class Stroke:
+    """Round-ended line or circular arc in the synthetic solid-copper model."""
+
+    kind: str
+    layer: str
+    net: str
+    ends: tuple
+    half_width: float
+    seed: str = ""
+    arc: dict | None = None
+    mask_margin: float = 0
+
+    def at(self, angle):
+        a = math.radians(angle)
+        return (
+            self.arc["cx"] + self.arc["radius"] * math.cos(a),
+            self.arc["cy"] + self.arc["radius"] * math.sin(a),
+        )
+
+    def includes(self, angle):
+        start = self.arc["start_angle"]
+        sweep = (self.arc["end_angle"] - start) % 360
+        return not sweep or (angle - start) % 360 <= sweep
+
+    def angle(self, point):
+        return math.degrees(math.atan2(point[1] - self.arc["cy"], point[0] - self.arc["cx"]))
+
+    def distance(self, point):
+        if not self.arc:
+            return point_segment(point, *self.ends)
+        if self.includes(self.angle(point)):
+            return abs(math.dist(point, (self.arc["cx"], self.arc["cy"])) - self.arc["radius"])
+        return min(math.dist(point, p) for p in self.ends)
+
+    def row(self):
+        points = list(self.ends)
+        if self.arc:
+            points.extend(self.at(a) for a in (0, 90, 180, 270) if self.includes(a))
+        xs, ys = zip(*points)
+        # PCB.pas:14842-14847 emits BoundingRectangle, including the mask on pads/vias
+        # (Utils.pas:2264-2268,2314-2318). PrimPrimDistance uses copper (PCB.pas:14681-14688).
+        w = self.half_width + self.mask_margin
+        bounds = (min(xs) - w, min(ys) - w, max(xs) + w, max(ys) + w)
+        return dict(
+            kind=self.kind,
+            layer=self.layer,
+            net=self.net or "(no net)",
+            **dict(
+                zip(("left", "bottom", "right", "top"), [layout_number(round(v) / 10000) for v in bounds])
+            ),
+        )
+
+
+def strokes_touch(a, b):
+    if a.layer != b.layer and "MultiLayer" not in (a.layer, b.layer):
+        return False
+    margin = a.half_width + b.half_width
+    if not a.arc and not b.arc:
+        return segment_distance(*a.ends, *b.ends) <= margin
+    if not a.arc:
+        a, b = b, a
+    if any(a.distance(p) <= margin for p in b.ends) or any(b.distance(p) <= margin for p in a.ends):
+        return True
+    center = (a.arc["cx"], a.arc["cy"])
+    radius = a.arc["radius"]
+    if b.arc:
+        # Interior minima lie on the line of centres or at an intersection of the two circles.
+        other = (b.arc["cx"], b.arc["cy"])
+        angle = a.angle(other)
+        angles = [angle, angle + 180]
+        d = math.dist(center, other)
+        if d:
+            cosine = (radius**2 + d**2 - b.arc["radius"] ** 2) / (2 * radius * d)
+            if abs(cosine) <= 1:
+                offset = math.degrees(math.acos(cosine))
+                angles.extend((angle - offset, angle + offset))
+    else:
+        # Interior extrema have radial direction normal to the line. Also test its circle crossings.
+        (x, y), (x1, y1) = b.ends
+        dx, dy = x1 - x, y1 - y
+        length = math.hypot(dx, dy)
+        if not length:
+            return False
+        normal = math.degrees(math.atan2(dy, dx)) + 90
+        angles = [normal, normal + 180]
+        dist = ((center[0] - x) * dy - (center[1] - y) * dx) / length
+        if abs(dist) <= radius:
+            foot_x, foot_y = center[0] - dy * dist / length, center[1] + dx * dist / length
+            h = math.sqrt(max(0, radius**2 - dist**2))
+            angles.extend(
+                a.angle((foot_x + sign * h * dx / length, foot_y + sign * h * dy / length))
+                for sign in (-1, 1)
+            )
+    return any(a.includes(angle) and b.distance(a.at(angle)) <= margin + 1e-7 for angle in angles)
+
+
+def rule_mask_expansion(peer, kind):
+    # PCB.pas:12400-12412: signed radial expansion and unary scope. The pinned
+    # layout/rules.py:60-61,338,418-424,442-449 gives priority and the 4 mil default.
+    for r in sorted(peer.sections["rules"]["rules"], key=lambda r: r["priority"]):
+        desc = r["descriptor"].casefold()
+        if not r["enabled"] or not desc.startswith("solder mask expansion"):
+            continue
+        scope = r["scope1"].strip().casefold()
+        if scope not in ("all", "isvia", "ispad"):
+            raise FakeCommandError("UNSUPPORTED_MODEL", "Supply a walk observation for this mask rule scope")
+        if scope not in ("all", "is" + kind):
+            continue
+        value = re.search(r"\bexpansion\s*=\s*(-?\d*\.?\d+)\s*(mil|mm)\s*\)", desc)
+        if value is None:
+            raise FakeCommandError("UNSUPPORTED_MODEL", "Unreadable solder mask expansion")
+        mils = float(value[1]) if value[2] == "mil" else float(value[1]) / 0.0254
+        return round(mils * 10000)
+    return 40000
+
+
+def mask_margin(peer, kind, obj, diameter, layers):
+    # PCB.pas:28995-29024 exports tenting per face, manual expansion per face or
+    # null for a rule, and the hole-edge switch. layout/drc.py:500-540 describes
+    # the corresponding openings. Bound the union of copper and exposed openings.
+    manual = obj.get("mask")
+    tent = obj.get("tent", [False, False])
+    base = obj["hole"] if obj.get("from_hole") and obj["hole"] > 0 else diameter
+    margin = 0
+    for side, layer in enumerate(("TopLayer", "BottomLayer")):
+        if layer in layers and not tent[side]:
+            expansion = manual[side] if manual is not None else rule_mask_expansion(peer, kind)
+            margin = max(margin, (base - diameter) / 2 + expansion)
+    return margin
+
+
+def walk_shapes(peer):
+    layers = {s["id"] for s in peer.sections["board"]["layers"] if s["kind"] == "signal"}
+    for p in peer.sections["pads"]:
+        point = (p["x"], p["y"])
+        shape, sx, sy = p["top"] if p["layer"] != "BottomLayer" else p["bot"]
+        if (
+            shape != "round"
+            or sx != sy
+            or not p["simple"]
+            or len(p["copper"]) != 1
+            or any(p["copper"][0][5:7])
+        ):
+            raise FakeCommandError("UNSUPPORTED_MODEL", "Supply a wire observation for this pad stack")
+        yield Stroke(
+            "pad",
+            p["layer"],
+            p["net"],
+            (point, point),
+            sx / 2,
+            f"Component={p['comp']}|Name={p['name']}",
+            mask_margin=mask_margin(peer, "pad", p, sx, {c[0] for c in p["copper"]}),
+        )
+    for t in peer.rows["track"].values():
+        if t["layer"] in layers:
+            yield Stroke(
+                "track", t["layer"], t["net"], ((t["x1"], t["y1"]), (t["x2"], t["y2"])), t["width"] / 2
+            )
+    for arc in peer.rows["arc"].values():
+        if arc["layer"] in layers:
+            stroke = Stroke("arc", arc["layer"], arc["net"], (), arc["width"] / 2, arc=arc)
+            stroke.ends = tuple(stroke.at(arc[k]) for k in ("start_angle", "end_angle"))
+            yield stroke
+    for v in peer.rows["via"].values():
+        p = (v["x"], v["y"])
+        if any(size_on_layer(v, l) != v["size"] for l in layers):
+            raise FakeCommandError("UNSUPPORTED_MODEL", "Supply a wire observation for this via stack")
+        yield Stroke(
+            "via",
+            "MultiLayer",
+            v["net"],
+            (p, p),
+            v["size"] / 2,
+            mask_margin=mask_margin(peer, "via", v, v["size"], {v["low_layer"], v["high_layer"]}),
+        )
+    if peer.sections["copper"]:
+        raise FakeCommandError(
+            "UNSUPPORTED_MODEL", "Supply walk observations for additional layout primitives"
+        )
+
+
+def copper_walk(peer, params):
+    # PCB.pas:14668-14892. First matched pad, native zero-distance touch independent of net,
+    # MultiLayer/via spans, breadth-first order; bounding rectangles in mils, no address.
+    shapes = list(walk_shapes(peer))
+    seed = next((i for i, s in enumerate(shapes) if s.seed == params["filter"]), None)
+    if seed is None:
+        raise FakeCommandError("NOT_FOUND", "The seed matched nothing")
+    queue, seen, capped = [seed], {seed}, False
+    cap = min(peer.walk_cap, params["max"])
+    for i in queue:
+        for j, other in enumerate(shapes):
+            if j in seen or not strokes_touch(shapes[i], other):
+                continue
+            if len(queue) >= cap:
+                capped = True
+                break
+            seen.add(j)
+            queue.append(j)
+        if capped:
+            break
+    objects = [shapes[i].row() for i in queue]
+    counts = Counter(row["kind"] for row in objects)
+    return dict(
+        total=len(objects),
+        capped=capped,
+        objects=objects,
+        nets=sorted({row["net"] for row in objects}),
+        ms=0,
+        **{k + "s": counts[k] for k in ("pad", "track", "arc", "via", "fill", "region")},
+    )

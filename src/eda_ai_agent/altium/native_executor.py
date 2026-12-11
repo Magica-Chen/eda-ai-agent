@@ -70,7 +70,7 @@ def verify_delta(patch, baseline, final):
     return delta
 
 
-async def _execute_patch(adapter, patch, baseline, journal):
+async def _execute_patch(adapter, patch, baseline, journal, *, on_verified=None):
     """Accept a patch and its evidence, never a caller-supplied dispatch plan."""
     # Freeze input across awaits. The caller can retain both Python objects.
     patch, baseline = deepcopy(patch), deepcopy(baseline)
@@ -123,16 +123,16 @@ async def _execute_patch(adapter, patch, baseline, journal):
                 m = mutations[ident]
                 check_target(m["kind"], fresh["board"], m, task["net"], original[ident]["native"]["address"])
             require(
-                fresh["rule_fingerprint"] == latest["rule_fingerprint"], "STALE_CONSTRAINTS", "Rules changed"
+                fresh["rule_fingerprint"] == latest["rule_fingerprint"],
+                "STALE_CONSTRAINTS",
+                "Rules changed",
             )
             require(
                 digest(fresh["board"]) == digest(latest["board"]),
                 "STALE_SNAPSHOT",
                 "Board changed before dispatch",
             )
-            record(
-                "PREPARED", index=index, step=step, before=fresh, before_fingerprint=fresh["fingerprint"]
-            )
+            record("PREPARED", index=index, step=step, before=fresh, before_fingerprint=fresh["fingerprint"])
             record("SENT", index=index)
             entry = dict(index=index, verb=step["verb"], targets=step["targets"])
             result["steps"].append(entry)
@@ -143,6 +143,8 @@ async def _execute_patch(adapter, patch, baseline, journal):
             require(acknowledged(step, reply.fields), "NATIVE_PARTIAL", "Native step count or result differs")
             latest = await read()
             entry["addresses"] = verify_step(fresh, latest, step, desired, reply.raw)
+            if on_verified:
+                on_verified(entry, latest)
         # Re-read the final state, including every verified prefix, before issuing the outcome.
         final = await read()
         proven(digest(final["board"]) == digest(latest["board"]), "Final board differs from verified steps")
@@ -183,12 +185,13 @@ class MachineBExecutor:
     def board_path(self):
         return self.transactions.path
 
-    def native_patch(self, patch, capture, **lease):
+    def native_patch(self, patch, capture, *, durable=False, **lease):
+        require(type(durable) is bool, "INVALID_SCHEMA", "Expected boolean durability")
+        if durable:
+            lease["durable"] = True
         require(isinstance(patch, dict), "INVALID_SCHEMA", "Expected a patch object")
         return asyncio.run(
-            self.transactions.run(
-                "patch", patch.get("operation_id"), patch=patch, baseline=capture, **lease
-            )
+            self.transactions.run("patch", patch.get("operation_id"), patch=patch, baseline=capture, **lease)
         )
 
     def _recover(self, action, operation_id, **arguments):
@@ -202,7 +205,11 @@ class MachineBExecutor:
 
     def native_restore(self, operation_id, ack_board, *, production_override=False, **lease):
         return self._recover(
-            "restore", operation_id, ack_board=ack_board, production_override=production_override, **lease
+            "restore",
+            operation_id,
+            ack_board=ack_board,
+            production_override=production_override,
+            **lease,
         )
 
     def native_resolve(self, operation_id, ack_board, reason, **lease):
@@ -213,3 +220,17 @@ class MachineBExecutor:
 
     def native_reopen(self, operation_id, ack_board, **lease):
         return asyncio.run(self.transactions.run("reopen", operation_id, ack_board=ack_board, **lease))
+
+    def native_drc(self, operation_id, ack_board, **lease):
+        return asyncio.run(self.transactions.run("drc", operation_id, ack_board=ack_board, **lease))
+
+    def native_verify(self, operation_id, patch_operation_id, ack_board, **lease):
+        return asyncio.run(
+            self.transactions.run(
+                "verify",
+                operation_id,
+                patch_operation_id=patch_operation_id,
+                ack_board=ack_board,
+                **lease,
+            )
+        )

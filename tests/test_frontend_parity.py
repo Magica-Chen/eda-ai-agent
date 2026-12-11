@@ -163,7 +163,7 @@ def lifecycle(call, workspace):
     )
     current = step("snapshot")
     step("history")
-    for name in ("native.apply", "edit.native_patch", "native.drc", "native.save", "native.reopen",
+    for name in ("native.apply", "edit.native_patch", "native.drc", "native.verify", "native.save", "native.reopen",
                  "native.reconcile", "native.restore", "native.resolve"):
         step(name, {}, "NATIVE_EXECUTOR_REQUIRED")
     step("native.session", {}, "NATIVE_HOST_REQUIRED")
@@ -331,5 +331,5 @@ def test_skill_machine_b_examples_match_operator_parser():
     prefix = re.search(r"`python -m eda_ai_agent\.machine_b ([^`]+)`", machine_b_help).group(1)
     examples = re.search(r"```text\n(.+?)\n```", machine_b_help, re.S).group(1).splitlines()
     parsed = [machine_b.parser().parse_args(shlex.split(prefix + " " + example)) for example in examples]
-    assert {args.action for args in parsed} == {"patch", "reconcile", "restore", "resolve", "save", "reopen"}
+    assert {args.action for args in parsed} == {"patch", "reconcile", "restore", "resolve", "save", "reopen", "drc", "verify"}
     assert all(args.operation_id == "OPERATION_ID" for args in parsed if args.action != "patch")

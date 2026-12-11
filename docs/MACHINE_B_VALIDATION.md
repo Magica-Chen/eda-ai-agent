@@ -85,39 +85,26 @@ Altium version, workspace and selected instance alongside the capture. The legac
 
 ## 6. Native execution gate
 
-The CLI and MCP servers return `NATIVE_EXECUTOR_REQUIRED` for native writes.
-Stop the current probe after session inspection and capture. The remaining qualification steps apply
-once A15 supplies the Machine B executor and exact-path operator acknowledgement.
+Machine A's CLI and MCP servers return `NATIVE_EXECUTOR_REQUIRED` for native writes. On Machine B, bind the checkout, exact board path and persistent state directory through `python -m eda_ai_agent.machine_b`. Run `native drc` with a fresh ID on the disposable board. Archive the operation result and its referenced HTML. See [the operator commands and evidence contract](NATIVE_VERIFICATION.md).
 
-## 7. Perform actual postconditions
+## 7. Verify native postconditions
 
-Read back created tracks and compare actual endpoints, width, net and layer to
-the request. Check that the intended pads are physically connected. Confirm no
-unrelated/protected objects changed. Run Altium's native DRC with the intended
-rule set; record report, rule coverage, baseline errors and new errors.
+Run a guarded patch with `--durable` for the persistence qualification case. Retain the before capture, submitted patch, native result, receipt, journal and each referenced HTML archive. Verify the archived SHA-256. Repeat `native verify` using its own operation ID and the original patch ID.
 
-Then save the disposable result, close/reopen or reload as appropriate, and
-repeat the geometry/connectivity checks. A successful native command response
-or a screenshot is insufficient proof of persistence or correct connectivity.
+| Output field | What to inspect on B |
+|---|---|
+| `backend`, `receipt.backend` | Pinned upstream observation and native receipt |
+| `receipt.checks.checks[]` | Seven entries named native_write, native_readback, target_connectivity, protected_geometry, native_drc, required_rule_coverage and save_reload |
+| `status`, `source_revision` on each check | PASS, FAIL, UNKNOWN or NOT_RUN and the capture fingerprint plus report hash |
+| `verification.baseline.drc`, `verification.post.drc` | Bound document, batch confirmation, freshness metadata, archive, SHA-256, warnings, violations, available waivers, stop limit, checked descriptors and counts |
+| `coverage` within each DRC run | COMPLETE or INCOMPLETE, checked flag per required rule and missing enabled clearance or width kinds |
+| `verification.violation_delta` | New, resolved and pre-existing markers, matching tolerance, and total and per-rule increases when truncated |
+| `verification.connectivity`, per-run `connectivity` | Required and missing pad pairs, mapped walks, cross-net copper and supporting reanalysis |
+| `verification.protected_geometry` | Remainder digests, changed IDs and board fields |
+| `verification.disk_before`, `disk` and `reopen` within verification | Changed disk evidence, reopened geometry/rule fingerprints and physical connectivity |
+| `release_acceptance` | BLOCKED for contract fake, INCOMPLETE for a single upstream operation. Record the release decision separately after campaign review. |
 
-Record each of these separately:
-
-```json
-{
-  "native_write": "PASS_OR_FAIL",
-  "native_readback": "PASS_OR_FAIL_OR_NOT_RUN",
-  "target_connectivity": "PASS_OR_FAIL_OR_NOT_RUN",
-  "protected_geometry": "PASS_OR_FAIL_OR_NOT_RUN",
-  "native_drc": "PASS_OR_FAIL_OR_NOT_RUN",
-  "required_rule_coverage": "COMPLETE_OR_INCOMPLETE",
-  "save_reload": "PASS_OR_FAIL_OR_NOT_RUN",
-  "release_acceptance": "BLOCKED_OR_INCOMPLETE_OR_PASS"
-}
-```
-
-Do not invent values; placeholders above are a reporting contract, not evidence.
-The provided PowerShell probe deliberately leaves checks it cannot execute as
-NOT_RUN and the overall release status INCOMPLETE.
+Qualify a clean edit and one with a known baseline violation. Introduce a new violation away from the task net and inspect the failure. Exercise missing coverage, stale/truncated reports, an interrupted save and a reopen mismatch. Verify a branch on a net with zero initial ratsnest lines. The supplied PowerShell probe collects session and capture evidence only.
 
 ## 8. Exercise failures before expanding scope
 

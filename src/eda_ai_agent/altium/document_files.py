@@ -33,6 +33,16 @@ class DocumentFiles:
     def wire_path(self, local):
         return str(local)
 
+    def report_metadata(self, workspace):
+        try:
+            st = (Path(workspace) / "drc_batch_report.html").stat()
+            return dict(mtime_ns=st.st_mtime_ns, size=st.st_size)
+        except FileNotFoundError:
+            return None
+
+    def read_report(self, workspace):
+        return (Path(workspace) / "drc_batch_report.html").read_bytes()
+
     def disk(self, board):
         return evidence(board)
 

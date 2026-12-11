@@ -32,19 +32,24 @@ def loop(entries):
     return vertices
 
 
-def add_pads(board, records):
+def pad_base(p):
     # Escape the separators so owner/name pairs and duplicate suffixes cannot collide.
-    def ident(p):
-        return ".".join(quote(p[k], safe="").replace(".", "%2E") for k in ("comp", "name"))
+    return ".".join(quote(p[k], safe="").replace(".", "%2E") for k in ("comp", "name"))
 
-    counts = Counter(map(ident, records))
+
+def identified_records(records, base_id):
+    keyed = sorted(((base_id(obj), digest(obj), obj) for obj in records), key=lambda entry: entry[:2])
+    counts = Counter(base for base, _, _ in keyed)
     seen = Counter()
-    for p in sorted(records, key=lambda p: (ident(p), digest(p))):
-        base = ident(p)
-        identity = base
-        if counts[base] > 1:
-            seen[base] += 1
-            identity += f"#{seen[base]}"
+    for base, _, obj in keyed:
+        seen[base] += 1
+        duplicate = counts[base] > 1
+        yield (f"{base}#{seen[base]}" if duplicate else base), obj, duplicate
+
+
+def add_pads(board, records):
+    for identity, p, duplicate in identified_records(records, pad_base):
+        if duplicate:
             issue(board, "identity", identity, "pad", "Duplicate owner and pad name")
         expected = (
             {l["id"] for l in board["layers"] if l["kind"] == "signal"}
@@ -248,15 +253,10 @@ def add_copper(board, items, rows):
         if key[0] in ("track", "arc")
         and any((row["keepout"], row["poured"]) not in flags[key] for row in records)
     }
-    bases = Counter(copper_base(o) for o in items)
-    seen = Counter()
     layers = [s["id"] for s in board["layers"]]
     decorative = board["native_setup"]["non_copper"] = []
-    for o in sorted(items, key=lambda o: (copper_base(o), digest(o))):
-        kind, identity = o["k"], copper_base(o)
-        if bases[identity] > 1:
-            seen[identity] += 1
-            identity += f"#{seen[identity]}"
+    for identity, o, _ in identified_records(items, copper_base):
+        kind = o["k"]
         layer = o["layer"]
         if kind in GEOMETRY:
             key = layout_key(o)

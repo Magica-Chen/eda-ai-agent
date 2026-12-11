@@ -24,7 +24,8 @@ Run the CLI with the workspace selected by the operator. File flags read JSON lo
 | `native capture [--out FILE]` | `eda_native_capture` | partial |
 | `native preview --request FILE` | `eda_native_preview` | partial |
 | `native apply --request FILE` | `eda_native_apply` | planned |
-| `native drc` | `eda_native_drc` | planned |
+| `native drc --operation-id OPERATION_ID --ack-board ACK_BOARD` | `eda_native_drc` | partial |
+| `native verify --operation-id OPERATION_ID --patch-operation-id PATCH_OPERATION_ID --ack-board ACK_BOARD` | `eda_native_verify` | partial |
 | `edit native_compile --patch FILE --capture FILE [--out FILE]` | `eda_edit_native_compile` | partial |
 | `edit native_patch --patch FILE --capture FILE` | `eda_edit_native_patch` | partial |
 | `native reconcile --operation-id OPERATION_ID` | `eda_native_reconcile` | partial |
@@ -44,6 +45,10 @@ native restore OPERATION_ID --ack-board BOARD
 native resolve OPERATION_ID --ack-board BOARD --reason REASON
 native save OPERATION_ID --ack-board BOARD
 native reopen OPERATION_ID --ack-board BOARD
+native drc OPERATION_ID --ack-board BOARD
+native verify OPERATION_ID --patch-operation-id PATCH_OPERATION_ID --ack-board BOARD
 ```
+
+Add `--durable` to `native patch` for verified save and reopen. See [native verification](../../../docs/NATIVE_VERIFICATION.md).
 
 After inspecting a stale lease, the operator can pass `--break-lease --reason REASON`. Restore of a production board requires `--production-override`. See the [Machine B recovery procedure](../../../docs/NATIVE_RECOVERY.md).

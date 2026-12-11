@@ -3,13 +3,14 @@
   "$id": "https://eda-ai-agent.invalid/schemas/native-edit-result.v1.json",
   "type":"object","properties":{
     "ok":{"type":"boolean"},"operation_id":{"$ref":"common.json#/$defs/operation-id"},
-    "backend":{"enum":["contract_fake","pinned_upstream"]},"native_drc":{"const":"NOT_RUN"},
+    "backend":{"enum":["contract_fake","pinned_upstream"]},"native_drc":{"$ref":"common.json#/$defs/status"},
+    "durable_requested":{"type":"boolean"},"verification":{"type":"object"},"release_acceptance":{"enum":["BLOCKED","INCOMPLETE"]},
     "steps":{"type":"array","items":{"type":"object","properties":{
       "index":{"type":"integer","minimum":0},"verb":{"type":"string"},
       "targets":{"type":"array","items":{"type":"string"}},"native_result":{"type":"object"},
       "addresses":{"type":"array","items":{"type":"string"}}
     },"required":["index","verb","targets"],"additionalProperties":false}},
-    "status":{"enum":["READBACK_VERIFIED","REJECTED","IN_DOUBT","SAVED","REOPEN_VERIFIED"]},
+    "status":{"enum":["READBACK_VERIFIED","REJECTED","IN_DOUBT","NATIVE_CHECKED","SAVED","REOPEN_VERIFIED","ACCEPTED"]},
     "after_fingerprint":{"type":"string","pattern":"^[0-9a-f]{64}$"},
     "classification":{"enum":["APPLIED","NOT_APPLIED","PARTIAL","UNKNOWN","RESTORED","RESOLVED"]},
     "backup":{"type":"string"},"reason":{"type":"string"},"diff":{"type":"object"},

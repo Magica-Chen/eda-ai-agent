@@ -474,7 +474,7 @@ def test_registered_machine_b_handler_and_frontend_gate(tmp_path):
     assert Service(tmp_path).execute(cmd, args)["error"]["code"] == "NATIVE_EXECUTOR_REQUIRED"
     result = cmd.handler(MachineBExecutor(a, tmp_path / "executor"), **args)
     structure("native-edit-result.v1", result)
-    assert result["receipt"]["status"] == result["status"] == "READBACK_VERIFIED"
+    assert result["receipt"]["status"] == result["status"] == "ACCEPTED"
 
 
 def test_incomplete_postwrite_counter_is_in_doubt(monkeypatch):

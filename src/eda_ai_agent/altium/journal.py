@@ -77,6 +77,26 @@ class JournalIO:
         sync_directory(path.parent)
 
 
+@contextlib.contextmanager
+def exclusive_lock(lock_path):
+    # Never unlink this inode: an opener racing unlink could acquire a different lock.
+    ensure_permanent_file(lock_path)
+    with lock_path.open("r+b") as stream:
+        try:
+            if os.name == "nt":
+                import msvcrt
+
+                stream.seek(0)
+                msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
+            else:
+                import fcntl
+
+                fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError as exc:
+            raise EdaError("DOCUMENT_BUSY", "Another executor holds the document lock") from exc
+        yield
+
+
 class DocumentJournal:
     def __init__(self, root, path, io=None, *, resolve=existing_board_path):
         require(
@@ -92,22 +112,7 @@ class DocumentJournal:
 
     @contextlib.contextmanager
     def locked(self):
-        # Never unlink this inode: an opener racing unlink could acquire a different lock.
-        lock_path = self.directory / "writer.lock"
-        ensure_permanent_file(lock_path)
-        with lock_path.open("r+b") as stream:
-            try:
-                if os.name == "nt":
-                    import msvcrt
-
-                    stream.seek(0)
-                    msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
-                else:
-                    import fcntl
-
-                    fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
-            except OSError as exc:
-                raise EdaError("DOCUMENT_BUSY", "Another executor holds the document lock") from exc
+        with exclusive_lock(self.directory / "writer.lock"):
             self.io_failed = False
             self.events = []
             ensure_permanent_file(self.path)

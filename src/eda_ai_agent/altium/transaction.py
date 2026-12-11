@@ -10,6 +10,7 @@ from ..errors import EdaError, require
 from ..model import GROUPS
 from ..native import capture
 from ..storage import digest
+from . import verification as verify
 from .abi import same_path
 from .journal import DocumentJournal, sync_directory
 from .native_edits import check_session, compile_patch, geometry_fields
@@ -61,8 +62,7 @@ def observed_targets(patch, steps, base, live):
                 )
             else:
                 matches = (
-                    sum(all(o[k] == desired[target][k] for k in geometry_fields(kind)) for o in objects)
-                    == 1
+                    sum(all(o[k] == desired[target][k] for k in geometry_fields(kind)) for o in objects) == 1
                 )
             if matches:
                 seen.append(target)
@@ -155,8 +155,15 @@ class Transactions:
             "INVALID_SCHEMA",
             "Invalid operation ID",
         )
+        if action == "verify":
+            patch_id = args.get("patch_operation_id")
+            require(
+                isinstance(patch_id, str) and re.fullmatch(r"[A-Za-z0-9_-]{1,80}", patch_id),
+                "INVALID_SCHEMA",
+                "Invalid patch operation ID",
+            )
         recovery = action in ("restore", "resolve", "reconcile")
-        if action in ("restore", "resolve", "save", "reopen"):
+        if action in ("restore", "resolve", "save", "reopen", "drc", "verify"):
             require(
                 args.get("ack_board") == self.path,
                 "BOARD_ACK_REQUIRED",
@@ -164,8 +171,7 @@ class Transactions:
             )
         if action == "restore":
             require(
-                self.path.lower().endswith("_eda_ai_test.pcbdoc")
-                or args.get("production_override") is True,
+                self.path.lower().endswith("_eda_ai_test.pcbdoc") or args.get("production_override") is True,
                 "TEST_BOARD_REQUIRED",
                 "Restoring this board requires the production override",
             )
@@ -190,12 +196,12 @@ class Transactions:
                 )
             if events and not recovery:
                 require(
-                    events[0]["payload"] == payload, "IDEMPOTENCY_CONFLICT", "ID bound to another request"
+                    events[0]["payload"] == payload,
+                    "IDEMPOTENCY_CONFLICT",
+                    "ID bound to another request",
                 )
             if recovery:
-                require(
-                    events, "OPERATION_NOT_FOUND", "Operation is absent from the bound document journal"
-                )
+                require(events, "OPERATION_NOT_FOUND", "Operation is absent from the bound document journal")
             if events and events[-1]["phase"] == "OUTCOME":
                 outcome = events[-1]["result"]
                 if (
@@ -219,7 +225,9 @@ class Transactions:
                 require(last(events, "PREPARED"), "NO_CHECKPOINT", "Operation has no verified checkpoint")
                 require(
                     not any(
-                        stream[0]["sequence"] > events[0]["sequence"] for stream in operations.values()
+                        stream[0]["sequence"] > events[0]["sequence"]
+                        and stream[0]["action"] not in ("drc", "verify")
+                        for stream in operations.values()
                     ),
                     "STALE_CHECKPOINT",
                     "A newer document operation exists",
@@ -250,6 +258,8 @@ class Transactions:
         )
         output.update(result or {})
         output.update(fields)
+        if first["action"] == "patch":
+            output["durable_requested"] = first.get("durable", False)
         receipt = dict(
             schema="eda-ai-agent.receipt.v1",
             backend="contract_fake" if first["backend"] == "contract_fake" else "native",
@@ -266,6 +276,13 @@ class Transactions:
             )
         if "after_fingerprint" in output:
             receipt["after_fingerprint"] = output["after_fingerprint"]
+        if first["action"] == "patch" and "checks" not in output and "classification" in output:
+            cap = {"fingerprint": output.get("after_fingerprint", first["baseline"]["fingerprint"])}
+            state = "PASS" if output["classification"] == "APPLIED" else "UNKNOWN"
+            output["checks"] = verify.report(cap, {}, native_write=state, native_readback=state)
+        if "checks" in output:
+            receipt["checks"] = output.pop("checks")
+        output["release_acceptance"] = "BLOCKED" if first["backend"] == "contract_fake" else "INCOMPLETE"
         output["receipt"] = validate_receipt(receipt)
         self.journal.record("OUTCOME", operation_id=first["operation_id"], result=output)
         return output
@@ -305,6 +322,65 @@ class Transactions:
             disk_before=self.files.disk(self.path),
         )
 
+    async def save_verified(self, prior, record, prefix=""):
+        record(prefix + "SENT", stage="save")
+        reply = (await self.adapter.save()).fields
+        record(prefix + "ACK", stage="save", reply=reply)
+        disk = self.files.disk(self.path)
+        require(
+            reply["saved"] and disk["size"] > 0 and disk != prior,
+            "SAVE_UNCONFIRMED",
+            "Save or disk change unconfirmed",
+            reply=reply,
+            disk=disk,
+        )
+        return disk
+
+    async def reopen_capture(self, record, prefix=""):
+        await self.adapter.reopen(save=False, before_step=lambda step: record(prefix + "SENT", stage=step))
+        return await self.observe()
+
+    async def diagnostic(self, action, args, live, record):
+        if action == "drc":
+            post, _ = await verify.observe_checks(self, live)
+            checks = verify.absolute_checks(post["drc"])
+            ok = all(v == "PASS" for v in checks.values())
+            return dict(
+                ok=ok,
+                status="NATIVE_CHECKED" if ok else "REJECTED",
+                native_drc=checks["native_drc"],
+                verification=post,
+                checks=verify.report(live, post["drc"], **checks),
+            )
+        events = self.journal.operations().get(args["patch_operation_id"], [])
+        require(
+            events and events[0]["action"] == "patch" and events[0]["backend"] == live["backend"],
+            "OPERATION_NOT_FOUND",
+            "No matching patch on the bound board",
+        )
+        before, readback = last(events, "BASELINE_CHECKS"), last(events, "READBACK_VERIFIED")
+        require(
+            before and readback and not last(events, "RESTORE"),
+            "VERIFICATION_BASELINE_REQUIRED",
+            "Patch requires a verified baseline and readback",
+        )
+        first, plan = events[0], last(events, "PREPARED")["plan"]
+        result = await verify.verify_patch(
+            self,
+            first["baseline"],
+            before["evidence"],
+            first["patch"],
+            plan,
+            readback["result"],
+            readback["board_digest"],
+            record,
+            False,
+            reopened=last(events, "REOPEN_VERIFIED"),
+            diagnostic=True,
+        )
+        result["verification"]["patch_operation_id"] = args["patch_operation_id"]
+        return result
+
     async def start(self, action, ident, payload, args):
         j = self.journal
         live = await self.observe()
@@ -318,6 +394,7 @@ class Transactions:
             backend=live["backend"],
             baseline=live,
             patch=patch,
+            durable=args.get("durable", False),
         )
 
         def record(phase, **fields):
@@ -332,26 +409,79 @@ class Transactions:
                     "STALE_SNAPSHOT",
                     "Board changed before checkpoint",
                 )
+            if action in ("drc", "verify"):
+                result = await self.diagnostic(action, args, live, record)
+                return self.finish(j.operations()[ident], result["status"], result=result)
             await self.checkpoint(live, plan, record)
             if action == "patch":
-                result = await _execute_patch(self.adapter, patch, baseline, PatchLog(j))
-            elif action == "save":
-                record("SENT", stage="save")
-                reply = (await self.adapter.save()).fields
-                record("ACK", stage="save", reply=reply)
-                disk = self.files.disk(self.path)
-                prepared = last(j.operations()[ident], "PREPARED")
-                require(
-                    reply["saved"] and disk["size"] > 0 and disk != prepared["disk_before"],
-                    "SAVE_UNCONFIRMED",
-                    "Save or disk change unconfirmed",
-                    reply=reply,
-                    disk=disk,
+                before, _ = await verify.observe_checks(self, live, patch)
+                baseline_checks = verify.absolute_checks(before["drc"])
+                if baseline_checks["native_drc"] == "FAIL":
+                    baseline_checks["native_drc"] = "NOT_RUN"  # A regression needs a post-edit observation.
+                record(
+                    "BASELINE_CHECKS",
+                    evidence=before,
+                    checks=verify.report(live, before["drc"], **baseline_checks),
                 )
+                require(before["stable"], "STALE_SNAPSHOT", "Board changed during baseline checks")
+                verified_digest = None
+
+                def verified(entry, cap):
+                    nonlocal verified_digest
+                    verified_digest = digest(cap["board"])
+                    record(
+                        "STEP_VERIFIED",
+                        index=entry["index"],
+                        entry=entry,
+                        board_digest=verified_digest,
+                        checks=verify.report(
+                            cap,
+                            {},
+                            native_write="PASS",
+                            native_readback="PASS",
+                            protected_geometry="PASS",
+                        ),
+                    )
+
+                result = await _execute_patch(
+                    self.adapter, patch, baseline, PatchLog(j), on_verified=verified
+                )
+                if result["ok"]:
+                    record("READBACK_VERIFIED", result=result, board_digest=verified_digest)
+                    result = {
+                        **result,
+                        **await verify.verify_patch(
+                            self,
+                            live,
+                            before,
+                            patch,
+                            plan,
+                            result,
+                            verified_digest,
+                            record,
+                            args.get("durable", False),
+                        ),
+                    }
+                else:
+                    result["verification"] = dict(baseline=before)
+                    state = "UNKNOWN" if result["status"] == "IN_DOUBT" else "FAIL"
+                    checks = dict(native_write=state, native_readback=state)
+                    error = result.get("error", {})
+                    if error.get("code") == "READBACK_MISMATCH":
+                        checks["native_readback"] = "FAIL"
+                    details = error.get("details", {})
+                    if "protected_geometry" in details:
+                        result["verification"]["protected_geometry"] = details["protected_geometry"]
+                        checks["protected_geometry"] = details["protected_geometry"]["status"]
+                    result["checks"] = verify.report(
+                        {"fingerprint": details.get("fingerprint", live["fingerprint"])}, {}, **checks
+                    )
+            elif action == "save":
+                prepared = last(j.operations()[ident], "PREPARED")
+                disk = await self.save_verified(prepared["disk_before"], record)
                 result = dict(ok=True, status="SAVED", disk=disk)
             else:
-                await self.adapter.reopen(save=False, before_step=lambda step: record("SENT", stage=step))
-                observed = await self.observe()
+                observed = await self.reopen_capture(record)
                 require(
                     observed["fingerprint"] == live["fingerprint"],
                     "REOPEN_MISMATCH",
@@ -380,6 +510,12 @@ class Transactions:
                 status="IN_DOUBT" if uncertain else "REJECTED",
                 error=err.as_dict()["error"],
             )
+        if action in ("patch", "drc", "verify") and "checks" not in result:
+            result["checks"] = verify.report(
+                live,
+                {},
+                **({"native_drc": "UNKNOWN"} if action == "drc" else {"native_readback": "UNKNOWN"}),
+            )
         return self.finish(j.operations()[ident], result["status"], result=result)
 
     async def reconcile(self, events):
@@ -389,6 +525,51 @@ class Transactions:
         base = first["baseline"]
         live = None
         try:
+            if last(events, "DURABLE_SENT") and not last(events, "RESTORE"):
+                saved, reopened = last(events, "SAVED"), last(events, "REOPEN_VERIFIED")
+                if reopened and saved:
+                    try:
+                        live = await self.observe()
+                        check_session(
+                            live["raw_geometry"]["session"],
+                            reopened["capture"]["raw_geometry"]["session"],
+                        )
+                        if (
+                            digest(live["board"]) == digest(reopened["capture"]["board"])
+                            and self.files.disk(self.path) == saved["disk"]
+                        ):
+                            readback = last(events, "READBACK_VERIFIED")["result"]
+                            return self.finish(
+                                events,
+                                "ACCEPTED",
+                                result={
+                                    **readback,
+                                    "ok": True,
+                                    "status": "ACCEPTED",
+                                    "native_drc": "PASS",
+                                    "checks": reopened["checks"],
+                                    "verification": reopened["verification"],
+                                },
+                            )
+                    except (EdaError, OSError):
+                        pass  # The verified save still supplies a definitive outcome below.
+                if saved:
+                    checked = last(events, "CHECK_REPORT")["checks"]
+                    checks = deepcopy(checked)
+                    for c in checks["checks"]:
+                        if c["name"] == "save_reload":
+                            c["status"] = "FAIL"
+                    checks["status"] = "FAIL"
+                    return self.finish(
+                        events,
+                        "SAVED",
+                        ok=False,
+                        native_drc="PASS",
+                        checks=checks,
+                        disk=last(events, "SAVED")["disk"],
+                        error={"message": "Save confirmed; interrupted before verified durability"},
+                    )
+                raise EdaError("SAVE_UNCONFIRMED", "Patch readback cannot establish a durable save")
             live = await self.observe()
             fp = live["fingerprint"]
             if last(events, "RESTORE"):
@@ -419,6 +600,22 @@ class Transactions:
             addresses = verify_step(before, live, steps[-1], desired, raw)
             delta = verify_delta(first["patch"], base, live)
             self.journal.record("APPLIED", operation_id=ident, after_fingerprint=fp, addresses=addresses)
+            prefix = [
+                e["entry"] for e in events if e["phase"] == "STEP_VERIFIED" and e["index"] < sent["index"]
+            ]
+            if len(prefix) == sent["index"] and last(events, "BASELINE_CHECKS"):
+                final_step = dict(
+                    index=sent["index"],
+                    verb=steps[-1]["verb"],
+                    targets=steps[-1]["targets"],
+                    addresses=addresses,
+                )
+                self.journal.record(
+                    "READBACK_VERIFIED",
+                    operation_id=ident,
+                    board_digest=digest(live["board"]),
+                    result={"steps": [*prefix, final_step], "after_fingerprint": fp},
+                )
             return self.finish(
                 events,
                 "READBACK_VERIFIED",

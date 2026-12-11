@@ -1,10 +1,12 @@
 """Prove the observed edit and compare the rest of the normalized document."""
 
+from collections import Counter
 from copy import deepcopy
 
 from ..errors import require
+from ..model import GROUPS
 from ..storage import digest
-from .native_geometry import addressed_rows, layout_key, row_key
+from .native_geometry import addressed_rows, copper_base, identified_records, pad_base, layout_key, row_key
 from .native_edits import geometry_fields
 
 
@@ -26,21 +28,72 @@ def observation(capture, kind, item):
     return row, layouts[0]
 
 
-def remainder(capture, kind, targets):
+def protected_board(capture, groups):
     board = deepcopy(capture["board"])
     setup = board["native_setup"]
-    ids = {x["id"] for x in targets}
-    board[kind + "s"] = [x for x in board[kind + "s"] if x["id"] not in ids]
+    ids = set()
     proven(len(setup["primitive_counts"]) == 9, "Missing native primitive counts on readback")
-    for obj in targets:
-        row, layout = observation(capture, kind, obj)
-        setup["copper_records"].remove(digest(layout))
-        setup["row_records"].remove(
-            digest([kind, {k: v for k, v in row.items() if k not in ("id", "selected")}])
-        )
-        setup["primitive_counts"][("track", "arc", "via").index(kind)] -= 1
+    for kind, targets in groups.items():
+        targets = list(targets)
+        removed = {x["id"] for x in targets}
+        ids.update(removed)
+        board[kind + "s"] = [x for x in board[kind + "s"] if x["id"] not in removed]
+        for obj in targets:
+            row, layout = observation(capture, kind, obj)
+            setup["copper_records"].remove(digest(layout))
+            setup["row_records"].remove(
+                digest([kind, {k: v for k, v in row.items() if k not in ("id", "selected")}])
+            )
+            setup["primitive_counts"][("track", "arc", "via").index(kind)] -= 1
     board["coverage"]["identity"] = [i for i in board["coverage"]["identity"] if i["id"] not in ids]
-    return digest(board)
+    return board
+
+
+def source_changes(cap, setup, other):
+    """Identify records retained only in this side of the protected projection."""
+    raw = cap["raw_geometry"]
+    ids = set()
+    for key, group in (("pad_records", "pads"), ("copper_records", "copper")):
+        changed = Counter(setup[key]) - Counter(other[key])
+        if changed:
+            records = [o for page in raw["sections"][group] for o in page[group]]
+            for ident, obj, _ in identified_records(records, pad_base if group == "pads" else copper_base):
+                if digest(obj) in changed:
+                    ids.add(ident)
+    changed = Counter(setup["row_records"]) - Counter(other["row_records"])
+    if changed:
+        for kind, pages in raw["rows"].items():
+            for page in pages:
+                for values in page["rows"]:
+                    row = dict(zip(page["fields"], values))
+                    if (
+                        digest([kind, {k: v for k, v in row.items() if k not in ("id", "selected")}])
+                        in changed
+                    ):
+                        ids.add(f"{kind}@{row['id']}")
+    other_components = {digest(c) for c in other["components"]}
+    ids.update(c["ref"] for c in setup["components"] if digest(c) not in other_components)
+    return ids
+
+
+def protected_diff(before, old_targets, after, new_targets):
+    old, new = protected_board(before, old_targets), protected_board(after, new_targets)
+    a, b = digest(old), digest(new)
+    changed = []
+    if a != b:
+        for group in GROUPS:
+            lhs, rhs = ({o["id"]: o for o in board[group]} for board in (old, new))
+            changed.extend(sorted(i for i in lhs.keys() | rhs.keys() if lhs.get(i) != rhs.get(i)))
+        if old["native_setup"] != new["native_setup"]:
+            changed.extend(source_changes(before, old["native_setup"], new["native_setup"]))
+            changed.extend(source_changes(after, new["native_setup"], old["native_setup"]))
+    return dict(
+        status="PASS" if a == b else "FAIL",
+        changed_ids=sorted(set(changed)),
+        board_fields=sorted(k for k in old if k not in GROUPS and old[k] != new.get(k)),
+        before_digest=a,
+        after_digest=b,
+    )
 
 
 def verify_step(before, after, step, desired, raw):
@@ -108,8 +161,11 @@ def verify_step(before, after, step, desired, raw):
                     "Creation did not produce a new live address",
                 )
             found.append(obj)
+    difference = protected_diff(before, {kind: previous.values()}, after, {kind: found})
     proven(
-        remainder(before, kind, previous.values()) == remainder(after, kind, found),
+        difference["status"] == "PASS",
         "Non-target document geometry, identity or constraints changed",
+        protected_geometry=difference,
+        fingerprint=after["fingerprint"],
     )
     return [x["native"]["address"] for x in found]

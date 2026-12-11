@@ -71,7 +71,7 @@ def test_crash_after_each_patch_transition(tmp_path, phase, classification):
     op = request["operation_id"]
     if classification is None:
         reply = fresh.native_patch(request, base)
-        assert reply["status"] == "READBACK_VERIFIED" and reply["receipt"]["replayed"]
+        assert reply["status"] == "ACCEPTED" and reply["receipt"]["replayed"]
     else:
         assert refused("DOCUMENT_IN_DOUBT", fresh.native_save, "second", BOARD)["operation_id"] == op
         refused("STALE_LEASE", fresh.native_reconcile, op)
@@ -245,7 +245,7 @@ with j.locked(), j.lease(False,None):
     details = refused("STALE_LEASE", host.native_patch, request, base)
     assert details["holder"]["holder"]["pid"] == child.pid
     refused("REASON_REQUIRED", host.native_patch, request, base, break_lease=True)
-    assert host.native_patch(request, base, **RECOVER)["status"] == "READBACK_VERIFIED"
+    assert host.native_patch(request, base, **RECOVER)["status"] == "ACCEPTED"
 
 
 def test_upstream_owner_and_release(tmp_path):
@@ -349,7 +349,7 @@ def test_mutation_only_follows_file_and_directory_sync(tmp_path, monkeypatch):
         return await exchange(verb, params)
 
     monkeypatch.setattr(peer, "_exchange", dispatch)
-    assert host.native_patch(request, base)["status"] == "READBACK_VERIFIED"
+    assert host.native_patch(request, base)["status"] == "ACCEPTED"
 
 
 def test_journal_failure_stops_dispatch_and_keeps_uncertainty(tmp_path):
