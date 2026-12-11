@@ -12,6 +12,10 @@ Machine A holds the planning workspace. Machine B executes an exported job again
 
 Capture first, propose on A, and use `bundle native_export` before transferring the job. On B, acknowledge the exact canonical test-board path, execute `job run` and return the evidence. Use `bundle evidence_replay` to inspect it, or `bundle evidence_import` in the issuing workspace to advance verified state. Check the seven individual statuses and source revisions. A stopped or redacted job can require further observation. [Recovery and restore](NATIVE_RECOVERY.md) · [Check definitions](NATIVE_VERIFICATION.md)
 
+For `qualify`, give `--board` and `--ack-board` the same Windows-style absolute path ending in `_eda_ai_test.PcbDoc`, even with `--contract-fake` on Linux. For example, in Bash use `--board 'C:\EDA-tests\tiny_eda_ai_test.PcbDoc' --ack-board 'C:\EDA-tests\tiny_eda_ai_test.PcbDoc'`. Use a local absolute path for `--state-dir`.
+
+A successful contract-fake qualification case records `SIMULATED_PASS`. Its simulated passing checks read `UNKNOWN`, and release acceptance stays `BLOCKED`. Replay derives these outcomes from the recorded observations. Rerun an older fake campaign if its evidence records a successful case as `PASS`. [Qualification procedure](MACHINE_B_VALIDATION.md#run-and-replay-individual-cases)
+
 ## Windows installation on Machine B
 
 The wheel declares Python 3.11 or later. The CI matrix targets CPython 3.11 and 3.12. These PowerShell commands use 64-bit CPython 3.12. Windows and live Altium execution have separate fields in the validation report. Compare each transferred release SHA-256 with the manifest from A using `Get-FileHash -Algorithm SHA256`.

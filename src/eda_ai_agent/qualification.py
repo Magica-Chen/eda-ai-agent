@@ -508,6 +508,8 @@ def report(payload, key):
         revision = digest([r["case"], board, r["data"]])
         statuses = summary["checks"]
         if backend == "contract_fake":
+            if summary["status"] == "PASS":
+                summary["status"] = "SIMULATED_PASS"
             statuses = {k: "UNKNOWN" if v == "PASS" else v for k, v in statuses.items()}
         summary["checks"] = check_report(statuses, revision)
         summaries.append(summary)

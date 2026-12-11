@@ -2,10 +2,10 @@
   "project": "eda-ai-agent",
   "version": "0.2.0a1",
   "source": {
-    "base_commit": "75547aa5408ae8cee29cf8b6027af2592f9690e5",
+    "base_commit": "431a1620e8d7d6122e3f3abd1edd41d84e995bc2",
     "description": "Exact working files identified by source_tree_sha256"
   },
-  "source_tree_sha256": "453bce24d60285db9229a0c0e7b398503ffd59b10391882a9c5dca00b4e257a9",
+  "source_tree_sha256": "db3cf53c44c25272d68520148d327eeb94027de05435d40e04979adc93b10db5",
   "files": {
     ".gitattributes": "d60f352d0db1404c70afb4bb8b2ca3fd1c610572aa40720e8a0b7baa7885418c",
     ".github/workflows/ci.yml": "a28f797677187381bfa3ccb8c930a82549f79bd23fe314f8cfe9fa0662ae5f82",
@@ -27,12 +27,12 @@
     "docs/IMPLEMENTATION_BACKLOG.md": "eceb85b8df757213f64d33ff16de75feb33d56e2253c967fa1d835f2fdd26a8f",
     "docs/IMPLEMENTATION_PLAN.md": "1ac836dcb1e748cb1a85778fbe5d5007da92deafbfafb7ce0115d8e877dafc8b",
     "docs/JOB_BUNDLES.md": "26f2dec2e97e93d14360c322fef8c4ce17821a236bf2902e38b37cf439db50a6",
-    "docs/MACHINE_B_VALIDATION.md": "c4dd2d56e253cbb58ebe530e81a5fec27352576aeac343d3e70598d4ac461609",
+    "docs/MACHINE_B_VALIDATION.md": "ef63228c6b09d231b2fb201ecb2d5b18f84c15faa4cff96befcf70bcf9cf76b3",
     "docs/NATIVE_EDITS.md": "f7fb0500dafdca9b6b3abdd093ad6dc55980adffd862f6c1c2eafe14027e94b6",
     "docs/NATIVE_NORMALIZATION.md": "e63f7bc5e6fcc605599fc71043d5d8ee4f990759427b2eb94b6c971281b6df01",
     "docs/NATIVE_RECOVERY.md": "ea72b6b3307e3d0b73c9e03135578a6ac669c4c1257c0be9a0d46f8d9c663651",
     "docs/NATIVE_VERIFICATION.md": "31bd65886c83885e7a0945ba8c3223d7ca7af56a757017fca34531a1aa45d742",
-    "docs/OPERATOR_GUIDE.md": "160592c298261f54af385fe1de3973831b2f519d841eba1cdfe3fc1f356b6706",
+    "docs/OPERATOR_GUIDE.md": "b302c69853a842498c6324415520524b88dddac81c00fca75962b072e5d1e657",
     "docs/PLANNING.md": "43bfaea25b3192e84d5686646891db65f0600e7d850c93d63f423c8f9bb85339",
     "docs/SOLVER.md": "e5396308f4542dcc2b162332df505fb985dd52360e63ab2ccdbf4e4cb484f955",
     "docs/TEST_MATRIX.md": "fd88eaf8451d356b0bed501c85700f5db4039af9d62a620cfd381ff32457c3f9",
@@ -62,7 +62,7 @@
     "schemas/normalized-capture.v1.json": "5f35c28d3c28337ca3909232b88c7ab9adae1b40891b5fc1789fe5125e12c80d",
     "schemas/patch.v2.json": "3d46b120fd33992eddc801caaf5ea025fe2a908ce456493b52f089f81c503d43",
     "schemas/plan.v1.json": "0269cdb04ef3c1d5be5150914d876669f040cc0b9d25e7a6d85fa65da379af2a",
-    "schemas/qualification.v1.json": "def8fd55194097f3e0417a2f534c360afc5646ecd70710e10e031d8e916c121c",
+    "schemas/qualification.v1.json": "0a6d474394e356c71083b9763e6bc7f4aa70f19ba36a0294bec9646e293f9e99",
     "schemas/receipt.v1.json": "f7f5ce2cb9dca483f961e1ebb01d59bebf01928cbdcc7ac9851e06502efda8ce",
     "schemas/replayable-evidence.v1.json": "e33866b1b2476a710addc40e81d3734e2c8b84582898454c1e020f3efbd9be0c",
     "schemas/task.v2.json": "904359bfb0bb687d3aa77f66e3567ac2107f2bc21148d4d8251f165c98743047",
@@ -130,7 +130,7 @@
     "src/eda_ai_agent/native.py": "73d436adcd7992d68e000f0d9cdde8682d2f7bcd5a8e021ba1e76dcff69ffd0e",
     "src/eda_ai_agent/plan_service.py": "0ea054fc7d32df731a8e7ef005bcdbf37b922aad9bdbdd7d99760c83a6c3872d",
     "src/eda_ai_agent/planning.py": "d058e5033dfab766ac858109e4e22a41ba34e1af4bb7f7c43a914622671c9758",
-    "src/eda_ai_agent/qualification.py": "c12cbf83a5ebfa0f209a1e79f2de9a4b47454be5a60a9aa2c257450d25de54ca",
+    "src/eda_ai_agent/qualification.py": "acd3dc3569933303447a30327e2fb474b19fce4c1b2e4b8b4e008b95c3f50a73",
     "src/eda_ai_agent/qualification_probes.py": "54bc8c3b3e5c4be8754a80371995d0bcc0951ff91cbfd4603627f3116f2450cf",
     "src/eda_ai_agent/repair.py": "4d154359e00bc34e456dc1ea555d46b40d7ef79d862b3b64cdeaa09156bec944",
     "src/eda_ai_agent/routing.py": "54fa19ee2e5c0ecaf06912fdb51e6d06832548abb454333182dd81713bad29c9",
@@ -152,7 +152,7 @@
     "tests/test_native_shape_support.py": "5b7900433f58c8ebc1e1b7799c6870b698cd385d8dac8c6251a94c5a135782a2",
     "tests/test_native_verification.py": "5c79fc28b182d780541a1e48b05d2b2b2c50bfd1f2f133096c8c471a176557ac",
     "tests/test_planning.py": "104f9bf8ac66ac3c64f983468cae05b3c453b710028f2f61fb065fce78c12a46",
-    "tests/test_qualification.py": "71dd4b4b1fe9c017d4be04029ce28fac27423255ee11a81921ca3dd092e30da7",
+    "tests/test_qualification.py": "fddf4b21ff3071fd58d79ea9d4863be13549822d21b0122d02270319648ae9cf",
     "tests/test_regressions.py": "cb199d6a886c72f6a170481dbffdd282cd75cc6d838f36a088717cc462c2dea1",
     "tests/test_release.py": "59bdcb1fce39ba450609e23845dc6e45f4998bd090260d7786a719bfc2e4333e",
     "tests/test_rich_geometry.py": "0813ca4c339efe93005eb736be868ffbd3b03a05d8c4dcafde085df4e2f89ac9",
@@ -164,20 +164,20 @@
     "tests/test_zero_clearance.py": "994f35afbfae86f464f835cb253217bdc3990e354a9e645e217e8e35aa41483d"
   },
   "artifacts": {
-    "eda_ai_agent-0.2.0a1.tar.gz": "09f2699985ceaa99a912cbe0701c61ba1ebb480c8eb998c3e9defa4d03731534",
-    "eda_ai_agent-0.2.0a1-py3-none-any.whl": "1ca21440c9e6381b990623e553c43ea26beda5506b90471f3baaee99d730888c"
+    "eda_ai_agent-0.2.0a1.tar.gz": "31b397fe08e82c62af62565f63aae4b533eb5efa74dc44f031f17e801c41f9c0",
+    "eda_ai_agent-0.2.0a1-py3-none-any.whl": "d65f4c16ff6bb9edb0a889650017cdeaa3e03740ecec884cb229f35ad64021ad"
   },
   "reports": {
-    "docs/machine-a-validation.json": "b9322bb30f4d23e93350fbf4a1352d061a49a59ea0a1e310e1df904fe2f29dca",
-    "docs/machine-a-validation.xml": "31a17bc5983f6c416a08b9894ac4a0e7958da08f596417a3d84e474a0edb60b8",
-    "docs/wheel-smoke.json": "e1f27d4e4a793de0d3d1274be6c3f227bb195b5049b170ac15a849c43011faf5"
+    "docs/machine-a-validation.json": "d3e9c7214203cf4fbdf7a004d1d49cf45b212c5d497f7146a57c5cc2ebad2715",
+    "docs/machine-a-validation.xml": "678b5ae124e8962977fb5c80a8f0da20ce356f5215dabf1d7823c40f4b152306",
+    "docs/wheel-smoke.json": "2e7f47173fe02a6ce18aed66df86ba064d697ba4cd6025330d7ed58a1ceb0881"
   },
   "tests": {
-    "tests": 1247,
+    "tests": 1250,
     "errors": 0,
     "failures": 0,
     "skipped": 0,
-    "passed": 1247
+    "passed": 1250
   },
   "upstream_pin": {
     "repository": "salitronic/eda-agent",

@@ -36,7 +36,10 @@
                   "B20"
                 ]
               },
-              "status": {"enum": ["PASS", "FAIL", "NOT_RUN", "DEFERRED"]},
+              "status": {
+                "enum": ["PASS", "SIMULATED_PASS", "FAIL", "NOT_RUN", "DEFERRED"],
+                "description": "Successful cases report SIMULATED_PASS on contract_fake and PASS on pinned_upstream."
+              },
               "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
               "visual_inspection": {"enum": ["NOT_RUN"]},
               "instruction": {"type": "string"}

@@ -138,7 +138,12 @@ is its first native integration experiment.
 
 ### Run and replay individual cases
 
-Run against an acknowledged disposable board. Supply the pinned checkout in
+Pass the same Windows-style absolute path to `--board` and `--ack-board`, including
+when running `--contract-fake` on Linux. The disposable filename must end in
+`_eda_ai_test.PcbDoc`. In a Linux shell, single-quote the path to preserve its
+backslashes, for example `'C:\EDA-tests\tiny_eda_ai_test.PcbDoc'`.
+
+Supply the pinned checkout in
 `EDA_AI_UPSTREAM_CHECKOUT` or pass `--upstream-checkout`. Keep the same Machine B
 state directory across native runs so existing checkpoints and unresolved writes
 remain visible.
@@ -166,7 +171,9 @@ Visual inspection is an operator check. Each case reports the seven check
 statuses with a source revision covering its recorded observations.
 
 On A, add `--contract-fake` to exercise the same runner on synthetic disposable
-boards. Simulated passing case checks are reported as `UNKNOWN`. Fake release acceptance is always `BLOCKED`. Replay a returned file with
+boards. A successful fake case reports `SIMULATED_PASS`, and each simulated
+passing check reports `UNKNOWN`. Other case outcomes are `FAIL`, `NOT_RUN` and
+`DEFERRED`. Fake release acceptance is always `BLOCKED`. Replay a returned file with
 `eda-ai-agent bundle evidence_replay --evidence trial-01.json`. Replay uses the
 recorded inputs without opening Altium or changing plan state. Omitting `--evidence-out` writes a fresh file in the state directory’s
 `qualifications` folder. Both hosts accept `--hmac-key FILE` for authenticated exchange. Retain the original evidence

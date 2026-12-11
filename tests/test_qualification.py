@@ -36,6 +36,7 @@ def campaign(tmp_path_factory):
 
 
 def test_qualification_cli_and_portable_replay(tmp_path, capsys):
+    board = r"C:\EDA-tests\tiny_eda_ai_test.PcbDoc"
     evidence = tmp_path / "qualified.json"
     key = tmp_path / "key"
     key.write_bytes(b"test qualify")
@@ -47,9 +48,9 @@ def test_qualification_cli_and_portable_replay(tmp_path, capsys):
                 "--cases",
                 ids,
                 "--board",
-                BOARD,
+                board,
                 "--ack-board",
-                BOARD,
+                board,
                 "--state-dir",
                 str(tmp_path / "b"),
                 "--contract-fake",
@@ -63,7 +64,10 @@ def test_qualification_cli_and_portable_replay(tmp_path, capsys):
     )
     output = json.loads(capsys.readouterr().out)
     assert output["backend"] == "contract_fake" and output["release_acceptance"] == "BLOCKED"
-    assert output["evidence_sha256"] == read_json(evidence)["sha256"]
+    saved = read_json(evidence)
+    assert output["evidence_sha256"] == saved["sha256"]
+    assert saved["payload"]["report"]["cases"] == output["cases"]
+    assert next(c for c in output["cases"] if c["case"] == "B03")["status"] == "SIMULATED_PASS"
     assert (
         cli.main(
             [
@@ -92,7 +96,7 @@ def test_case_observations(campaign, case):
     if case in DEFERRED:
         assert row["status"] == "DEFERRED" and not data
     else:
-        assert data and row["status"] == "PASS", (row, data.get("code"))
+        assert data and row["status"] == "SIMULATED_PASS", (row, data.get("code"))
     assert row["visual_inspection"] == "NOT_RUN" and row["instruction"]
     checks = {c["name"]: c["status"] for c in row["checks"]["checks"]}
     assert "PASS" not in checks.values()
@@ -171,6 +175,13 @@ def test_deferred_and_operator_setup_are_noninteractive(monkeypatch, tmp_path):
     assert not peer.calls
     with pytest.raises(EdaError, match="Acknowledge"):
         qualify(["B03"], BOARD, r"C:\other.PcbDoc", tmp_path, fake=True)
+
+
+def test_fake_qualification_requires_a_windows_absolute_board(tmp_path):
+    board = "/EDA-tests/tiny_eda_ai_test.PcbDoc"
+    with pytest.raises(EdaError) as refused:
+        qualify(["B03"], board, board, tmp_path, fake=True)
+    assert refused.value.code in {"BOARD_ACK_REQUIRED", "INVALID_NATIVE_PARAMS"}
 
 
 @pytest.mark.parametrize("case", benchmark.SUITE["cases"], ids=lambda c: c["id"])
@@ -387,7 +398,7 @@ def test_operator_cases_use_bound_adapter_and_external_job(monkeypatch, tmp_path
         ["B20"], BOARD, BOARD, tmp_path / "machine-b", checkout="configured", case_dir=inputs
     )
     result = replay(envelope)
-    assert result["cases"][0]["status"] == "PASS" and result["release_acceptance"] == "BLOCKED"
+    assert result["cases"][0]["status"] == "SIMULATED_PASS" and result["release_acceptance"] == "BLOCKED"
     exchange = envelope["payload"]["observations"][0]["data"]
     assert any(s["action"] == "reopen" for s in exchange["evidence"]["payload"]["steps"])
     assert (
@@ -407,11 +418,11 @@ def test_operator_cases_use_bound_adapter_and_external_job(monkeypatch, tmp_path
     assert drc_case()["status"] == "FAIL"
     peer.fail_next("pcb.run_drc", "lost_response")
     failed = drc_case()
-    assert failed["status"] == "PASS"
+    assert failed["status"] == "SIMULATED_PASS"
     assert next(c for c in failed["checks"]["checks"] if c["name"] == "native_drc")["status"] == "NOT_RUN"
     peer.fail_next("application.ping", "version_mismatch")
     mismatch = qualify(["B01"], BOARD, BOARD, tmp_path / "machine-b", checkout="configured", armed=["B01"])
-    assert replay(mismatch)["cases"][0]["status"] == "PASS"
+    assert replay(mismatch)["cases"][0]["status"] == "SIMULATED_PASS"
 
 
 def test_qualification_default_output_and_collision(tmp_path, capsys, monkeypatch):
@@ -561,6 +572,29 @@ def rehash_case(p):
 
 
 @pytest.mark.parametrize(
+    "backend,expected,wrong",
+    [("contract_fake", "SIMULATED_PASS", "PASS"), ("pinned_upstream", "PASS", "SIMULATED_PASS")],
+)
+def test_replay_binds_success_label_to_backend(backend, expected, wrong):
+    from eda_ai_agent.jobs import seal
+    from eda_ai_agent.qualification import report
+
+    # B01 succeeds when the adapter detects the mismatched version in this test transcript.
+    ping = dict(
+        pong=True, altium_version="test", script_version="mismatch", protocol_version=0,
+        workspace_dir=r"C:\EDA-tests", backend=backend,
+    )
+    event = dict(verb="application.ping", params={}, raw=ping)
+    observation = dict(case="B01", data=dict(code="VERSION_MISMATCH", events=[event]))
+    p = dict(backend=backend, board=BOARD, cases=["B01"], observations=[observation])
+    p["report"] = report(p, None)
+    assert replay(seal("qualification.v1", p))["cases"][0]["status"] == expected
+    p["report"]["cases"][0]["status"] = wrong
+    with pytest.raises(EdaError, match="Reported case results differ"):
+        replay(seal("qualification.v1", p))
+
+
+@pytest.mark.parametrize(
     "case,path",
     [
         ("B01", ("events", 0, "raw")),
@@ -618,7 +652,7 @@ def test_clean_batch_cannot_be_replayed_as_unavailable(tmp_path, monkeypatch):
     cap = replay_capture(d["raw"])
     drc["coverage"] = rule_coverage(cap, drc)
     d["receipt"].update(ok=False, status="REJECTED", checks=report(cap, drc, **absolute_checks(drc)))
-    row["status"] = "PASS"
+    row["status"] = "SIMULATED_PASS"
     for check in row["checks"]["checks"]:
         if check["name"] == "native_drc":
             check["status"] = "NOT_RUN"
