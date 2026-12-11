@@ -24,7 +24,7 @@ The table lists the round-one wire keys and their consumers at the pinned commit
 | `pcb.get_room_rules` | read | — | mil | room_rules, count | 30 | focused | 132–133 | PCB.pas:15187-15257 | — |
 | `pcb.layer_info` | read | — | — | board_path, library, electrical_layers, names | 30 | focused | 65–67 | PCB.pas:8758-8869 | `names used_layers` |
 | `pcb.get_layer_stackup` | read | — | mil | layers, layer_count, board_name | 30 | focused | 68–71 | PCB.pas:7101-7177 | — |
-| `rows.read_rows` | read | `doc kind fields where offset limit ?units` | coord | doc, kind, units, fields, rows, count, offset, more | 30 | focused | 182–188 | Rows.pas:85-115, RowsPcb.pas:1191-1224, RowsPadVia.pas:1975-2010 | `net owner designator pattern poured layer bounds profile` |
+| `rows.read_rows` | read | `doc kind fields where offset limit ?units ?poured` | coord | doc, kind, units, fields, rows, count, offset, more | 30 | focused | 182–188 | Rows.pas:105-120, RowsPcb.pas:56-69,1191-1224, RowsPadVia.pas:1975-2010 | `net owner designator pattern layer bounds profile` |
 | `rows.create_rows` | write | `doc kind rows` | coord | rows, created, failed, ids | 30 | focused | 190–194 | Rows.pas:193-210, RowsCreate.pas:1781-1818, RowsCore.pas:734-740,1376-1389 | `rows_file table_file profile` |
 | `rows.write_rows` | write | `doc kind rows undo verify ?units` | coord | written, failed, results | 30 | focused | 195–200 | Rows.pas:134-178, RowsPcb.pas:1315-1350, RowsPadVia.pas:2118-2150, RowsCore.pas:734-740,1376-1389 | `net owner designator pattern poured layer bounds rows_file table_file profile` |
 | `rows.delete_rows` | write | `doc kind where` | coord | matched, removed, left | 30 | focused | 201–206 | Rows.pas:211-228, RowsCreate.pas:1957-2017 | `net owner designator pattern poured layer bounds all profile` |
@@ -60,3 +60,7 @@ Unlisted commands return `NATIVE_VERB_DENIED` before transport access. This incl
 A withdrawn timeout returns `NATIVE_NOT_SENT`. A consumed request or lost acknowledgement returns `IN_DOUBT`. Upstream command failures retain the upstream code and details under `NATIVE_COMMAND_FAILED`. Changed checkout identity or a dirty tree yields `UPSTREAM_VERSION_MISMATCH`. A host protocol or script mismatch yields `VERSION_MISMATCH`.
 
 The contract backend models a board, persistence and deterministic transport faults. Results carry `backend=contract_fake` and native validation remains `NOT_RUN`. A synthetic report cannot be used for native evidence. The legacy waypoint preview returns `NATIVE_PROBE_DEPRECATED`, and native write commands return `NATIVE_EXECUTOR_REQUIRED`. Historical waypoint receipts keep their replay and recovery guards.
+
+Native capture includes poured track and arc rows with the fixed read filter `poured=include`. The default row read retains the bridge default. Via rows omit this filter. See [native normalization](NATIVE_NORMALIZATION.md).
+
+The text projection of `rows.read_rows` is read-only. Its exact wire keys are `doc,kind,fields,where,offset,limit,target_document`. It fixes `doc=pcb`, `kind=text`, an empty `where`, and the fields `id,owner,designator,role,layer,text,shown,left,bottom,right,top,locked`. Bounds use integer coord. Source: `scripts/altium/Rows.pas:105-120` and `scripts/altium/RowsPcb.pas:56-69,381-425,1008-1026`.

@@ -188,6 +188,8 @@ class Service:
 
     def native_capture(self):
         from .native import capture
+        require(self.upstream_checkout and self.board_path and ntpath.isabs(self.board_path),
+                "NATIVE_SESSION_REQUIRED", "Select a native checkout and absolute board path at launch")
         return {"ok": True, "capture": asyncio.run(capture(self._native_adapter()))}
 
     def native_preview(self, request):

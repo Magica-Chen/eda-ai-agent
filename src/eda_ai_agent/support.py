@@ -5,7 +5,7 @@ from .model import GROUPS, RULE_KINDS, excluded_rule_names, span_layers, stack_o
 
 
 def editable_copper(item, net):
-    if item.get("native") and "locked" not in item:
+    if item.get("native") and ("locked" not in item or item["native"].get("editable") is False):
         return False
     return item["net"] == net and not any(item.get(k) for k in ("locked", "owner", "parent_polygon"))
 
@@ -28,6 +28,22 @@ def rect_outline(vertices):
 
 def rule_limits(board, task):
     rules = {}
+    evidence = board["constraints"].get("native_evidence")
+    if evidence:
+        for pair in evidence["pairs"]:
+            members = (pair["positive_net"], pair["negative_net"])
+            require(
+                task and all(members) and task["net"] not in members,
+                "UNSUPPORTED_CONSTRAINT",
+                "Differential-pair routing is unresolved",
+                pair=pair["name"],
+            )
+        if task:
+            require(
+                not (task["via_spans"] and task["max_vias"]),
+                "UNSUPPORTED_CONSTRAINT",
+                "Native via style and drill-pair eligibility are unresolved",
+            )
     excluded = excluded_rule_names(board, task) if task else set()
     for rule in board["constraints"]["rules"]:
         if not rule["enabled"] or not rule["mandatory"]:
@@ -45,7 +61,17 @@ def rule_limits(board, task):
                 source_revision=rule["source_revision"],
             )
             continue
+        if kind == "width" and "native" in rule:
+            needed = task["route_layers"] if task else stack_order(board)
+            require(
+                set(needed) <= set(rule["native"].get("known_width_layers", [])),
+                "UNSUPPORTED_CONSTRAINT",
+                "Width is unknown on a requested layer",
+                rule=rule["name"],
+            )
         rules.setdefault(kind, []).append(rule["values"])
+    if evidence and evidence["boundary_only"]:
+        rules.setdefault("edge_clearance", [{"clearance": 0}])
     require(
         {"clearance", "edge_clearance", "width"} <= rules.keys(),
         "UNSUPPORTED_CONSTRAINT",
@@ -77,6 +103,16 @@ def bounds(item):
     """Conservative bounds for reliable shapes only. Missing bounds mean globally relevant."""
     if "bounds" in item:
         return item["bounds"]
+    if "span" in item and "diameter" in item and "at" in item:
+        # Every concentric via annulus, including a wider inner-layer pad.
+        radius = (
+            max([item["diameter"], item["drill"], *(s["diameter"] for s in item.get("stack", []))]) + 1
+        ) // 2
+        x, y = item["at"]
+        return [x - radius, y - radius, x + radius, y + radius]
+    if "contours" in item and all(v["kind"] == "line" for v in item["contours"]["outer"]):
+        xs, ys = zip(*(v["at"] for v in item["contours"]["outer"]))
+        return [min(xs), min(ys), max(xs), max(ys)]
     if "rect" in item and not item.get("rotation"):
         return item["rect"]
     if (
@@ -98,7 +134,7 @@ def bounds(item):
 def distant(item, task, gap):
     if not task or item.get("net") == task["net"] or item.get("id") in task["allow_delete_ids"]:
         return False
-    if "net" not in item and "restrictions" not in item:
+    if "net" not in item and "restrictions" not in item and item.get("kind") != "text":
         return False
     box = bounds(item)
     if box is None:
@@ -113,6 +149,12 @@ def kernel_board(board, task=None):
     through = [layers[0], layers[-1]]
     rect = rect_outline(board["outline"]["vertices"])
     blocked = []
+    if task:
+        blocked.extend(
+            i["id"]
+            for i in board["coverage"].get("identity", [])
+            if i["kind"] == "pad" and i["id"] in (task["source"], task["target"])
+        )
     if rect is None or board["outline"]["cutouts"]:
         blocked.append("board_outline")
     if task and rect:
@@ -166,7 +208,22 @@ def kernel_board(board, task=None):
                 supported = (
                     item["shape"] == "round"
                     and item["size_x"] == item["size_y"]
-                    and not any(k in item for k in ("stack", "hole", "contour"))
+                    and not any(k in item for k in ("hole", "contour"))
+                    and (
+                        "stack" not in item
+                        or (
+                            board.get("native_setup")
+                            and {s["layer"] for s in item["stack"]} == set(occupied)
+                        )
+                    )
+                    and all(
+                        s["shape"] == "round"
+                        and s["size_x"] == s["size_y"] == item["size_x"]
+                        and s.get("offset", [0, 0]) == [0, 0]
+                        and not s.get("removed")
+                        and "contour" not in s
+                        for s in item.get("stack", [])
+                    )
                     and (len(occupied) == 1 or (set(occupied) == set(layers) and item.get("plated", True)))
                 )
                 # TODO(A08): use exact clearance predicates for half-unit pad and via radii.
@@ -176,7 +233,14 @@ def kernel_board(board, task=None):
                     "radius": item["size_x"] / 2,
                 }
             elif group == "vias":
-                supported = item["span"] == through and "stack" not in item
+                supported = item["span"] == through and (
+                    "stack" not in item
+                    or (
+                        board.get("native_setup")
+                        and {s["layer"] for s in item["stack"]} == set(signal_layers)
+                        and all(s["diameter"] == item["diameter"] for s in item["stack"])
+                    )
+                )
                 projected = {**item, "layers": signal_layers, "radius": item["diameter"] / 2}
             elif group == "keepouts":
                 supported = "rect" in item and set(item["restrictions"]) == {

@@ -12,7 +12,7 @@ Stage B supplies actual native evidence and any corrective iterations.
 | A01 | Versioned board/task/patch/check schemas and capability registry | None | Unknown fields/mandatory constraints fail closed; units explicit | Small fixture subset implemented |
 | A02 | Shared command service, CLI, Skill and MCP parity | A01 | Same validation and effects through both frontends; JSON-only automation results | CLI, legacy stdio and official SDK 2.3.0 fixture lifecycle and refusal parity tested |
 | A03 | Pinned upstream bridge integration and adapter ABI | A01 | No arbitrary process/script entrypoint; document identity on each mutation; version mismatch refuses | Raw capture and waypoint probe implemented, native-unverified |
-| A04 | Loss-aware native board and rule extraction | A03 | Layer spans, pad shapes, arcs, cutouts, fills, IDs, rule precedence and provenance preserved or rejected | Not implemented |
+| A04 | Loss-aware native board and rule extraction | A03 | Layer spans, pad shapes, arcs, cutouts, fills, IDs, rule precedence and provenance preserved or rejected | Implemented and contract-tested on Machine A, Machine B NOT_RUN |
 | A05 | Native read/write primitive matrix | A03/A04 | Create, update, replace and delete, explicit scope, readback and protection | Only experimental single-layer waypoint additions |
 | A06 | Native transaction, recovery and receipt manager | A05 | Interrupted write reconciles; partial replacement never silently accepted; saved checkpoints recover | Fixture atomic store implemented; native uncertain-write guard only |
 | A07 | Local solver library and geometry kernel | A01 | A*/Dijkstra oracle comparisons, finite-width geometry, budgets, deterministic seed/ordering | Restricted A*/Dijkstra plus generic Yen/Prim implemented |
@@ -37,7 +37,7 @@ Declare unsupported native features and exclude them from a release claim until
 they have real implementations and evidence.
 
 The alpha delivered with this document covers an executable architectural slice.
-Its passing tests do not close A04-A16 or establish full Stage-A completion.
+Its passing tests do not close A05-A16 or establish full Stage-A completion.
 
 ## Suggested repository evolution
 

@@ -5,7 +5,8 @@ import ntpath
 import re
 from pathlib import Path
 from .altium.adapter import AltiumAdapter
-from .altium.bridge import PIN, PinnedUpstreamTransport
+from .altium.bridge import PinnedUpstreamTransport
+from .altium.normalize import normalize_capture
 from .errors import EdaError, require
 from .storage import digest, exclusive, read_json
 
@@ -15,11 +16,7 @@ def open_adapter(checkout, board):
 
 
 async def capture(adapter):
-    session = await adapter.session_info()
-    geometry = await adapter.read_sections(("board", "components", "pads", "copper", "rules", "classes"))
-    return {"board_path": session["board_path"], "raw_geometry": geometry.raw, "backend": geometry.backend,
-            "geometry_fingerprint": digest(geometry.fields), "units": "coord", "native_drc": "NOT_RUN",
-            "rule_fingerprint": "NOT_IMPLEMENTED", "source_commit": PIN["commit"]}
+    return normalize_capture(await adapter.capture_raw())
 
 
 def native_args(request: dict):

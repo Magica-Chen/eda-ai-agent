@@ -8,7 +8,7 @@ report for the actual test count; do not infer native qualification from it.
 |---|---|---|---|
 | CLI JSON input/output and failure codes | Shared registry, inline arguments and atomic file output | Subprocess parity and error-envelope tests | Not applicable to editor semantics |
 | Versioned contract schemas and capability registry | Seven contracts, strict validation, CLI and MCP discovery | Schema agreement, refusals and exact-unit migration | NOT_RUN |
-| Board v2 fixture snapshot | Rich geometry, layer order, coverage, rule provenance | Shape, scope, identity and unit tests | Native extraction is pending |
+| Board v2 fixture snapshot | Rich geometry, layer order, coverage, rule provenance | Shape, scope, identity and unit tests | Capture implemented, Machine B NOT_RUN |
 | Local A*/Dijkstra route proposal | Yes, bounded subset | Yes | Not qualified |
 | Yen alternatives / Prim topology | Generic graph helpers | Yes | Not integrated native routing |
 | Trace width/clearance/edge capsule checks | Restricted geometry | Yes | Not Altium DRC |
@@ -16,7 +16,7 @@ report for the actual test count; do not infer native qualification from it.
 | Guarded same-net replacement | Fixture track/via delete and create, deterministic candidate IDs | Old values, mutation budget and expected pad-pair delta | NOT_RUN |
 | Arcs and guarded updates | Representable in patch v2 | Explicit solver refusal | NOT_RUN |
 | Locked/protected object refusal | Fixture model | Yes | Complete native protection not implemented |
-| Existing pad connectivity preservation | Fixture model | Yes | Native normalization needed |
+| Existing pad connectivity preservation | Fixture model | Yes | Normalized subsets tested offline |
 | Atomic patch + idempotent receipt | Fixture store | Yes | Native transaction not implemented |
 | Checkpoint and restore | Fixture store | Yes | Not native Undo or native file recovery |
 | Decision/event log | Yes | Yes | Native receipts available but unqualified |
@@ -24,11 +24,11 @@ report for the actual test count; do not infer native qualification from it.
 | Built-in legacy MCP stdio | 2025-11-25 handshake and registry-generated tools | Compared fixture commands, refusals and final state against the CLI | NOT_RUN |
 | Official MCP SDK v2 stdio | Registry-generated tools with the same service policy | SDK 2.3.0 subprocess handshake, discovery, lifecycle and refusal parity | NOT_RUN |
 | Upstream bridge pin and document identity | Clean commit, script/protocol handshake, named open/focused board and in-call targeting | Contract-tested against the fake and an upstream singleton stand-in | NOT_RUN |
-| Native session and raw capture | Registry reads, native-coordinate layout sections, paged copper/pads and stamp checks | Contract fake | NOT_RUN |
+| Native session and capture | Operator-selected board, paged layout and identity reads, rules and stack between stamps | Contract fake | NOT_RUN |
 | Scoped PCB copper, rule and verification primitives | Private typed adapter, guarded row writes, exact via mil text, batch DRC and connectivity probes | Contract fake, including partial and uncertain outcomes | NOT_RUN |
 | Named document persistence | Save/copy/close/fixed reopen and ownership operations | In-memory persistence and identity tests | NOT_RUN |
 | Legacy explicit-waypoint probe | Preview retired, native writes gated | Frontend refusals and legacy receipt/replay tests | NOT_RUN |
-| Rich rule extraction and native snapshot normalization | Planned | Not implemented | NOT_RUN |
+| Rich rule extraction and native snapshot normalization | Exact coord geometry, protected identities, rule precedence, top-layer width evidence and coverage | Two- and four-layer fixture routing, ambiguity and refusal tests | NOT_RUN |
 | Schematic, library, placement, pours, manufacturing output | Product backlog | Not implemented | NOT_RUN |
 | Whole-board autorouting / optional one-shot seed | Intentionally absent | Policy refusal tested | Disabled |
 | PCBWorld/KiCad engine or pretrained policies | Not a dependency | Not applicable | Not used |
@@ -44,7 +44,7 @@ a native electrical-signoff checker.
 
 ## Known gaps that are intentional release blockers
 
-- No automatic conversion from a raw native capture to the fixture board model.
+- Native capture coverage and identity joins still need Machine B qualification. See [the field mapping](NATIVE_NORMALIZATION.md).
 - No complete native rule coverage/precedence translation.
 - No native transaction guaranteeing rollback across a partial write.
 - No proof that native Undo, save/reopen or DRC work on the user's version.

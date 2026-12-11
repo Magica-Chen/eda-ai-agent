@@ -9,6 +9,8 @@ import ntpath
 
 from .abi import GEOMETRY, same_path
 from .bridge import PIN, WireReply
+from .fake_boards import NUMBERS, clearance_cells, design, observations
+from .fake_encoders import component_text, layout_copper, pcb_row, primitive_counts
 from .fake_wire import FakeCommandError, cells, check_wire
 
 
@@ -19,33 +21,25 @@ def matches(row, where):
 class FakeAltiumTransport:
     backend = "contract_fake"
 
-    def __init__(self, path, *, sections=None, probes=None, free_document=False):
+    def __init__(self, path, *, sections=None, probes=None, free_document=False, scenario="simple"):
         self.path = self.focus = path
         self.free_document = free_document
         self.loaded, self.modified, self.owner = True, False, ""
         self.protocol_version, self.script_version = PIN["protocol_version"], PIN["script_version"]
         self.calls, self._faults = [], defaultdict(deque)
         self.serial, self._next_address = 0, 1000
-        self.rows = {k: {} for k in GEOMETRY}
+        self.rows = {k: {} for k in (*GEOMETRY, "text")}
+        defaults, reads, live = observations(path, scenario)
+        self.sections = deepcopy({**defaults, **(sections or {})})
+        self.probes = deepcopy({**reads, **(probes or {})})
+        for kind, record in live:
+            self._put(kind, record)
+        for record in component_text(self.sections["components"]["components"]):
+            self._put("text", record)
+        self.modified = False
         self.disk = {ntpath.normcase(path): deepcopy(self.rows)}
-        # PCB.pas:28652-28792, 28999-29152, 29675-29961
-        self.sections = {
-            "board": {
-                "file": path,
-                "origin": [0, 0],
-                "outline": [],
-                "layers": [],
-                "mech_layers": [],
-                "split_planes": [],
-            },
-            "pads": [],
-            "components": {"components": []},
-            "rules": {"rules": [], "typed": [], "rooms": []},
-            "classes": {"net_classes": [], "diff_pairs": []},
-            **deepcopy(sections or {}),
-        }
-        # Optional fixture observations (e.g. pad walk or DRC) are raw host-shaped records.
-        self.probes = deepcopy(probes or {})
+        if scenario == "stamp_change":
+            self.fail_next("pcb.get_layout_model", "stale_stamp")
 
     def fail_next(self, verb, fault):
         if fault not in (
@@ -265,22 +259,57 @@ class FakeAltiumTransport:
             self.serial += 1
             return dict(placed=len(rows) - failed, failed=failed, unknown_nets="", unknown_layers="")
         if wire == "pcb.get_design_rules":
-            rules = self.sections["rules"]["rules"]
+            rules = [design(r) for r in self.sections["rules"]["rules"]]
             return dict(rules=rules, count=len(rules), board_path=self.path)
         if wire == "pcb.get_rule_properties":
+            for rule in self.sections["rules"]["rules"]:
+                if rule["name"] == p["name"]:
+                    info = design(rule)
+                    if rule["kind"] == 0:
+                        info["object_clearances"] = clearance_cells()
+                    return info
             raise FakeCommandError("NOT_FOUND", "Unknown rule")
         if wire == "pcb.find_dominant_rule":
             return dict(found=False, rule_kind=p.get("rule_kind", 0))
         if wire == "pcb.layer_info":
+            layers = self.sections["board"]["layers"]
             return dict(
-                electrical_layers=self.sections["board"]["layers"],
+                electrical_layer_count=len(layers),
+                signal_layer_count=sum(l["kind"] == "signal" for l in layers),
+                plane_layer_count=sum(l["kind"] == "plane" for l in layers),
+                electrical_layers=[
+                    dict(
+                        id=NUMBERS.get(l["id"], 0),
+                        token=l["id"],
+                        layer=l["id"],
+                        name=l["name"],
+                        plane=l["kind"] == "plane",
+                        used=True,
+                    )
+                    for l in self.sections["board"]["layers"]
+                ],
                 names=[],
                 library=False,
                 board_path=self.path,
             )
         if wire == "pcb.get_layer_stackup":
             layers = self.sections["board"]["layers"]
-            return dict(layers=layers, layer_count=len(layers), board_name=ntpath.basename(self.path))
+            return dict(
+                layers=[
+                    dict(
+                        name=l["name"],
+                        order=l["order"] + 1,
+                        layer_id=NUMBERS.get(l["id"], 0),
+                        copper_thickness_mils=l["copper"] / 10000,
+                        dielectric_type="none",
+                        dielectric_height_mils=0,
+                        dielectric_constant=0,
+                    )
+                    for l in layers
+                ],
+                layer_count=len(layers),
+                board_name=ntpath.basename(self.path),
+            )
         if wire in (
             "pcb.get_drill_pairs",
             "pcb.get_differential_pairs",
@@ -318,27 +347,17 @@ class FakeAltiumTransport:
                 file=self.path,
                 loop=1,
                 serial=self.serial,
-                counts=[len(r) for r in self.rows.values()],
-                parts=[],
+                counts=primitive_counts(self.sections, self.rows),
+                parts=[
+                    [c["x"], c["y"], c.get("rotation", 0), NUMBERS.get(c["layer"], 0)]
+                    for c in self.sections["components"]["components"]
+                ],
             )
             if fault == "stale_stamp":
                 self.serial += 1
             return {**data, **result}
         if section in ("pads", "copper"):
-            values = list(self.sections.get(section, []))
-            if section == "copper":
-                for kind, rows in self.rows.items():
-                    for row in rows.values():
-                        geom = GEOMETRY[kind][:4] if kind == "via" else GEOMETRY[kind]
-                        item = dict(k=kind, v=[row[k] for k in geom], net=row["net"])
-                        if kind == "arc":
-                            # Layout angles are degrees. RowsPcb angles are scaled integer degrees.
-                            item["v"][3:5] = [row[k] / 10000 for k in ("start_angle", "end_angle")]
-                        if kind == "via":
-                            item.update(low=row["low_layer"], high=row["high_layer"])
-                        else:
-                            item.update(layer=row["layer"])
-                        values.append(item)
+            values = self.sections["pads"] if section == "pads" else layout_copper(self.sections, self.rows)
             offset = p["offset"]
             page = values[offset : offset + p["limit"]]
             return {
@@ -356,7 +375,14 @@ class FakeAltiumTransport:
         table = self.rows[kind]
         base = {"doc": "pcb", "kind": kind}
         if wire in ("rows.read_rows", "rows.delete_rows"):
-            selected = [r for r in table.values() if matches(r, cells(p["where"]))]
+            where = cells(p["where"])
+            observed = (pcb_row(kind, obj) for obj in table.values())
+            selected = [
+                row
+                for row in observed
+                if matches(row, where)
+                and (kind == "via" or p.get("poured") == "include" or not row["poured"])
+            ]
             if wire == "rows.delete_rows":
                 selected = [r for r in selected if r["owner"] == "free" and not r["poured"]]
                 for row in selected:
@@ -380,7 +406,7 @@ class FakeAltiumTransport:
         if wire == "rows.write_rows":
             for row in rows:
                 old = {k[1:]: v for k, v in row.items() if k.startswith("?")}
-                if row["id"] not in table or not matches(table[row["id"]], old):
+                if row["id"] not in table or not matches(pcb_row(kind, table[row["id"]]), old):
                     raise FakeCommandError("ROWS_REFUSED", "Row address or old-value guard differs")
         ids, results = [], []
         for i, row in enumerate(rows):
@@ -389,11 +415,24 @@ class FakeAltiumTransport:
             changes = {
                 k: int(v) if k in GEOMETRY[kind] else v for k, v in row.items() if not k.startswith("?")
             }
+            if kind == "arc":
+                for k in changes.keys() & {"start_angle", "end_angle"}:
+                    changes[k] /= 10000
             if wire == "rows.create_rows":
                 ids.append("-" if omit else self._put(kind, changes))
             else:
                 ok = not omit
                 if ok:
+                    if kind == "via":
+                        if "layer_sizes" in table[ident]:
+                            # RowsPadVia.pas:517-534 writes the top cell of a full stack.
+                            if "size" in changes:
+                                table[ident]["layer_sizes"]["TopLayer"] = changes.pop("size")
+                            if "size_bottom" in changes:
+                                table[ident]["layer_sizes"]["BottomLayer"] = changes["size_bottom"]
+                        elif "size" in changes:
+                            changes.setdefault("size_mid", changes["size"])
+                            changes.setdefault("size_bottom", changes["size"])
                     table[ident].update(changes)
                     if "layer" in changes:
                         table[ident]["layer_name"] = changes["layer"]

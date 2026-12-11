@@ -150,6 +150,10 @@ def find_pad(board, identity):
     return match
 
 
+def board_outline_descriptor(descriptor):
+    return "board outline clearance" in descriptor.casefold()
+
+
 def excluded_rule_names(board, task):
     names = [e["name"] for e in task.get("excluded_rules", [])]
     unique(names, "excluded rule")
@@ -158,7 +162,9 @@ def excluded_rule_names(board, task):
     for name in names:
         rule = rules[name]
         require(
-            rule["kind"] not in RULE_KINDS and task["net"] not in rule.get("nets", []),
+            rule["kind"] not in RULE_KINDS
+            and not board_outline_descriptor(rule.get("native", {}).get("descriptor", ""))
+            and task["net"] not in rule.get("nets", []),
             "UNSUPPORTED_CONSTRAINT",
             "Cannot exclude a known rule kind or a rule that explicitly names the task net",
             rule=name,

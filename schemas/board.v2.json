@@ -5,6 +5,9 @@
   "properties": {
     "schema": {"const": "eda-ai-agent.board.v2"},
     "board_id": {"type": "string", "minLength": 1, "pattern": "\\S"},
+    "origin": {"$ref": "common.json#/$defs/point"},
+    "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+    "native_setup": {"type": "object"},
     "revision": {"type": "integer", "minimum": 0},
     "units": {"$ref": "common.json#/$defs/units"},
     "y_axis": {"const": "up"},

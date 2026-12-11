@@ -66,9 +66,12 @@ GEOMETRY = {
     "via": ("x", "y", "size", "hole", "size_mid", "size_bottom"),
 }
 FLAGS = {"locked", "selected", "poured", "keepout"}
+TEXT_BOUNDS = ("left", "bottom", "right", "top")
+ROW_INTEGERS = {**GEOMETRY, "text": TEXT_BOUNDS}
 ROW_IDENTITY = ("id", "net", "owner", "designator", "pattern", "selected")
 COPPER_FLAGS = ("layer", "layer_name", "locked", "poured", "keepout")
 FIELDS = {
+    "text": ("id", "owner", "designator", "role", "layer", "text", "shown", *TEXT_BOUNDS, "locked"),
     "track": (*ROW_IDENTITY, *GEOMETRY["track"], *COPPER_FLAGS),
     "arc": (*ROW_IDENTITY, *GEOMETRY["arc"], *COPPER_FLAGS),
     "via": (*ROW_IDENTITY, *GEOMETRY["via"], "low_layer", "high_layer"),
@@ -82,7 +85,7 @@ WRITABLE = {
 
 def cell(kind, key, value):
     valid(key in FIELDS[kind], "Unsupported row field")
-    if key in GEOMETRY[kind]:
+    if key in ROW_INTEGERS[kind]:
         return str(integer(value))
     if key in FLAGS:
         valid(type(value) is bool, "Expected a boolean row field")
@@ -102,8 +105,16 @@ def row_params(kind):
     return {"doc": "pcb", "kind": kind}
 
 
-def read_rows(path, kind, where=None, offset=0, limit=1500):
+def read_rows(path, kind, where=None, offset=0, limit=1500, include_pours=False):
     params = row_params(kind)
+    valid(
+        type(include_pours) is bool and (not include_pours or kind in ("track", "arc")),
+        "Invalid pour filter",
+    )
+    if kind == "text":
+        valid(where is None or where == {}, "Text capture requires an unfiltered read")
+    if include_pours:
+        params["poured"] = "include"
     return {
         **params,
         "fields": ",".join(FIELDS[kind]),
@@ -131,6 +142,7 @@ def create_rows(path, kind, rows):
 
 
 def write_rows(path, kind, rows):
+    valid(isinstance(kind, str) and kind in WRITABLE, "Unsupported PCB write kind")
     params = row_params(kind)
     encoded = []
     for row in batch(rows):
@@ -340,9 +352,9 @@ _VERBS = [
         "fields rows count offset more",
         read_rows,
         units="coord",
-        keys="doc kind fields where offset limit ?units",
-        upstream_only="net owner designator pattern poured layer bounds profile",
-        source="Rows.pas:85-115, RowsPcb.pas:1191-1224, RowsPadVia.pas:1975-2010",
+        keys="doc kind fields where offset limit ?units ?poured",
+        upstream_only="net owner designator pattern layer bounds profile",
+        source="Rows.pas:105-120, RowsPcb.pas:56-69,1191-1224, RowsPadVia.pas:1975-2010",
     ),
     entry(
         "rows.create_rows",

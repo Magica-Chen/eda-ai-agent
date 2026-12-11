@@ -30,10 +30,10 @@ service applies bounded changes. `agent_only` is the only implemented mode.
 | Writes/recovery | Atomic fixture edits, same-net replacement, freshness checks, receipts, idempotency and checkpoints |
 | MCP | Dependency-free stdio subset for legacy protocol 2025-11-25; optional official SDK v2 adapter |
 | Skill | `skills/eda-ai-agent/SKILL.md`, references and an installed-runtime wrapper |
-| Native Altium | Pinned session inspection and native-coordinate capture on an operator-configured board. Native writes require the planned Machine B executor. |
+| Native Altium | Pinned session inspection and native-coordinate board.v2 capture with rules, coverage and fingerprints. Native writes require the planned Machine B executor. |
 
 Not included: whole-board autorouting, PCBWorld Engine, pretrained model weights,
-arbitrary script execution, a native rule-normalization pipeline, full native
+arbitrary script execution, full native
 rollback, schematic/library/placement/manufacturing parity. Their implementation
 work is explicitly listed in the plan.
 

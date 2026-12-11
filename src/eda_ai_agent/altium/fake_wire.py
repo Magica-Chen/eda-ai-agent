@@ -4,7 +4,7 @@ import re
 from decimal import Decimal
 from pathlib import PureWindowsPath
 
-from .abi import FIELDS, FLAGS, GEOMETRY, SECTIONS, WRITABLE, same_path
+from .abi import FIELDS, FLAGS, GEOMETRY, ROW_INTEGERS, SECTIONS, WRITABLE, same_path
 
 
 class FakeCommandError(Exception):
@@ -36,7 +36,7 @@ def check_cells(kind, values, where=False):
             f"Unknown field {key}",
         )
         code = "BAD_WHERE" if where else "BAD_VALUE"
-        if name in GEOMETRY[kind]:
+        if name in ROW_INTEGERS[kind]:
             check(row_integer(value), code, f"Invalid native integer for {name}")
         if name in FLAGS:
             check(value.lower() in ("false", "true"), code, f"Invalid boolean for {name}")
@@ -44,11 +44,25 @@ def check_cells(kind, values, where=False):
 
 def check_rows(wire, p):
     kind = p["kind"]
-    kinds = ("arc", "track") if wire in ("rows.create_rows", "rows.delete_rows") else FIELDS
+    kinds = {"rows.read_rows": FIELDS, "rows.write_rows": WRITABLE}.get(wire, ("arc", "track"))
     check(p["doc"] == "pcb" and kind in kinds, "BAD_KIND", "Unsupported PCB row kind")
+    if kind == "text":
+        check(
+            set(p) - {"target_document"} == {"doc", "kind", "fields", "where", "offset", "limit"}
+            and p["fields"] == ",".join(FIELDS["text"])
+            and p["where"] == "",
+            "BAD_PARAM",
+            "Invalid text capture projection",
+        )
     if "units" in p:
         # Utils.pas:85-93; RowsPcb.pas:1191-1197,1317-1323.
         check(p["units"].strip().lower() in ("", "mil", "mils", "mm"), "BAD_UNITS", "Use mil or mm")
+    if "poured" in p:
+        check(
+            wire == "rows.read_rows" and kind in ("track", "arc") and p["poured"] == "include",
+            "BAD_SCOPE",
+            "Unsupported pour filter",
+        )
     if "fields" in p:
         check(all(k in FIELDS[kind] for k in p["fields"].split(",")), "BAD_FIELD", "Unknown projection")
     if "where" in p:

@@ -114,7 +114,7 @@
       "type": "object",
       "properties": {
         "ok": {"const":true},
-        "capture": {"$ref":"commands.v1.json#/$defs/native-capture.v1"}
+        "capture": {"$ref":"normalized-capture.v1.json"}
       },
       "required": ["ok","capture"], "additionalProperties": false
     },

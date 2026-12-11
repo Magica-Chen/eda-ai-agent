@@ -5,6 +5,22 @@
   "properties": {
     "schema": {"const": "eda-ai-agent.constraints.v1"},
     "units": {"$ref": "common.json#/$defs/units"},
+    "native_evidence": {
+      "type": "object",
+      "properties": {
+        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "boundary_only": {"type": "boolean"},
+        "classes": {"type": "object"},
+        "pairs": {"type": "array", "items": {
+          "type": "object",
+          "properties": {"name": {"type": "string"}, "positive_net": {"type": "string"}, "negative_net": {"type": "string"}},
+          "required": ["name", "positive_net", "negative_net"]
+        }},
+        "drill_pairs": {"type": "array", "items": {"type": "object"}}
+      },
+      "required": ["backend", "boundary_only", "classes", "pairs", "drill_pairs"],
+      "additionalProperties": false
+    },
     "rules": {
       "type": "array",
       "items": {
@@ -20,6 +36,19 @@
           "source_revision": {"type": "string", "minLength": 1, "pattern": "\\S"},
           "kind": {"type": "string", "minLength": 1, "pattern": "\\S"},
           "values": {"type": "object", "additionalProperties": true},
+          "native": {
+            "type": "object",
+            "properties": {
+              "ordinal": {"type": "integer"},
+              "descriptor": {"type": "string"},
+              "typed": {"type": "object"},
+              "properties": {"type": "object"},
+              "design_rule": {"type": "object"},
+              "known_width_layers": {"type": "array", "items": {"type": "string"}, "minItems": 1},
+              "other_layer_width": {"const": "unknown"}
+            },
+            "required": ["ordinal", "descriptor", "typed", "properties", "design_rule"]
+          },
           "supported": {"type": "boolean"},
           "nets": {
             "type": "array",
@@ -72,6 +101,17 @@
               }
             },
             "required": [],
+            "additionalProperties": true
+          },
+          {
+            "type": "object",
+            "properties": {
+              "kind": {"const": "edge_clearance"},
+              "origin": {"const": "native_rule"},
+              "supported": {"const": false},
+              "values": {"type": "object", "additionalProperties": false}
+            },
+            "required": ["native", "supported"],
             "additionalProperties": true
           },
           {

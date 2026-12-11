@@ -6,7 +6,7 @@ from copy import deepcopy
 from dataclasses import dataclass
 
 from ..errors import EdaError, require
-from .abi import ABI, FIELDS, FLAGS, GEOMETRY, SECTIONS, Reopen, board_path, same_path
+from .abi import ABI, FIELDS, FLAGS, ROW_INTEGERS, SECTIONS, Reopen, board_path, same_path
 from .bridge import PIN, native_failure
 
 
@@ -65,7 +65,9 @@ def parse(verb, params, raw):
         response(
             isinstance(raw, list)
             and all(
-                isinstance(d, dict) and isinstance(d.get("file_path"), str) and type(d.get("loaded")) is bool
+                isinstance(d, dict)
+                and isinstance(d.get("file_path"), str)
+                and type(d.get("loaded")) is bool
                 for d in raw
             ),
             "Malformed open document list",
@@ -111,7 +113,7 @@ def parse(verb, params, raw):
             response(isinstance(row, list) and len(row) == len(names), "Malformed native row")
             record = dict(zip(names, row))
             for k, v in record.items():
-                expected = int if k in GEOMETRY[kind] else bool if k in FLAGS else str
+                expected = int if k in ROW_INTEGERS[kind] else bool if k in FLAGS else str
                 response(
                     type(v) is expected or (v is None and expected in (int, bool)),
                     f"Malformed {kind}.{k} cell",
@@ -240,7 +242,13 @@ class AltiumAdapter:
                     expected=self._path,
                 )
         if key == "pcb.save_copy_as":
-            response(same_path(fields["target"], params["target_path"]), "Unexpected copy destination")
+            require(
+                same_path(fields["target"], params["target_path"]),
+                "IN_DOUBT",
+                "Copy was acknowledged at a different destination",
+                raw=raw,
+                expected=params["target_path"],
+            )
             if fields["written"] and fields["target_existed"]:
                 require(
                     same_path(fields["backup"], params["backup_path"]),
@@ -258,21 +266,37 @@ class AltiumAdapter:
             return await self._dispatch("pcb.get_layout_model", section=section, offset=offset, limit=page)
 
         start = await read("stamp")
+        raw, parsed = await self._layout_sections(sections, page, start)
+        end = await read("stamp")
+        require(start.fields == end.fields, "STALE_SNAPSHOT", "Board changed during section capture")
+        return Result(start.backend, raw, parsed)
+
+    async def _layout_sections(self, sections, page, start):
         raw, parsed = {}, {}
         for section in dict.fromkeys(sections):
             pages, items, offset = [], [], 0
             while True:
-                r = start if section == "stamp" else await read(section, offset)
+                r = (
+                    start
+                    if section == "stamp"
+                    else await self._dispatch(
+                        "pcb.get_layout_model", section=section, offset=offset, limit=page
+                    )
+                )
                 pages.append(r.raw)
                 if section not in ("pads", "copper"):
                     parsed[section] = r.fields
                     break
                 count = r.fields["count"]
-                response(
+                require(
                     r.fields["offset"] == offset
                     and count == len(r.fields[section])
+                    and count <= page
                     and (count > 0 or not r.fields["more"]),
-                    "Invalid native page",
+                    "CAPTURE_INCOMPLETE",
+                    "Invalid layout page",
+                    section=section,
+                    offset=offset,
                 )
                 items.extend(r.fields[section])
                 if not r.fields["more"]:
@@ -280,9 +304,74 @@ class AltiumAdapter:
                     break
                 offset += count
             raw[section] = pages
-        end = await read("stamp")
-        require(start.fields == end.fields, "STALE_SNAPSHOT", "Board changed during section capture")
-        return Result(start.backend, raw, parsed)
+        return raw, parsed
+
+    async def capture_raw(self, page=1500):
+        """Keep all rule, stack and identity observations between the same two stamps."""
+        session = await self.session_info()
+        try:
+            start = await self._dispatch("pcb.get_layout_model", section="stamp")
+            sections, _ = await self._layout_sections((s for s in SECTIONS if s != "stamp"), page, start)
+            raw = {"session": session, "stamp_before": start.raw, "sections": sections, "rows": {}}
+            # The pinned bridge decodes JSON numbers before dispatch returns. Preserve the
+            # full decimal angle values alongside the original pages, before row quantization.
+            raw["arc_angle_text"] = [
+                [str(a) for a in item["v"][3:5]]
+                for p in sections["copper"]
+                for item in p["copper"]
+                if isinstance(item, dict) and item.get("k") == "arc" and isinstance(item.get("v"), list)
+            ]
+            for kind in FIELDS:
+                pages, offset = [], 0
+                while True:
+                    r = await self._dispatch(
+                        "rows.read_rows",
+                        kind=kind,
+                        offset=offset,
+                        limit=page,
+                        include_pours=kind in ("track", "arc"),
+                    )
+                    pages.append(r.raw)
+                    count = r.fields["count"]
+                    require(
+                        count <= page and (count > 0 or not r.fields["more"]),
+                        "CAPTURE_INCOMPLETE",
+                        "Invalid identity page",
+                        kind=kind,
+                        offset=offset,
+                    )
+                    if not r.fields["more"]:
+                        break
+                    offset += count
+                raw["rows"][kind] = pages
+            for name, read in (
+                ("layer_info", self.layer_info),
+                ("stackup", self.stackup),
+                ("design_rules", self.read_rules),
+                ("drill_pairs", self.drill_pairs),
+                ("differential_pairs", self.differential_pairs),
+                ("diff_pair_rules", self.diff_pair_rules),
+                ("room_rules", self.room_rules),
+            ):
+                raw[name] = (await read()).raw
+            raw["rule_properties"] = {}
+            for rule in raw["design_rules"]["rules"]:
+                require(
+                    isinstance(rule, dict) and isinstance(rule.get("name"), str) and rule["name"],
+                    "CAPTURE_INCOMPLETE",
+                    "Rule enumeration omitted a name",
+                )
+                raw["rule_properties"][rule["name"]] = (await self.rule_properties(rule["name"])).raw
+            end = await self._dispatch("pcb.get_layout_model", section="stamp")
+            require(
+                start.fields == end.fields, "CAPTURE_INCONSISTENT", "Board changed during native capture"
+            )
+            raw["stamp_after"] = end.raw
+            return raw
+        except EdaError as exc:
+            if exc.code == "INVALID_NATIVE_RESPONSE":
+                raise EdaError("CAPTURE_INCOMPLETE", exc.message, **exc.details) from exc
+            raise
 
     async def read_rules(self):
         return await self._dispatch("pcb.get_design_rules")
@@ -386,5 +475,7 @@ class AltiumAdapter:
             stages[key.name.lower()] = result.raw
         await self._check_identity("focused")
         return Result(
-            result.backend, stages, {"file_path": self._path, "saved": True, "closed": True, "reopened": True}
+            result.backend,
+            stages,
+            {"file_path": self._path, "saved": True, "closed": True, "reopened": True},
         )

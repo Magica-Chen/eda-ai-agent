@@ -41,6 +41,9 @@
         "id": {"type": "string", "minLength": 1, "pattern": "\\S"},
         "kind": {"type": "string", "minLength": 1, "pattern": "\\S"},
         "reason": {"type": "string", "minLength": 1, "pattern": "\\S"},
+        "native": {"$ref": "common.json#/$defs/native"},
+        "row_evidence": {"type": "array", "items": {"type": "object"}, "minItems": 1},
+        "unmatched_count": {"type": "integer", "minimum": 1},
         "bounds": {"$ref": "common.json#/$defs/rect"},
         "net": {"type": "string"}
       },
@@ -306,6 +309,8 @@
     "coverage": {
       "type": "object",
       "properties": {
+        "identity": {"type": "array", "items": {"$ref": "common.json#/$defs/issue"}},
+        "limitations": {"type": "array", "items": {"type": "string"}},
         "unsupported": {"type": "array", "items": {"$ref": "common.json#/$defs/issue"}},
         "unknown": {"type": "array", "items": {"$ref": "common.json#/$defs/issue"}}
       },
@@ -470,10 +475,13 @@
     "native": {
       "type": "object",
       "properties": {
+        "editable": {"type": "boolean"},
         "address": {"type": "string", "minLength": 1, "pattern": "\\S"},
         "kind": {"type": "string", "minLength": 1, "pattern": "\\S"}
       },
-      "required": ["address", "kind"],
+      "required": ["kind"],
+      "if": {"type": "object", "not": {"type": "object", "required": ["address"]}},
+      "then": {"type": "object", "properties": {"editable": {"const": false}}, "required": ["editable"]},
       "additionalProperties": false
     },
     "rect": {"type": "array", "items": {"type": "integer"}, "minItems": 4, "maxItems": 4},

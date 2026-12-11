@@ -76,7 +76,7 @@ eda-ai-agent native capture `
 
 Inspect actual pad positions, net names, layer names and document identity.
 The capture contains raw layout-model pages with integer lengths at 10,000 coordinates per mil.
-Normalize section-specific geometry, rule fields and angles before using the fixture solver.
+Inspect the normalized `board`, `constraints` and `coverage` alongside the raw capture. The fixture solver accepts supported tasks on the captured board. [Field mapping](NATIVE_NORMALIZATION.md)
 
 ## 5. Record session identity
 
