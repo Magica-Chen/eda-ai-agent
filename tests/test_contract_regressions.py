@@ -102,16 +102,16 @@ def test_no_net_pads_check_clearance_and_never_require_connectivity(board, tmp_p
     assert [v["objects"] for v in report["violations"]] == ([["J1.1", "U1.1"]] if overlap else [])
 
 
-def test_registry_separates_operator_cli_from_fixture_capabilities():
+def test_registry_separates_native_probes_from_fixture_capabilities():
     result = registry()
     structure("capabilities.v1", result)
     entries = {c["name"]: c for c in result["commands"]}
-    for name in ("native.apply", "native.preview", "native.capture", "upgrade"):
+    for name in ("native.apply", "native.preview", "native.capture"):
         assert name not in result["supported"]
-        assert entries[name]["interfaces"] == ["cli"]
+        assert "mcp" in entries[name]["interfaces"]
     assert "mcp" in entries["route.apply"]["interfaces"]
-    assert "mcp" not in entries["bundle.run"]["interfaces"]
-    assert not entries["native.drc"]["interfaces"]
+    assert "mcp" in entries["bundle.run"]["interfaces"]
+    assert entries["native.drc"]["implementation_state"] == "planned"
 
 
 def test_partial_multilayer_pad_cannot_hide_inner_layer_collision(board, task):

@@ -8,11 +8,13 @@ description: Plan and execute constrained, incremental Altium design work throug
 ## Establish capability and authority
 
 Read `references/workflow.md` before routing and `references/two-machine.md` before
-native work. Invoke `eda-ai-agent ... capabilities` or MCP `eda_capabilities` first.
+native work. Run `eda-ai-agent capabilities` first. The Skill's `scripts/run.py`
+accepts the same arguments as the CLI. Use the [command reference](references/commands.md)
+for file flags, MCP names and availability.
 Read the registry entry for the command's schema IDs, effect, preconditions, implementation state and native validation state. Deferred families report unsupported.
 
 Use the existing host AI for planning; do not require a separate model API.
-Use CLI or MCP as alternate interfaces to one service. Do not mix independent
+Run the CLI in the selected workspace throughout the task. Do not mix independent
 writers against the same board. Do not introduce PCBWorld, KiCad, external
 routing engines or model weights as hidden dependencies.
 
@@ -82,13 +84,9 @@ eda-ai-agent --workspace WORKSPACE verify
 eda-ai-agent --workspace WORKSPACE history
 ```
 
-Equivalent MCP tools are `eda_snapshot`, `eda_decision_record`,
-`eda_route_propose`, `eda_patch_preview`, `eda_patch_apply`, `eda_verify`, and
-`eda_history`. Route proposal returns a candidate; it does not apply it.
-
-Use `eda_checkpoint_create` and `eda_checkpoint_restore` only with the current
-fingerprint. Interpret an idempotent old receipt as a record of the old operation,
-not proof its effects are still present after restoration.
+Read `ok` on every result. On a refusal, use the error code and details to select
+the next step. Capture the current fingerprint before restoring a checkpoint.
+After restoration, read the snapshot to check which edits are present.
 
 A fixture receipt carries `backend=fixture` and lifecycle `APPLIED_UNVERIFIED`. Report each modeled check with its source revision. Native DRC remains NOT_RUN.
 
@@ -99,13 +97,10 @@ eda-agent installation and follows its DelphiScript file-IPC execution path.
 Do not invent Pascal APIs, assume native shove from primitive creation, or
 convert raw native snapshots to fixture snapshots by renaming schema fields.
 
-Require the human/operator's approval for the exact disposable native document
-before an experimental write. Do not auto-fill the operator acknowledgment.
-Do not use the example template coordinates on a real board.
-
-Native write receipts are APPLIED_UNVERIFIED_NATIVE or IN_DOUBT until actual
-readback, native DRC and save/reopen checks are performed. The supplied probe has
-no automatic native rollback or production certification.
+The operator selects the pinned checkout and board at launch. Capture that board
+and use measured coordinates for waypoint preview. A native write returns
+`NATIVE_EXECUTOR_REQUIRED`. A15 owns execution and exact-path acknowledgement
+on Machine B.
 
 ## Recover and report accurately
 
@@ -123,6 +118,7 @@ what remains unsupported or unverified, and where the evidence is stored.
 
 ## References and runtime
 
+- [Command reference](references/commands.md) lists CLI flags, MCP tool names and command availability.
 - `references/workflow.md`: intent, scope, candidate and verification contracts.
 - `references/algorithms.md`: bounded solver use and limitations.
 - `references/two-machine.md`: development on A, execution/validation on B.

@@ -1,6 +1,6 @@
 # Offline routing contracts
 
-The JSON Schemas in `schemas/` define the wire formats used by the Python service. The capability registry names the domain payload inside each command envelope. Ancillary command types live in `commands.v1.json`. Reserved operations accept no input until implemented. All object fields are closed except the named values of unknown rule kinds. Runtime validation also checks references, spans, geometric invariants, digests and task authority.
+The JSON Schemas in `schemas/` define the wire formats used by the Python service. The registry names the command argument schema and the success result schema. Command envelopes live in `commands.v1.json`. The service checks argument names and document containers first. Domain checks can then report a specific refusal, such as `POLICY_DENIED` for a routing mode or `UNSUPPORTED_CONSTRAINT` for an unknown task field. The full argument schema must pass before the handler can open a native port or change fixture state.
 
 | Contract | Required evidence and meaning |
 |---|---|
@@ -12,7 +12,13 @@ The JSON Schemas in `schemas/` define the wire formats used by the Python servic
 | `eda-ai-agent.check-report.v1` | Each named check carries a status and source revision. The aggregate is the first status present in the order FAIL, UNKNOWN, NOT_RUN, PASS. A report requires at least one check. |
 | `eda-ai-agent.bundle.v1` | Versioned envelope with a SHA-256 over its payload. The payload binds the fixture board, patch and runtime version. Replay validates the embedded base and patch before initializing a workspace. |
 
-In capability discovery, `supported` lists fixture service features. Each command's `interfaces` entry identifies its CLI, Python service and MCP availability. The document upgrader and experimental native capture, preview and apply probes expose only a CLI interface.
+## Calling commands
+
+CLI and both MCP servers derive their commands from the capability registry. Discovery reports the command's schema IDs, effect, read-only hint, interfaces and implementation state. The `supported` list describes fixture service features. Planned native write commands are visible for discovery and return `NATIVE_EXECUTOR_REQUIRED` before execution.
+
+Supply a JSON argument object as CLI `--args` or MCP `arguments`. The CLI also accepts named flags, reads document arguments from files, and can atomically write a returned document with `--out`. MCP receives documents inline. The workspace, native checkout and board are operator launch settings. Native capture uses the configured document and waypoint preview checks it against the request.
+
+CLI stdout contains one JSON result. Successful commands return `ok: true`. Refusals return `ok: false` and an `error` object with `code`, `message` and `details`. Exit codes are 0 for success, 2 for a refusal and 1 for an unexpected `INTERNAL_ERROR`. MCP returns the same object in structured content and as JSON text and sets `isError` on failures. Transport framing errors use JSON-RPC errors.
 
 ## Units, geometry and authority
 

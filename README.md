@@ -9,9 +9,8 @@ service applies bounded changes. `agent_only` is the only implemented mode.
 
 > **Not production-ready.** The offline implementation is executable and tested.
 > The native adapter is an experimental probe against a pinned eda-agent checkout,
-> not a qualified Altium routing/transaction system. Altium, Windows, actual AI
-> client sessions and the optional official MCP SDK adapter were not exercised in
-> the supplied environment. See the evidence report and capability matrix.
+> with native qualification pending. Offline tests cover the CLI and both MCP
+> servers. Altium, Windows and actual AI-host sessions still require qualification.
 
 ## Start with the plan
 
@@ -31,7 +30,7 @@ service applies bounded changes. `agent_only` is the only implemented mode.
 | Writes/recovery | Atomic fixture edits, same-net replacement, freshness checks, receipts, idempotency and checkpoints |
 | MCP | Dependency-free stdio subset for legacy protocol 2025-11-25; optional official SDK v2 adapter |
 | Skill | `skills/eda-ai-agent/SKILL.md`, references and an installed-runtime wrapper |
-| Native Altium | Experimental raw geometry capture and explicit-waypoint preview/addition through pinned eda-agent |
+| Native Altium | Experimental capture and waypoint preview on an operator-configured board. Native writes require the planned Machine B executor. |
 
 Not included: whole-board autorouting, PCBWorld Engine, pretrained model weights,
 arbitrary script execution, a native rule-normalization pipeline, full native
@@ -120,7 +119,8 @@ Install the Skill directory using your host's supported Skill location, and make
 this Python runtime available in that host's environment. Keep runtime code in
 this package; the Skill is instructions and references, not a second solver.
 
-For MCP, initialize a fixture workspace, then run:
+Start either MCP transport with an operator-selected workspace. Use `eda_init`
+with an inline board to initialize a new workspace.
 
 ```bash
 eda-ai-agent --workspace /ABSOLUTE/PATH/TO/WORKSPACE mcp
@@ -129,8 +129,7 @@ eda-ai-agent --workspace /ABSOLUTE/PATH/TO/WORKSPACE mcp
 `config/mcp.example.json` shows a representative stdio launch configuration;
 actual registration syntax depends on the client. This built-in adapter pins the
 legacy 2025-11-25 protocol and implements initialization, ping, tools/list and
-tools/call. No HTTP, sampling, resources, background tasks or native writes are
-advertised. A real Claude/Codex client compatibility session is still required.
+tools/call. A real Claude/Codex client compatibility session is still required.
 
 An optional adapter uses the official MCP Python SDK v2:
 
@@ -139,8 +138,11 @@ python -m pip install ".[mcp-sdk]"
 eda-ai-agent --workspace /ABSOLUTE/PATH/TO/WORKSPACE mcp-sdk
 ```
 
-The SDK adapter was not executed in the supplied environment; qualify and pin its
-resolved dependency version before release. It calls the same application service.
+Subprocess tests exercise the fixture lifecycle on the legacy server and official
+SDK 2.3.0 with the 2025-11-25 handshake. Both accept inline arguments and return
+the CLI result envelope. The CLI also accepts those arguments through `--args`.
+Use `--out` on document-producing commands to write the document atomically.
+The [command reference](skills/eda-ai-agent/references/commands.md) lists the flags and tool names.
 
 Suggested first host task:
 
@@ -177,19 +179,13 @@ the adapter converts to the upstream mil interface.
 
 ```powershell
 eda-ai-agent --workspace native-evidence\runtime native preview `
-  --upstream-checkout C:\src\eda-agent --request native-request.json
-
-# Human/operator-only opt-in, after saving a disposable test copy and checking preview:
-eda-ai-agent --workspace native-evidence\runtime native apply `
   --upstream-checkout C:\src\eda-agent --request native-request.json `
-  --ack-test-board C:\EDA-tests\tiny_eda_ai_test.PcbDoc
+  --board-path C:\EDA-tests\tiny_eda_ai_test.PcbDoc
 ```
 
-The probe allows single-layer waypoint additions only. It has no automatic native
-save, rollback, protected-content reconciliation or complete rules fingerprint.
-It can return `APPLIED_UNVERIFIED_NATIVE` or `IN_DOUBT`; neither is production
-acceptance. On a timeout, inspect the receipt and actual board; never retry the
-write under a new ID to bypass reconciliation.
+The preview checks single-layer waypoints. Native write commands return
+`NATIVE_EXECUTOR_REQUIRED` on the CLI and both MCP servers. Work package A15
+owns Machine B execution and exact-path operator acknowledgement.
 
 Read [Machine B validation](docs/MACHINE_B_VALIDATION.md) before native use.
 

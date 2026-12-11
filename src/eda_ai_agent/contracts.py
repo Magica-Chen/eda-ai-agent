@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import math
 import re
+from copy import deepcopy
 from enum import StrEnum
 from fractions import Fraction
 from functools import cache
@@ -41,6 +42,42 @@ def _matches(value, spec):
         return False
 
 
+def resolve_ref(ref):
+    filename, _, fragment = ref.partition("#")
+    target = schema(filename.removesuffix(".json"))
+    for key in fragment.strip("/").split("/") if fragment else ():
+        target = target[key]
+    return target
+
+
+@cache
+def _bundled_tool_schema(name):
+    """Bundle published references locally so an MCP client can validate offline."""
+    definitions = {}
+
+    def bundle(node):
+        if isinstance(node, list):
+            return [bundle(item) for item in node]
+        if not isinstance(node, dict):
+            return node
+        if "$ref" in node:
+            ref = node["$ref"]
+            key = ref.replace(".json#/$defs/", ".").removesuffix(".json")
+            if key not in definitions:
+                definitions[key] = bundle(resolve_ref(ref))
+            return {"$ref": "#/$defs/" + key}
+        return {k: bundle(v) for k, v in node.items() if k not in ("$id", "$schema")}
+
+    result = bundle(schema(name))
+    if definitions:
+        result["$defs"] = definitions
+    return result
+
+
+def tool_schema(name):
+    return deepcopy(_bundled_tool_schema(name))
+
+
 def _check(v, spec, path):
     def check(condition, why):
         require(condition, "INVALID_SCHEMA", f"{path}: {why}")
@@ -48,11 +85,7 @@ def _check(v, spec, path):
     if spec is True:
         return
     if "$ref" in spec:
-        filename, _, fragment = spec["$ref"].partition("#")
-        target = schema(filename.removesuffix(".json"))
-        for key in fragment.strip("/").split("/") if fragment else ():
-            target = target[key]
-        return _check(v, target, path)
+        return _check(v, resolve_ref(spec["$ref"]), path)
     if "oneOf" in spec:
         check(sum(_matches(v, option) for option in spec["oneOf"]) == 1, "no unique matching shape")
     if "not" in spec:
@@ -102,6 +135,16 @@ def _check(v, spec, path):
 def structure(name, data):
     _check(data, schema(name), name)
     return data
+
+
+def command_envelope(name, arguments):
+    """Check argument names and document containers before interpreting their contents."""
+    spec = schema(name)
+    fields = {
+        key: {"type": "object"} if "$ref" in field or field.get("type") == "object" else True
+        for key, field in spec["properties"].items()
+    }
+    _check(arguments, {**spec, "properties": fields}, name)
 
 
 def convert_length(value, source, target, rounding=None):

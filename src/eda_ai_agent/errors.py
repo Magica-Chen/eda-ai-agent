@@ -1,4 +1,5 @@
 from __future__ import annotations
+import logging
 
 class EdaError(Exception):
     """An expected refusal or operational error, never a successful edit."""
@@ -14,3 +15,8 @@ class EdaError(Exception):
 def require(condition: bool, code: str, message: str, **details) -> None:
     if not condition:
         raise EdaError(code, message, **details)
+
+
+def internal_error():
+    logging.getLogger(__name__).exception("Unexpected command failure")
+    return EdaError("INTERNAL_ERROR", "Unexpected command failure").as_dict()

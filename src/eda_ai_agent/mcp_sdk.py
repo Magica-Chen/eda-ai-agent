@@ -1,68 +1,34 @@
-"""Optional official MCP Python SDK v2 adapter.
+"""Official MCP Python SDK v2 stdio transport for the shared command service."""
 
-Not exercised in the supplied environment (SDK is not installed). The default
-legacy stdio adapter has independent subprocess tests. Qualify this adapter with
-the installed client/SDK pair before making it the release default.
-"""
-from __future__ import annotations
+import asyncio
+
+from . import __version__
 from .errors import EdaError
+from .mcp_server import INSTRUCTIONS, Tools, tool_result
 
 
 def serve(service):
     try:
-        from mcp.server import MCPServer
+        import mcp_types as types
+        from mcp.server import Server
+        from mcp.server.stdio import stdio_server
     except ImportError as exc:
         raise EdaError("DEPENDENCY_MISSING", 'Install the optional extra: pip install ".[mcp-sdk]"') from exc
-    server = MCPServer("eda-ai-agent")
 
-    @server.tool()
-    def eda_capabilities() -> dict:
-        """List supported operations and validation status."""
-        return service.capabilities()
+    tools = Tools(service)
 
-    @server.tool()
-    def eda_snapshot() -> dict:
-        """Read current fixture state, never an implicit live Altium snapshot."""
-        return service.snapshot()
+    async def list_tools(ctx, params):
+        return types.ListToolsResult(tools=[types.Tool.model_validate(tool) for tool in tools.list()])
 
-    @server.tool()
-    def eda_decision_record(summary: str, task_id: str = "") -> dict:
-        """Record an externally useful design decision summary."""
-        return service.decision(summary, task_id)
+    async def call_tool(ctx, params):
+        data = await asyncio.to_thread(tools.call, params.name, params.arguments or {})
+        return types.CallToolResult.model_validate(tool_result(data))
 
-    @server.tool()
-    def eda_route_propose(task: dict, algorithm: str = "astar", max_expansions: int = 50000) -> dict:
-        """Generate a candidate for one connection; do not apply it."""
-        return service.propose(task, algorithm, max_expansions)
+    server = Server("eda-ai-agent", version=__version__, instructions=INSTRUCTIONS,
+                    on_list_tools=list_tools, on_call_tool=call_tool)
 
-    @server.tool()
-    def eda_patch_preview(patch: dict) -> dict:
-        """Check a scoped candidate patch."""
-        return service.preview(patch)
+    async def run():
+        async with stdio_server() as (reader, writer):
+            await server.run(reader, writer, server.create_initialization_options())
 
-    @server.tool()
-    def eda_patch_apply(patch: dict) -> dict:
-        """Apply an idempotent fixture patch; not a native Altium transaction."""
-        return service.apply(patch)
-
-    @server.tool()
-    def eda_verify() -> dict:
-        """Return supported geometry checks and explicit unverified checks."""
-        return service.verify()
-
-    @server.tool()
-    def eda_checkpoint_create() -> dict:
-        """Create a fixture checkpoint."""
-        return service.checkpoint()
-
-    @server.tool()
-    def eda_checkpoint_restore(checkpoint_id: str, expected_fingerprint: str) -> dict:
-        """Restore a fixture checkpoint after checking its precondition."""
-        return service.restore(checkpoint_id, expected_fingerprint)
-
-    @server.tool()
-    def eda_history() -> dict:
-        """Read operation receipts and public decisions."""
-        return service.history()
-
-    server.run(transport="stdio")
+    asyncio.run(run())

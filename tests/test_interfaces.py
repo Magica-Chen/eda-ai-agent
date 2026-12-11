@@ -22,7 +22,8 @@ def test_mcp_same_service_and_no_escape(service, task):
     listed=p.dispatch({"jsonrpc":"2.0","id":2,"method":"tools/list"})
     names=[t["name"] for t in listed["result"]["tools"]]
     assert "eda_patch_apply" in names
-    assert not any("autoroute" in n or "shell" in n or "native" in n for n in names)
+    assert not any("autoroute" in n or "shell" in n for n in names)
+    assert p.tools.call("eda_native_apply", {})["error"]["code"] == "NATIVE_EXECUTOR_REQUIRED"
     response=p.dispatch({"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"eda_route_propose","arguments":{"task":task}}})
     candidate=response["result"]["structuredContent"]["candidate"]
     response=p.dispatch({"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"eda_patch_apply","arguments":{"patch":candidate}}})
@@ -35,7 +36,8 @@ def test_mcp_initialization_and_bad_arguments(service):
     assert "error" in p.dispatch({"jsonrpc":"2.0","id":1,"method":"tools/list"})
     initialize(p)
     r=p.dispatch({"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"eda_snapshot","arguments":{"unexpected":1}}})
-    assert r["error"]["code"]==-32602
+    assert r["result"]["isError"]
+    assert r["result"]["structuredContent"]["error"]["code"] == "INVALID_SCHEMA"
 
 
 def test_mcp_subprocess(service):
@@ -82,6 +84,40 @@ def test_native_preview_no_write(tmp_path):
     port=FakePort(); r=request()
     result=asyncio.run(native_attempt(port,tmp_path/"receipts",r))
     assert result["status"]=="PREVIEW_ONLY" and port.writes==0
+
+
+def test_configured_native_preview_checks_document_before_opening_port(tmp_path, monkeypatch):
+    from eda_ai_agent import native
+    from eda_ai_agent.mcp_server import Tools
+    from eda_ai_agent.service import Service
+
+    port = FakePort()
+    opened = []
+
+    def open_port(checkout):
+        opened.append(checkout)
+        return port
+
+    monkeypatch.setattr(native, "UpstreamPort", open_port)
+    req = request()
+    tools = Tools(Service(tmp_path, upstream_checkout="pinned", board_path=req["board_path"]))
+    wrong = {**req, "board_path": r"C:\EDA\other_eda_ai_test.PcbDoc"}
+    assert tools.call("eda_native_preview", {"request": wrong})["error"]["code"] == "WRONG_BOARD"
+    assert tools.call("eda_native_apply", {"request": req})["error"]["code"] == "NATIVE_EXECUTOR_REQUIRED"
+    production = {**req, "board_path": r"C:\customer\production.PcbDoc"}
+    production_service = Service(tmp_path, upstream_checkout="pinned", board_path=production["board_path"])
+    with pytest.raises(EdaError) as refused:
+        production_service.native_preview(production)
+    assert refused.value.code == "TEST_BOARD_REQUIRED" and opened == []
+    refusal = Tools(production_service).call("eda_native_preview", {"request": production})
+    assert refusal["error"]["code"] == "TEST_BOARD_REQUIRED"
+    assert tools.call("eda_native_preview", {"request": {**req, "mode": "seed_once"}})["error"]["code"] == "POLICY_DENIED"
+    malformed = {**req, "base_geometry_fingerprint": "bad"}
+    assert tools.call("eda_native_preview", {"request": malformed})["error"]["code"] == "INVALID_SCHEMA"
+    assert opened == []
+    assert tools.call("eda_native_preview", {"request": req})["status"] == "PREVIEW_ONLY"
+    assert opened == ["pinned"] and port.writes == 0
+    assert not list(tmp_path.iterdir())
 
 
 def test_native_requires_operator_ack(tmp_path):

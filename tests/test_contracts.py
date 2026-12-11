@@ -322,7 +322,7 @@ def test_published_schema_parity(service, board, task):
 
 
 def test_capabilities_deferred_and_readable_without_workspace(tmp_path):
-    from eda_ai_agent.mcp_server import definitions
+    from eda_ai_agent.mcp_server import Tools
 
     s = Service(tmp_path / "unused")
     result = s.capabilities()
@@ -335,7 +335,7 @@ def test_capabilities_deferred_and_readable_without_workspace(tmp_path):
         r["native_validation_state"] == "NOT_RUN" and r["input_schema"] and r["output_schema"] for r in rows
     )
     assert all(r["effect_class"] in {"read", "plan", "fixture_write", "native_write"} for r in rows)
-    assert definitions(s)["eda_capabilities"][0]() == result
+    assert Tools(s).call("eda_capabilities", {}) == result
     for row in rows:
         for key in ("input_schema", "output_schema"):
             assert schema(row[key].removeprefix("eda-ai-agent."))

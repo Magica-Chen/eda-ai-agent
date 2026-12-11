@@ -6,7 +6,7 @@ report for the actual test count; do not infer native qualification from it.
 
 | Capability | Implemented | Tested here | Actual Altium |
 |---|---|---|---|
-| CLI JSON input/output and failure codes | Yes | Subprocess and service tests | Not applicable to editor semantics |
+| CLI JSON input/output and failure codes | Shared registry, inline arguments and atomic file output | Subprocess parity and error-envelope tests | Not applicable to editor semantics |
 | Versioned contract schemas and capability registry | Seven contracts, strict validation, CLI and MCP discovery | Schema agreement, refusals and exact-unit migration | NOT_RUN |
 | Board v2 fixture snapshot | Rich geometry, layer order, coverage, rule provenance | Shape, scope, identity and unit tests | Native extraction is pending |
 | Local A*/Dijkstra route proposal | Yes, bounded subset | Yes | Not qualified |
@@ -21,11 +21,11 @@ report for the actual test count; do not infer native qualification from it.
 | Checkpoint and restore | Fixture store | Yes | Not native Undo or native file recovery |
 | Decision/event log | Yes | Yes | Native receipts available but unqualified |
 | Fixture replay bundle | Yes | Yes | Not a native job-bundle executor |
-| Built-in legacy MCP stdio | Yes, 2025-11-25 subset | Handshake/tool subprocess tests | No actual AI-host integration tested |
-| Official MCP SDK v2 wrapper | Code included | NOT_RUN; dependency unavailable | NOT_RUN |
+| Built-in legacy MCP stdio | 2025-11-25 handshake and registry-generated tools | Compared fixture commands, refusals and final state against the CLI | NOT_RUN |
+| Official MCP SDK v2 stdio | Registry-generated tools with the same service policy | SDK 2.3.0 subprocess handshake, discovery, lifecycle and refusal parity | NOT_RUN |
 | Upstream bridge pin/document guards | Experimental adapter | Fake-port contract tests | NOT_RUN |
 | Raw Altium geometry capture | Experimental adapter | Contract only | NOT_RUN |
-| Native explicit-waypoint preview/addition | Experimental adapter | Fake-port contract only | NOT_RUN |
+| Native explicit-waypoint preview/addition | Configured preview probe. Native writes gated pending A15. | Fake-port contracts and identical write refusals on all frontends | NOT_RUN |
 | Native DRC, save/reopen and full recovery | Planned integration | NOT_RUN | NOT_RUN |
 | Rich rule extraction and native snapshot normalization | Planned | Not implemented | NOT_RUN |
 | Schematic, library, placement, pours, manufacturing output | Product backlog | Not implemented | NOT_RUN |

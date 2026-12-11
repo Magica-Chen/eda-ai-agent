@@ -25,15 +25,20 @@ def main():
                        capture_output=True,text=True)
     print(run.stdout,end=""); print(run.stderr,end="",file=sys.stderr)
     totals={"tests":0,"failures":0,"errors":0,"skipped":0}
+    sdk_status = "NOT_RUN"
     if xml.exists():
-        for suite in ET.parse(xml).getroot().iter("testsuite"):
+        results = ET.parse(xml).getroot()
+        for suite in results.iter("testsuite"):
             for k in totals: totals[k]+=int(suite.attrib.get(k,0))
+        case = results.find(".//testcase[@name='test_subprocess_lifecycle_parity[mcp-sdk]']")
+        if case is not None and case.find("skipped") is None:
+            sdk_status = "PASS" if case.find("failure") is None and case.find("error") is None else "FAIL"
     report={"project":"eda-ai-agent","python":sys.version,"platform":platform.platform(),
             "stage":"A_OFFLINE_REFERENCE_IMPLEMENTATION","status":"PASS" if run.returncode==0 else "FAIL",
             "elapsed_seconds":round(time.monotonic()-start,3),"counts":totals,
             "evidence":"Automated tests executed in this environment, including fixture writes and subprocess MCP calls.",
             "native_altium":"NOT_RUN","windows_execution":"NOT_RUN" if os.name!="nt" else "OFFLINE_ONLY",
-            "mcp_official_sdk_v2":"NOT_RUN","real_ai_host_session":"NOT_RUN",
+            "mcp_official_sdk_v2":sdk_status,"real_ai_host_session":"NOT_RUN",
             "full_phase_a_backlog_complete":False,"production_ready":False}
     out.write_text(json.dumps(report,indent=2)+"\n",encoding="utf-8")
     return run.returncode

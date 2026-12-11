@@ -11,18 +11,23 @@ import math
 from collections import Counter
 from .errors import require, EdaError
 from .geometry import check_capsule, connected_pad_pairs, connectivity_delta, distance
-from .model import find_pad, validate_board, validate_patch, validate_task, with_copper_edits
+from .model import check_task_fields, find_pad, validate_board, validate_patch, validate_task, with_copper_edits
 from .storage import digest
 from .support import editable_copper, kernel_board
 
 DIRECTIONS = ((1, 0), (1, 1), (0, 1), (-1, 1), (-1, 0), (-1, -1), (0, -1), (1, -1))
 
 
-def propose(board: dict, task: dict, algorithm: str = "astar", max_expansions: int = 50000) -> dict:
-    validate_board(board); validate_task(board, task)
+def check_proposal_args(task, algorithm="astar", max_expansions=50000):
+    check_task_fields(task)
     require(algorithm in ("astar", "dijkstra"), "UNSUPPORTED_ALGORITHM", "Use astar or dijkstra")
     require(type(max_expansions) is int and 1 <= max_expansions <= 200000,
             "BUDGET_EXCEEDED", "Invalid search budget")
+
+
+def propose(board: dict, task: dict, algorithm: str = "astar", max_expansions: int = 50000) -> dict:
+    validate_board(board); validate_task(board, task)
+    check_proposal_args(task, algorithm, max_expansions)
     work = kernel_board(board, task)
     before_pairs = connected_pad_pairs(work)
     source, target = find_pad(board, task["source"]), find_pad(board, task["target"])

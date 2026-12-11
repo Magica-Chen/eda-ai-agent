@@ -7,6 +7,7 @@ param(
   [string]$AckTestBoard = ""
 )
 $ErrorActionPreference = "Stop"
+if ($Apply) { throw "Native writes require the Machine B executor (A15)." }
 New-Item -ItemType Directory -Force -Path $EvidenceDir | Out-Null
 # This script is an operator probe, not the complete release-qualification suite.
 python scripts/validate_machine_a.py --report "$EvidenceDir/offline-on-B.json"
@@ -14,13 +15,8 @@ if ($LASTEXITCODE -ne 0) { throw "Offline contracts failed on Machine B" }
 python -m eda_ai_agent native capture --upstream-checkout $UpstreamCheckout --board-path $BoardPath --out "$EvidenceDir/before.json" | Out-File "$EvidenceDir/capture.log" -Encoding utf8
 if ($LASTEXITCODE -ne 0) { throw "Native capture failed; do not write" }
 if ($RequestFile -ne "") {
-  python -m eda_ai_agent --workspace "$EvidenceDir/runtime" native preview --upstream-checkout $UpstreamCheckout --request $RequestFile | Out-File "$EvidenceDir/preview.json" -Encoding utf8
+  python -m eda_ai_agent --workspace "$EvidenceDir/runtime" native preview --upstream-checkout $UpstreamCheckout --board-path $BoardPath --request $RequestFile | Out-File "$EvidenceDir/preview.json" -Encoding utf8
   if ($LASTEXITCODE -ne 0) { throw "Native preview refused" }
-  if ($Apply) {
-    if ($AckTestBoard -ne $BoardPath) { throw "Explicit acknowledgement of the exact disposable board required" }
-    python -m eda_ai_agent --workspace "$EvidenceDir/runtime" native apply --upstream-checkout $UpstreamCheckout --request $RequestFile --ack-test-board $AckTestBoard | Out-File "$EvidenceDir/apply.json" -Encoding utf8
-    if ($LASTEXITCODE -ne 0) { throw "Native write uncertain/refused; inspect receipts before retrying" }
-  }
 }
 @{
   stage = "B_OPERATOR_PROBE"

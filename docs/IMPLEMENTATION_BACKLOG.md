@@ -10,7 +10,7 @@ Stage B supplies actual native evidence and any corrective iterations.
 | ID | Deliverable | Dependencies | Acceptance gate | Alpha status |
 |---|---|---|---|---|
 | A01 | Versioned board/task/patch/check schemas and capability registry | None | Unknown fields/mandatory constraints fail closed; units explicit | Small fixture subset implemented |
-| A02 | Shared command service, CLI, Skill and MCP parity | A01 | Same validation and effects through both frontends; JSON-only automation results | Fixture implementation tested; current SDK adapter unverified |
+| A02 | Shared command service, CLI, Skill and MCP parity | A01 | Same validation and effects through both frontends; JSON-only automation results | CLI, legacy stdio and official SDK 2.3.0 fixture lifecycle and refusal parity tested |
 | A03 | Pinned upstream bridge integration and adapter ABI | A01 | No arbitrary process/script entrypoint; document identity on each mutation; version mismatch refuses | Raw capture and waypoint probe implemented, native-unverified |
 | A04 | Loss-aware native board and rule extraction | A03 | Layer spans, pad shapes, arcs, cutouts, fills, IDs, rule precedence and provenance preserved or rejected | Not implemented |
 | A05 | Native read/write primitive matrix | A03/A04 | Create, update, replace and delete, explicit scope, readback and protection | Only experimental single-layer waypoint additions |

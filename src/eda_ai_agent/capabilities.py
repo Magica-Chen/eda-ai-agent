@@ -1,62 +1,159 @@
-"""Command registry shared by CLI and MCP discovery."""
+"""The command registry used by the service, CLI, MCP transports and Skill."""
+from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+
 from . import __version__
+from .contracts import schema, tool_schema
+from .model import check_board_fields, check_bundle_fields, check_patch_fields
+from .native import native_args
+from .routing import check_proposal_args
+from .service import Service, check_decision_args
 
-CLI = ("cli",)
-SERVICE_CLI = ("cli", "service")
-MCP_SERVICE_CLI = ("cli", "service", "mcp")
 
-# Schema IDs identify the command payload/result or the domain contract it carries.
-# Preconditions describe the operation even where that operation is deferred.
+@dataclass(frozen=True)
+class Command:
+    name: str
+    family: str
+    input_id: str
+    output_id: str
+    effect: str
+    handler: Callable = Service.unavailable
+    description: str = ""
+    preconditions: tuple = ()
+    state: str = "implemented"
+    features: tuple = ()
+    interfaces: tuple = ("cli", "service", "mcp")
+    tool_alias: str = ""
+    cli_aliases: tuple = ()
+    output_field: str = ""
+    native_host: bool = False
+    check_args: Callable | None = None
+
+    @property
+    def read_only(self):
+        return self.effect in ("read", "plan")
+
+    @property
+    def tool_name(self):
+        return "eda_" + (self.tool_alias or self.name.replace(".", "_"))
+
+    def cli_flag(self, field):
+        return "--" + dict(self.cli_aliases).get(field, field.replace("_", "-"))
+
+    def cli_usage(self):
+        args = schema(self.input_id)
+        parts = [self.name.replace(".", " ")]
+        for key, spec in args["properties"].items():
+            kind = "FILE" if "$ref" in spec or spec.get("type") == "object" else key.upper()
+            flag = f"{self.cli_flag(key)} {kind}"
+            parts.append(flag if key in args["required"] else f"[{flag}]")
+        if self.output_field:
+            parts.append("[--out FILE]")
+        return " ".join(parts)
+
+    def tool(self):
+        return {
+            "name": self.tool_name, "description": self.description, "inputSchema": tool_schema(self.input_id),
+            "annotations": {"readOnlyHint": self.read_only, "destructiveHint": not self.read_only,
+                            "openWorldHint": self.native_host},
+        }
+
+
+def reserved(name, family, inputs, outputs, effect, precondition, state="unsupported", features=()):
+    return Command(name, family, inputs, outputs, effect, preconditions=(precondition,), state=state,
+                   features=features, interfaces=())
+
+
 COMMANDS = (
-    ("capabilities","session","empty.v1","capabilities.v1","read",(),"implemented",(),MCP_SERVICE_CLI),
-    ("init","project","board.v2","initialized.v1","fixture_write",("new_workspace",),"implemented",(),SERVICE_CLI),
-    ("upgrade","workflow","legacy-input.v1","upgraded-document.v1","plan",("original_v1_document",),"implemented",(),CLI),
-    ("snapshot","pcb","empty.v1","board.v2","read",("fixture_workspace",),"implemented",('snapshot',),MCP_SERVICE_CLI),
-    ("decision","workflow","decision.v1","event.v1","fixture_write",("fixture_workspace",),"implemented",('decision_log',),MCP_SERVICE_CLI),
-    ("route.propose","route","task.v2","patch.v2","plan",("supported_geometry","supported_constraints"),"partial",('local_astar', 'local_dijkstra'),MCP_SERVICE_CLI),
-    ("route.preview","route","patch.v2","check-report.v1","plan",("current_board_and_rules",),"implemented",('patch_preview',),MCP_SERVICE_CLI),
-    ("route.apply","edit","patch.v2","receipt.v1","fixture_write",("current_board_and_rules","authorized_edits"),"partial",('patch_apply',),MCP_SERVICE_CLI),
-    ("verify","check","empty.v1","check-report.v1","read",("fixture_workspace","supported_geometry"),"partial",('verify_subset',),MCP_SERVICE_CLI),
-    ("checkpoint.create","project","empty.v1","checkpoint.v1","fixture_write",("fixture_workspace",),"implemented",('checkpoint',),MCP_SERVICE_CLI),
-    ("checkpoint.restore","project","restore.v1","initialized.v1","fixture_write",("current_fingerprint","checkpoint"),"implemented",('restore',),MCP_SERVICE_CLI),
-    ("history","workflow","empty.v1","history.v1","read",("fixture_workspace",),"implemented",(),MCP_SERVICE_CLI),
-    ("bundle.export","workflow","patch.v2","bundle.v1","plan",("verified_patch",),"implemented",(),SERVICE_CLI),
-    ("bundle.run","workflow","bundle.v1","receipt.v1","fixture_write",("matching_runtime","verified_bundle"),"implemented",('replay_bundle',),SERVICE_CLI),
-    ("native.capture","pcb","capture-request.v1","native-capture.v1","read",("pinned_host","expected_board"),"partial",(),CLI),
-    ("native.preview","route","native-waypoints.v1","native-preview.v1","plan",("pinned_host","current_capture"),"partial",(),CLI),
-    ("native.apply","edit","native-waypoints.v1","native-probe-receipt.v1","native_write",("pinned_host","acknowledged_test_board","current_capture"),"partial",(),CLI),
-    ("native.drc","check","drc-request.v1","check-report.v1","native_write",("qualified_native_adapter",),"planned",(),()),
-    ("route.autoroute","route","route-request.v1","patch.v2","native_write",("outside_agent_only",),"unsupported",('whole_board_autoroute',),()),
-    ("pcb.normalize","pcb","native-capture.v1","board.v2","read",("pinned_host",),"planned",("native_snapshot_normalization",),()),
-    ("edit.native_patch","edit","patch.v2","receipt.v1","native_write",("qualified_native_adapter",),"planned",("native_patch_transaction",),()),
-    ("route.shove","route","task.v2","patch.v2","plan",("qualified_solver",),"unsupported",("push_and_shove",),()),
-    ("route.diff_pair","route","task.v2","patch.v2","plan",("qualified_solver",),"unsupported",("differential_pair",),()),
-    ("route.length_tune","route","task.v2","patch.v2","plan",("qualified_solver",),"unsupported",("length_tuning",),()),
-    ("check.polygon_connectivity","check","board.v2","check-report.v1","read",("qualified_geometry",),"unsupported",("polygon_connectivity",),()),
-    ("place.move","place","placement.v1","receipt.v1","native_write",("qualified_placement",),"unsupported",(),()),
-    ("schematic.edit","schematic","schematic-edit.v1","receipt.v1","native_write",("qualified_schematic",),"unsupported",('schematic_mutations',),()),
-    ("library.edit","library","library-edit.v1","receipt.v1","native_write",("qualified_library",),"unsupported",('library_mutations',),()),
-    ("copper.pours","copper","pour-edit.v1","receipt.v1","native_write",("qualified_pours",),"unsupported",(),()),
-    ("export.manufacturing","export","export-request.v1","export-result.v1","plan",("qualified_export",),"unsupported",('manufacturing_export',),()),
-    ("relay.submit","relay","bundle.v1","receipt.v1","native_write",("authenticated_relay",),"unsupported",(),()),
+    Command("capabilities", "session", "empty.v1", "capabilities.v1", "read", Service.capabilities,
+            "Inspect command availability, policy and validation status."),
+    Command("init", "project", "init-args.v1", "initialized.v1", "fixture_write", Service.init,
+            "Initialize the configured workspace with an inline fixture board.", ("new_workspace",),
+            check_args=check_board_fields),
+    Command("upgrade", "workflow", "legacy-input.v1", "upgrade-result.v1", "plan", Service.upgrade,
+            "Upgrade a legacy document using its original board when needed.", ("original_v1_document",),
+            cli_aliases=(("document", "input"),), output_field="document"),
+    Command("snapshot", "pcb", "empty.v1", "snapshot-result.v1", "read", Service.snapshot,
+            "Read the fixture board and its fingerprint.", ("fixture_workspace",), features=("snapshot",)),
+    Command("decision", "workflow", "decision.v1", "decision-result.v1", "fixture_write", Service.decision,
+            "Record a design decision.", ("fixture_workspace",), features=("decision_log",), tool_alias="decision_record",
+            check_args=check_decision_args),
+    Command("route.propose", "route", "propose-args.v1", "propose-result.v1", "plan", Service.propose,
+            "Generate a bounded local routing candidate.", ("supported_geometry", "supported_constraints"),
+            "partial", ("local_astar", "local_dijkstra"), output_field="candidate", check_args=check_proposal_args),
+    Command("route.preview", "route", "patch-args.v1", "preview-result.v1", "plan", Service.preview,
+            "Check a fixture patch before applying it.", ("current_board_and_rules",),
+            features=("patch_preview",), tool_alias="patch_preview", check_args=check_patch_fields),
+    Command("route.apply", "edit", "patch-args.v1", "receipt.v1", "fixture_write", Service.apply,
+            "Apply a checked patch to the fixture and record a receipt.", ("current_board_and_rules", "authorized_edits"),
+            "partial", ("patch_apply",), tool_alias="patch_apply", check_args=check_patch_fields),
+    Command("verify", "check", "empty.v1", "verify-result.v1", "read", Service.verify,
+            "Check modeled geometry and pad connectivity.", ("fixture_workspace", "supported_geometry"),
+            "partial", ("verify_subset",)),
+    Command("checkpoint.create", "project", "empty.v1", "checkpoint.v1", "fixture_write", Service.checkpoint,
+            "Create a fixture checkpoint.", ("fixture_workspace",), features=("checkpoint",)),
+    Command("checkpoint.restore", "project", "restore.v1", "initialized.v1", "fixture_write", Service.restore,
+            "Restore a checkpoint against the current board fingerprint.", ("current_fingerprint", "checkpoint"),
+            features=("restore",), cli_aliases=(("checkpoint_id", "id"), ("expected_fingerprint", "expect"))),
+    Command("history", "workflow", "empty.v1", "history.v1", "read", Service.history,
+            "Read fixture decision and mutation history.", ("fixture_workspace",)),
+    Command("bundle.export", "workflow", "patch-args.v1", "bundle-result.v1", "plan", Service.bundle_export,
+            "Prepare a fixture replay bundle.", ("verified_patch",), output_field="bundle", check_args=check_patch_fields),
+    Command("bundle.run", "workflow", "bundle-args.v1", "receipt.v1", "fixture_write", Service.run_bundle,
+            "Replay a verified bundle in the configured fixture workspace.", ("matching_runtime", "verified_bundle"),
+            features=("replay_bundle",), cli_aliases=(("bundle", "file"),), check_args=check_bundle_fields),
+    Command("native.capture", "pcb", "empty.v1", "capture-result.v1", "read", Service.native_capture,
+            "Capture the operator-configured native document.", ("pinned_host", "expected_board"), "partial",
+            output_field="capture", native_host=True),
+    Command("native.preview", "route", "waypoint-args.v1", "native-preview.v1", "plan", Service.native_preview,
+            "Preview waypoints on the operator-configured board.", ("pinned_host", "current_capture"), "partial",
+            native_host=True, check_args=native_args),
+    Command("native.apply", "edit", "waypoint-args.v1", "native-probe-receipt.v1", "native_write",
+            description="Gated native write. Requires the Machine B executor.",
+            preconditions=("pinned_host", "acknowledged_test_board", "current_capture"), state="planned"),
+    Command("native.drc", "check", "empty.v1", "check-report.v1", "native_write",
+            description="Gated native DRC. Requires the Machine B executor.",
+            preconditions=("qualified_native_adapter",), state="planned"),
+    Command("edit.native_patch", "edit", "patch-args.v1", "receipt.v1", "native_write",
+            description="Gated native patch. Requires the Machine B executor.",
+            preconditions=("qualified_native_adapter",), state="planned", features=("native_patch_transaction",)),
+    reserved("route.autoroute", "route", "route-request.v1", "patch.v2", "native_write", "outside_agent_only", features=("whole_board_autoroute",)),
+    reserved("pcb.normalize", "pcb", "native-capture.v1", "board.v2", "read", "pinned_host", "planned", ("native_snapshot_normalization",)),
+    reserved("route.shove", "route", "task.v2", "patch.v2", "plan", "qualified_solver", features=("push_and_shove",)),
+    reserved("route.diff_pair", "route", "task.v2", "patch.v2", "plan", "qualified_solver", features=("differential_pair",)),
+    reserved("route.length_tune", "route", "task.v2", "patch.v2", "plan", "qualified_solver", features=("length_tuning",)),
+    reserved("check.polygon_connectivity", "check", "board.v2", "check-report.v1", "read", "qualified_geometry", features=("polygon_connectivity",)),
+    reserved("place.move", "place", "placement.v1", "receipt.v1", "native_write", "qualified_placement"),
+    reserved("schematic.edit", "schematic", "schematic-edit.v1", "receipt.v1", "native_write", "qualified_schematic", features=("schematic_mutations",)),
+    reserved("library.edit", "library", "library-edit.v1", "receipt.v1", "native_write", "qualified_library", features=("library_mutations",)),
+    reserved("copper.pours", "copper", "pour-edit.v1", "receipt.v1", "native_write", "qualified_pours"),
+    reserved("export.manufacturing", "export", "export-request.v1", "export-result.v1", "plan", "qualified_export", features=("manufacturing_export",)),
+    reserved("relay.submit", "relay", "bundle.v1", "receipt.v1", "native_write", "authenticated_relay"),
 )
 
 
+def visible(interface):
+    return [c for c in COMMANDS if interface in c.interfaces]
+
+
 def registry():
-    commands = []
-    supported, unavailable = [], []
-    for name, family, inputs, outputs, effect, preconditions, state, features, interfaces in COMMANDS:
-        commands.append({
-            "name": name, "family": family, "input_schema": "eda-ai-agent." + inputs,
-            "output_schema": "eda-ai-agent." + outputs, "effect_class": effect,
-            "preconditions": list(preconditions), "implementation_state": state,
-            "interfaces": list(interfaces),
-            "native_validation_state": "NOT_RUN",
-        })
-        if "service" in interfaces:
-            supported.extend(features or [name])
-        elif not interfaces:
-            unavailable.extend(features or [name])
-    return {"project": "eda-ai-agent", "version": __version__, "backend": "fixture",
-            "policy": "agent_only", "native_altium_validated": False,
-            "commands": commands, "supported": supported, "not_supported": unavailable}
+    commands, supported, unavailable_features = [], [], []
+    for c in COMMANDS:
+        row = {
+            "name": c.name, "family": c.family, "input_schema": "eda-ai-agent." + c.input_id,
+            "output_schema": "eda-ai-agent." + c.output_id, "effect_class": c.effect, "read_only": c.read_only,
+            "preconditions": list(c.preconditions), "implementation_state": c.state,
+            "interfaces": list(c.interfaces), "native_validation_state": "NOT_RUN",
+        }
+        if "mcp" in c.interfaces:
+            row["mcp_tool"] = c.tool_name
+        commands.append(row)
+        if c.state in ("planned", "unsupported"):
+            unavailable_features.extend(c.features or [c.name])
+        elif not c.native_host:
+            supported.extend(c.features or [c.name])
+    return {"ok": True, "project": "eda-ai-agent", "version": __version__, "backend": "fixture",
+            "policy": "agent_only", "native_altium_validated": False, "commands": commands,
+            "supported": supported, "not_supported": unavailable_features}

@@ -1,94 +1,119 @@
+"""Command-line transport. Files and operator launch settings are local to this process."""
+
 from __future__ import annotations
+
 import argparse
-import asyncio
 import json
+import sys
 from pathlib import Path
-from .errors import EdaError
+
+from .capabilities import visible
+from .contracts import schema
+from .errors import EdaError, internal_error, require
 from .service import Service
 from .storage import atomic_json, read_json
 
 
+class Parser(argparse.ArgumentParser):
+    def error(self, message):
+        raise EdaError("INVALID_SCHEMA", message)
+
+    def print_help(self, file=None):
+        print(json.dumps({"ok": True, "help": self.format_help()}), file=file or sys.stdout)
+
+
+def host_options(p):
+    p.add_argument("--upstream-checkout", default=argparse.SUPPRESS, help="Operator-selected native checkout")
+    p.add_argument("--board-path", default=argparse.SUPPRESS, help="Operator-selected native board")
+
+
 def parser():
-    p = argparse.ArgumentParser(prog="eda-ai-agent", description="Agent-led incremental EDA; fixture runtime and experimental Altium probes.")
-    p.add_argument("--workspace", default=".eda-ai-agent")
-    sub = p.add_subparsers(dest="command", required=True)
-    for name in ("capabilities", "snapshot", "verify", "history", "mcp", "mcp-sdk"):
-        sub.add_parser(name)
-    init = sub.add_parser("init"); init.add_argument("--board", required=True)
-    upgrade = sub.add_parser("upgrade", help="Upgrade a v1 fixture document to v2")
-    upgrade.add_argument("--input", required=True)
-    upgrade.add_argument("--board", help="Original v1 board for task or patch migration")
-    upgrade.add_argument("--out", required=True)
-    dec = sub.add_parser("decision"); dec.add_argument("--summary", required=True); dec.add_argument("--task-id", default="")
-    route = sub.add_parser("route").add_subparsers(dest="route_action", required=True)
-    r = route.add_parser("propose"); r.add_argument("--task", required=True); r.add_argument("--out", required=True)
-    r.add_argument("--algorithm", choices=["astar", "dijkstra"], default="astar")
-    r.add_argument("--max-expansions", type=int, default=50000)
-    for name in ("preview", "apply"):
-        r = route.add_parser(name); r.add_argument("--patch", required=True)
-    ck = sub.add_parser("checkpoint").add_subparsers(dest="checkpoint_action", required=True)
-    ck.add_parser("create")
-    r = ck.add_parser("restore"); r.add_argument("--id", required=True); r.add_argument("--expect", required=True)
-    b = sub.add_parser("bundle").add_subparsers(dest="bundle_action", required=True)
-    r = b.add_parser("export"); r.add_argument("--patch", required=True); r.add_argument("--out", required=True)
-    r = b.add_parser("run"); r.add_argument("--file", required=True)
-    native = sub.add_parser("native").add_subparsers(dest="native_action", required=True)
-    n = native.add_parser("capture"); n.add_argument("--upstream-checkout", required=True); n.add_argument("--board-path", required=True); n.add_argument("--out", required=True)
-    for name in ("preview", "apply"):
-        n = native.add_parser(name); n.add_argument("--upstream-checkout", required=True); n.add_argument("--request", required=True)
-        n.add_argument("--ack-test-board", default="")
-    return p
+    root = Parser(prog="eda-ai-agent", allow_abbrev=False)
+    root.add_argument("--workspace", default=".eda-ai-agent")
+    host_options(root)
+    groups = {(): root.add_subparsers(required=True)}
+    for command in visible("cli"):
+        path = tuple(command.name.split("."))
+        for i in range(1, len(path)):
+            if path[:i] not in groups:
+                group = groups[path[: i - 1]].add_parser(path[i - 1])
+                groups[path[:i]] = group.add_subparsers(required=True)
+        p = groups[path[:-1]].add_parser(path[-1], description=command.description, allow_abbrev=False)
+        p.set_defaults(command=command)
+        p.add_argument("--args", help="Inline JSON object of command arguments")
+        for field, spec in schema(command.input_id)["properties"].items():
+            is_file = "$ref" in spec or spec.get("type") == "object"
+            p.add_argument(
+                command.cli_flag(field),
+                dest=field,
+                default=argparse.SUPPRESS,
+                type=int if spec.get("type") == "integer" else str,
+                metavar="FILE" if is_file else None,
+            )
+        if command.output_field:
+            p.add_argument("--out", help="Atomically write the result document to this path")
+        if command.native_host or command.effect == "native_write":
+            host_options(p)
+        if command.effect == "native_write":
+            p.add_argument("--ack-test-board", help=argparse.SUPPRESS)
+    # These start transports. Neither dispatches a command.
+    for transport in ("mcp", "mcp-sdk"):
+        p = groups[()].add_parser(transport)
+        p.set_defaults(transport=transport)
+        host_options(p)
+    return root
+
+
+def arguments(args, command):
+    fields = schema(command.input_id)["properties"]
+    named = {key: getattr(args, key) for key in fields if hasattr(args, key)}
+    if args.args is not None:
+        require(not named, "INVALID_SCHEMA", "Use inline arguments or individual flags")
+        try:
+            return json.loads(args.args, parse_constant=reject_constant)
+        except ValueError as exc:
+            raise EdaError("INVALID_SCHEMA", "Expected inline JSON arguments") from exc
+    for key in named:
+        if "$ref" in fields[key] or fields[key].get("type") == "object":
+            named[key] = read_json(named[key])
+    return named
+
+
+def reject_constant(value):
+    raise ValueError(f"Invalid JSON constant {value}")
 
 
 def main(argv=None):
-    args = parser().parse_args(argv)
-    s = Service(args.workspace)
     try:
-        if args.command in ("mcp", "mcp-sdk"):
-            if args.command == "mcp-sdk":
+        args = parser().parse_args(argv)
+        service = Service(
+            args.workspace,
+            upstream_checkout=getattr(args, "upstream_checkout", None),
+            board_path=getattr(args, "board_path", None),
+        )
+        if getattr(args, "transport", None):
+            if args.transport == "mcp-sdk":
                 from .mcp_sdk import serve
             else:
                 from .mcp_server import serve
-            serve(s); return 0
-        if args.command == "init": result = s.init(read_json(args.board))
-        elif args.command == "upgrade":
-            from .migration import upgrade
-            document = upgrade(read_json(args.input), read_json(args.board) if args.board else None)
-            atomic_json(args.out, document)
-            result = {"ok": True, "schema": document["schema"], "out": args.out}
-        elif args.command == "capabilities": result = s.capabilities()
-        elif args.command == "snapshot": result = s.snapshot()
-        elif args.command == "verify": result = s.verify()
-        elif args.command == "history": result = s.history()
-        elif args.command == "decision": result = s.decision(args.summary, args.task_id)
-        elif args.command == "route":
-            if args.route_action == "propose":
-                result = s.propose(read_json(args.task), args.algorithm, args.max_expansions)
-                atomic_json(args.out, result["candidate"])
-                result["candidate_file"] = str(Path(args.out).resolve())
-            else: result = getattr(s, args.route_action)(read_json(args.patch))
-        elif args.command == "checkpoint":
-            result = s.checkpoint() if args.checkpoint_action == "create" else s.restore(args.id, args.expect)
-        elif args.command == "bundle":
-            if args.bundle_action == "export":
-                bundle = s.export_bundle(read_json(args.patch)); atomic_json(args.out, bundle)
-                result = {"ok": True, "bundle": args.out, "sha256": bundle["sha256"], "backend": "fixture"}
-            else: result = s.run_bundle(read_json(args.file))
-        elif args.command == "native":
-            from .native import UpstreamPort, native_attempt
-            port = UpstreamPort(args.upstream_checkout)
-            if args.native_action == "capture":
-                result = asyncio.run(port.capture(args.board_path)); atomic_json(args.out, result)
-            else:
-                result = asyncio.run(native_attempt(port, Path(args.workspace).resolve() / "native-receipts",
-                                                   read_json(args.request), args.native_action == "apply", args.ack_test_board))
-        else: raise EdaError("UNSUPPORTED", "Unknown command")
-        print(json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False))
-        return 0 if result.get("ok", True) else 2
+            serve(service)
+            return 0
+        command = args.command
+        service.authorize(command)  # Refuse gated commands before opening CLI argument files.
+        result = service.execute(command, arguments(args, command))
+        if result["ok"] and getattr(args, "out", None):
+            try:
+                atomic_json(Path(args.out), result[command.output_field])
+            except OSError as exc:
+                raise EdaError("INVALID_FILE", str(exc), path=args.out) from exc
     except EdaError as exc:
-        print(json.dumps(exc.as_dict(), indent=2)); return 2
-    except (OSError, TypeError, ValueError, KeyError) as exc:
-        print(json.dumps({"ok": False, "error": {"code": "INVALID_INPUT_OR_IO", "message": str(exc)}})); return 2
+        result = exc.as_dict()
+    except Exception:
+        result = internal_error()
+    print(json.dumps(result, ensure_ascii=False, allow_nan=False))
+    if result["ok"]:
+        return 0
+    return 1 if result["error"]["code"] == "INTERNAL_ERROR" else 2
 
 
 if __name__ == "__main__":

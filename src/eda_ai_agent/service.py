@@ -5,19 +5,19 @@ pretend those guarantees automatically hold inside Altium.
 """
 from __future__ import annotations
 import copy
-import uuid
+import asyncio
+import ntpath
 from datetime import datetime, timezone
 from pathlib import Path
 from . import __version__
-from .errors import require
+from .errors import EdaError, internal_error, require
 from .geometry import (capsule, collisions, connected_pad_pairs, copper,
                        occupied_layers, octilinear, overlap_length, same_net, segment_distance)
-from .model import GROUPS, validate_board, validate_patch, with_copper_edits
-from .contracts import Lifecycle, check_report, structure, validate_receipt
+from .model import GROUPS, check_bundle_fields, validate_board, validate_patch, with_copper_edits
+from .contracts import Lifecycle, check_report, command_envelope, structure, validate_receipt
 from .support import check_patch_support, editable_copper, kernel_board
-from .capabilities import registry
 from .routing import propose
-from .storage import atomic_json, digest, exclusive, read_json
+from .storage import atomic_json, canonical, digest, exclusive, read_json
 
 
 def now():
@@ -99,10 +99,54 @@ def inspect_patch(board: dict, patch: dict) -> tuple[dict, dict]:
     return after, report
 
 
+def save_checkpoint(state):
+    board = state["board"]
+    identity = digest([digest(board), len(state["checkpoints"])])
+    state["checkpoints"][identity] = copy.deepcopy(board)
+    return identity
+
+
+def check_decision_args(summary, task_id=""):
+    require(isinstance(summary, str) and 1 <= len(summary.strip()) <= 4000,
+            "INVALID_DECISION", "Use a concise decision summary")
+
+
 class Service:
-    def __init__(self, workspace: str | Path):
+    def __init__(self, workspace: str | Path, *, upstream_checkout=None, board_path=None):
         self.root = Path(workspace).resolve()
         self.file = self.root / "state.json"
+        self.upstream_checkout = upstream_checkout
+        self.board_path = board_path
+
+    def authorize(self, command):
+        require(command.effect != "native_write", "NATIVE_EXECUTOR_REQUIRED",
+                "Native writes require the Machine B executor and exact-path operator acknowledgement")
+        require(command.state in ("implemented", "partial"), "UNSUPPORTED", "Command is unavailable")
+
+    def unavailable(self, **arguments):
+        raise EdaError("UNSUPPORTED", "Command is unavailable")
+
+    def execute(self, command, arguments):
+        """Single command boundary for CLI, stdio MCP and SDK MCP."""
+        try:
+            self.authorize(command)
+            command_envelope(command.input_id, arguments)
+            if command.check_args is not None:
+                command.check_args(**arguments)
+            structure(command.input_id, arguments)
+            result = command.handler(self, **arguments)
+            result_schema = command.output_id
+        except EdaError as exc:
+            result = exc.as_dict()
+            result_schema = "error.v1"
+        except Exception:
+            return internal_error()
+        try:
+            structure(result_schema, result)
+            canonical(result)  # Includes native results and refusal details.
+        except Exception:
+            return internal_error()
+        return result
 
     def _state(self):
         require(self.file.exists(), "NOT_INITIALIZED", "Run init with a supported snapshot")
@@ -119,14 +163,40 @@ class Service:
         return {"ok": True, "backend": "fixture", "fingerprint": digest(board)}
 
     def capabilities(self):
+        from .capabilities import registry
         return registry()
+
+    def upgrade(self, document, board=None):
+        from .migration import upgrade
+        return {"ok": True, "document": upgrade(document, board)}
+
+    def _native_port(self, requested_board=None):
+        from .native import UpstreamPort
+        require(self.upstream_checkout and self.board_path and ntpath.isabs(self.board_path),
+                "NATIVE_HOST_REQUIRED", "Configure the host checkout and absolute board path at launch")
+        if requested_board is not None:
+            require(ntpath.normcase(ntpath.normpath(requested_board)) ==
+                    ntpath.normcase(ntpath.normpath(self.board_path)),
+                    "WRONG_BOARD", "Request differs from the configured native document")
+        return UpstreamPort(self.upstream_checkout)
+
+    def native_capture(self):
+        port = self._native_port()
+        return {"ok": True, "capture": asyncio.run(port.capture(self.board_path))}
+
+    def native_preview(self, request):
+        from .native import native_args, preview_result
+        args = native_args(request)
+        structure("native-waypoints.v1", request)
+        port = self._native_port(request["board_path"])
+        return asyncio.run(preview_result(port, request, args))
 
     def snapshot(self):
         board = self._state()["board"]
         return {"ok": True, "board": board, "fingerprint": digest(board), "backend": "fixture"}
 
     def decision(self, summary: str, task_id: str = ""):
-        require(isinstance(summary, str) and 1 <= len(summary.strip()) <= 4000, "INVALID_DECISION", "Use a concise decision summary")
+        check_decision_args(summary, task_id)
         with exclusive(self.root):
             state = self._state()
             event = {"kind": "decision", "time": now(), "task_id": task_id, "summary": summary,
@@ -157,8 +227,7 @@ class Service:
                 return {**existing, "replayed": True,
                         "effect_current": existing["after_fingerprint"] == digest(state["board"])}
             after, report = inspect_patch(state["board"], patch)
-            checkpoint_id = uuid.uuid4().hex
-            state["checkpoints"][checkpoint_id] = copy.deepcopy(state["board"])
+            checkpoint_id = save_checkpoint(state)
             receipt = {"schema": "eda-ai-agent.receipt.v1", "backend": "fixture",
                        "ok": True, "status": Lifecycle.APPLIED_UNVERIFIED.value, "operation_id": identity,
                        "payload_fingerprint": payload, "before_fingerprint": digest(state["board"]),
@@ -185,14 +254,14 @@ class Service:
                                         "connectivity": "FAIL" if needed - connected else "PASS",
                                         "native_drc": "NOT_RUN"}, digest(board)),
                 "geometry": "FAIL" if violations else "PASS_SUPPORTED_SUBSET", "violations": violations,
-                "unconnected_pad_pairs": sorted(needed - connected), "native_drc": "NOT_RUN",
+                "unconnected_pad_pairs": [list(pair) for pair in sorted(needed - connected)], "native_drc": "NOT_RUN",
                 "signal_integrity": "NOT_RUN", "manufacturability": "NOT_RUN",
                 "production_acceptance": "BLOCKED" if violations or needed - connected else "INCOMPLETE"}
 
     def checkpoint(self):
         with exclusive(self.root):
-            state = self._state(); identity = uuid.uuid4().hex
-            state["checkpoints"][identity] = copy.deepcopy(state["board"])
+            state = self._state()
+            identity = save_checkpoint(state)
             atomic_json(self.file, state)
         return {"ok": True, "checkpoint_id": identity}
 
@@ -217,7 +286,11 @@ class Service:
         payload = {"backend": "fixture", "version": __version__, "board": board, "patch": patch}
         return {"schema": "eda-ai-agent.bundle.v1", "payload": payload, "sha256": digest(payload)}
 
+    def bundle_export(self, patch):
+        return {"ok": True, "bundle": self.export_bundle(patch)}
+
     def run_bundle(self, bundle: dict):
+        check_bundle_fields(bundle)
         structure("bundle.v1", bundle)
         payload = bundle["payload"]
         require(bundle["sha256"] == digest(payload), "INTEGRITY_FAILURE", "Bundle changed in transit")

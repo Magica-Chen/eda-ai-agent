@@ -5,33 +5,40 @@ It is not the newer stateless 2026 protocol; use mcp_sdk.py for the official SDK
 No HTTP, arbitrary file access, client sampling, background tasks or native writes.
 """
 from __future__ import annotations
-import inspect
 import json
 import sys
 from . import __version__
+from .capabilities import visible
 from .errors import EdaError
 
 
-def definitions(service):
-    obj = {"type": "object"}
-    string = {"type": "string"}
-    return {
-        "eda_capabilities": (service.capabilities, {}, [], True, "Inspect supported operations and validation status."),
-        "eda_snapshot": (service.snapshot, {}, [], True, "Read current fixture board and fingerprint."),
-        "eda_decision_record": (service.decision, {"summary": string, "task_id": string}, ["summary"], False, "Record a concise design decision, not private reasoning."),
-        "eda_route_propose": (service.propose, {"task": obj, "algorithm": {"type": "string", "enum": ["astar", "dijkstra"]}, "max_expansions": {"type": "integer", "minimum": 1, "maximum": 200000}}, ["task"], True, "Generate one bounded local candidate; never autoroute the board."),
-        "eda_patch_preview": (service.preview, {"patch": obj}, ["patch"], True, "Check a candidate without editing."),
-        "eda_patch_apply": (service.apply, {"patch": obj}, ["patch"], False, "Apply a checked fixture patch with idempotency and a checkpoint. Not native Altium."),
-        "eda_verify": (service.verify, {}, [], True, "Check modeled geometry/connectivity. Native DRC remains NOT_RUN."),
-        "eda_checkpoint_create": (service.checkpoint, {}, [], False, "Create a fixture checkpoint."),
-        "eda_checkpoint_restore": (service.restore, {"checkpoint_id": string, "expected_fingerprint": string}, ["checkpoint_id", "expected_fingerprint"], False, "Restore a fixture checkpoint only if current state matches."),
-        "eda_history": (service.history, {}, [], True, "Read public decisions and operation receipts.")
-    }
+INSTRUCTIONS = ("Agent-only fixture operations. Read capabilities. Never report fixture checks as Altium DRC. "
+                "No native writes through this adapter.")
+
+
+class Tools:
+    def __init__(self, service):
+        self.service = service
+        self.commands = {c.tool_name: c for c in visible("mcp")}
+
+    def list(self):
+        return [command.tool() for command in self.commands.values()]
+
+    def call(self, name, arguments):
+        command = self.commands.get(name)
+        if command is None:
+            return EdaError("UNKNOWN_TOOL", "Unknown tool").as_dict()
+        return self.service.execute(command, arguments)
+
+
+def tool_result(data):
+    return {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False, allow_nan=False)}],
+            "structuredContent": data, "isError": not data["ok"]}
 
 
 class Protocol:
     def __init__(self, service):
-        self.tools = definitions(service)
+        self.tools = Tools(service)
         self.negotiated = self.initialized = False
 
     def dispatch(self, message):
@@ -56,37 +63,20 @@ class Protocol:
             self.negotiated = True
             result = {"protocolVersion": "2025-11-25", "capabilities": {"tools": {"listChanged": False}},
                       "serverInfo": {"name": "eda-ai-agent", "version": __version__},
-                      "instructions": "Agent-only fixture operations. Read capabilities. Never report fixture checks as Altium DRC. No native writes through this adapter."}
+                      "instructions": INSTRUCTIONS}
         elif method == "ping":
             result = {}
         elif not self.initialized:
             return error(-32000, "Initialization and initialized notification required")
         elif method == "tools/list":
-            result = {"tools": [{"name": name, "description": desc,
-                                 "inputSchema": {"type": "object", "properties": props, "required": required, "additionalProperties": False},
-                                 "annotations": {"readOnlyHint": readonly, "destructiveHint": not readonly,
-                                                 "openWorldHint": False}}
-                                for name, (_, props, required, readonly, desc) in self.tools.items()]}
+            result = {"tools": self.tools.list()}
         elif method == "tools/call":
-            name, arguments = params.get("name"), params.get("arguments", {})
-            if name not in self.tools:
-                return error(-32602, "Unknown tool")
-            if not isinstance(arguments, dict):
-                return error(-32602, "arguments must be an object")
-            function = self.tools[name][0]
-            try:
-                inspect.signature(function).bind(**arguments)
-            except TypeError as exc:
-                return error(-32602, str(exc))
-            try:
-                data = function(**arguments)
-                failed = data.get("ok") is False
-            except EdaError as exc:
-                data, failed = exc.as_dict(), True
-            except (TypeError, KeyError, ValueError, OSError) as exc:
-                data, failed = {"ok": False, "error": {"code": "INVALID_INPUT_OR_IO", "message": str(exc)}}, True
-            result = {"content": [{"type": "text", "text": json.dumps(data, ensure_ascii=False, allow_nan=False)}],
-                      "structuredContent": data, "isError": failed}
+            name, arguments = params.get("name"), params.get("arguments")
+            if arguments is None:
+                arguments = {}
+            if not isinstance(name, str) or not isinstance(arguments, dict):
+                return error(-32602, "Expected a tool name and an arguments object")
+            result = tool_result(self.tools.call(name, arguments))
         else:
             return error(-32601, "Method not found")
         return {"jsonrpc": "2.0", "id": identity, "result": result}

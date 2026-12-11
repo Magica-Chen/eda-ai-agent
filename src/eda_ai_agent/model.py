@@ -112,8 +112,12 @@ def validate_primitive(group, item, layers):
                     validate_loop(hole)
 
 
-def validate_board(board):
+def check_board_fields(board):
     top_fields(board, "board.v2", "UNSUPPORTED_MODEL_FIELD")
+
+
+def validate_board(board):
+    check_board_fields(board)
     structure("board.v2", board)
     validate_constraints(board["constraints"])
     require(
@@ -163,10 +167,14 @@ def excluded_rule_names(board, task):
     return set(names)
 
 
-def validate_task(board, task):
+def check_task_fields(task):
     top_fields(task, "task.v2", "UNSUPPORTED_CONSTRAINT")
     if isinstance(task, dict) and "mode" in task:
         require(task["mode"] == "agent_only", "POLICY_DENIED", "Only agent_only is implemented")
+
+
+def validate_task(board, task):
+    check_task_fields(task)
     structure("task.v2", task)
     require(task["units"] == board["units"], "UNIT_MISMATCH", "Task units differ from board")
     require(
@@ -201,8 +209,21 @@ def validate_task(board, task):
     return task
 
 
-def validate_patch(board, patch):
+def check_patch_fields(patch):
     top_fields(patch, "patch.v2", "UNSUPPORTED_PATCH_FIELD")
+    if isinstance(patch, dict):
+        check_task_fields(patch.get("task"))
+
+
+def check_bundle_fields(bundle):
+    payload = bundle.get("payload") if isinstance(bundle, dict) else None
+    if isinstance(payload, dict):
+        check_board_fields(payload.get("board"))
+        check_patch_fields(payload.get("patch"))
+
+
+def validate_patch(board, patch):
+    check_patch_fields(patch)
     structure("patch.v2", patch)
     ratio = patch.get("evidence", {}).get("legacy_length_ratio")
     if ratio is not None:

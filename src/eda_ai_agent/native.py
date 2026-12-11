@@ -106,10 +106,28 @@ def native_args(request: dict):
             "clearance": positive(request.get("clearance_um"))}
 
 
+async def _preview_waypoints(port, request, args):
+    before = await port.capture(request["board_path"])
+    require(before["geometry_fingerprint"] == request.get("base_geometry_fingerprint"),
+            "STALE_SNAPSHOT", "Native geometry changed; recapture and revise")
+    preview = await port.route_waypoints(args, dry_run=True)
+    require(isinstance(preview, dict) and not preview.get("error") and not preview.get("clashes"),
+            "NATIVE_PRECHECK_REJECTED", "Upstream waypoint precheck refused", result=preview)
+    require(bool(preview.get("tracks")) and not preview.get("vias"), "INVALID_ROUTE_GEOMETRY", "Expected a nonempty single-layer track proposal")
+    return before, preview
+
+
+async def preview_result(port, request, args):
+    _, preview = await _preview_waypoints(port, request, args)
+    return {"ok": True, "status": "PREVIEW_ONLY", "native_result": preview,
+            "native_drc": "NOT_RUN", "production_acceptance": "INCOMPLETE"}
+
+
 async def native_attempt(port, root: Path, request: dict, commit: bool = False, operator_ack: str = ""):
     args = native_args(request)
-    if commit:
-        require(operator_ack == request["board_path"], "OPERATOR_APPROVAL_REQUIRED", "Acknowledge the exact disposable native document path")
+    if not commit:
+        return await preview_result(port, request, args)
+    require(operator_ack == request["board_path"], "OPERATOR_APPROVAL_REQUIRED", "Acknowledge the exact disposable native document path")
     with exclusive(root):
         receipt_file = root / (request["operation_id"] + ".json")
         payload_hash = digest(request)
@@ -119,16 +137,7 @@ async def native_attempt(port, root: Path, request: dict, commit: bool = False, 
             require(record["status"] not in ("SENT", "IN_DOUBT"), "RECOVERY_REQUIRED",
                     "Do not retry uncertain native writes; reconcile actual board first")
             return {**record, "replayed": True}
-        before = await port.capture(request["board_path"])
-        require(before["geometry_fingerprint"] == request.get("base_geometry_fingerprint"),
-                "STALE_SNAPSHOT", "Native geometry changed; recapture and revise")
-        preview = await port.route_waypoints(args, dry_run=True)
-        require(isinstance(preview, dict) and not preview.get("error") and not preview.get("clashes"),
-                "NATIVE_PRECHECK_REJECTED", "Upstream waypoint precheck refused", result=preview)
-        require(bool(preview.get("tracks")) and not preview.get("vias"), "INVALID_ROUTE_GEOMETRY", "Expected a nonempty single-layer track proposal")
-        if not commit:
-            return {"ok": True, "status": "PREVIEW_ONLY", "native_result": preview,
-                    "native_drc": "NOT_RUN", "production_acceptance": "INCOMPLETE"}
+        before, preview = await _preview_waypoints(port, request, args)
         # Recheck just before dispatch. Human/other-client edits remain an unresolved race.
         fresh = await port.capture(request["board_path"])
         require(fresh["geometry_fingerprint"] == before["geometry_fingerprint"], "STALE_SNAPSHOT", "Board changed during preview")

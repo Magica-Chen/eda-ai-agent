@@ -93,7 +93,8 @@ initial request on one layer. The template's coordinates are placeholders.
 
 ```powershell
 eda-ai-agent --workspace native-evidence\runtime native preview `
-  --upstream-checkout C:\src\eda-agent --request native-request.json
+  --upstream-checkout C:\src\eda-agent --request native-request.json `
+  --board-path C:\EDA-tests\tiny_eda_ai_test.PcbDoc
 ```
 
 The upstream helper checks its supported geometry before writing; preview itself
@@ -101,21 +102,11 @@ must not modify the board. Inspect generated segments, constraints and the nativ
 board visually. Confirm that there are no pre-existing errors hidden by an
 incomplete snapshot.
 
-## 6. Opt in to the bounded native write
+## 6. Native execution gate
 
-```powershell
-eda-ai-agent --workspace native-evidence\runtime native apply `
-  --upstream-checkout C:\src\eda-agent --request native-request.json `
-  --ack-test-board C:\EDA-tests\tiny_eda_ai_test.PcbDoc
-```
-
-The exact path acknowledgment is deliberate. Do not make it an automatically
-filled approval in a general-purpose AI tool. The probe writes a SENT receipt
-before calling upstream, checks reported placed/failed counts and captures the
-board afterward. It does not implement full native transactionality or prove
-that every geometric/electrical postcondition is satisfied.
-
-The best probe status is `APPLIED_UNVERIFIED_NATIVE`. Do not relabel it ACCEPTED.
+The CLI and MCP servers return `NATIVE_EXECUTOR_REQUIRED` for native writes.
+Stop the current probe after preview. The remaining qualification steps apply
+once A15 supplies the Machine B executor and exact-path operator acknowledgement.
 
 ## 7. Perform actual postconditions
 
