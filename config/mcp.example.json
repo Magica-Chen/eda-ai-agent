@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "eda-ai-agent": {
+      "command": "eda-ai-agent",
+      "args": ["--workspace", "/ABSOLUTE/PATH/TO/WORKSPACE", "mcp"]
+    }
+  }
+}

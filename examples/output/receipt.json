@@ -1,0 +1,18 @@
+{
+  "ok": true,
+  "status": "APPLIED_FIXTURE_ONLY",
+  "operation_id": "188874a087cc4715a5da5247e8c4d689",
+  "payload_fingerprint": "9ad1e89c825901cd0c4a332264298a7871919f03998bfcd65c6d6843585d7cef",
+  "before_fingerprint": "aa2c1e6b3cd8cf96062c4327bc5dd944f5cb74bf6c2fb02c50dbb39ebb74fdeb",
+  "after_fingerprint": "c9767e7da03f45bdf3116cd1b8a5e53d60a1f6b37d4fad0a8477b7e61f1aacc9",
+  "checkpoint_id": "41d2c36f4acf47a2a06001c48761cf35",
+  "checks": {
+    "geometry": "PASS_SUPPORTED_SUBSET",
+    "target_connectivity": "PASS",
+    "existing_connectivity": "PRESERVED",
+    "native_drc": "NOT_RUN",
+    "production_acceptance": "INCOMPLETE"
+  },
+  "replayed": false,
+  "effect_current": true
+}

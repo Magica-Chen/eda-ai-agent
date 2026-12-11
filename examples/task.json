@@ -1,0 +1,16 @@
+{
+  "schema": "eda-ai-agent.task.v1",
+  "mode": "agent_only",
+  "task_id": "connect-signal-1",
+  "net": "SIGNAL",
+  "source": "U1.1",
+  "target": "J1.1",
+  "allowed_layers": ["Top"],
+  "width_um": 250,
+  "grid_um": 250,
+  "max_vias": 0,
+  "corridor": [500, 500, 11500, 7500],
+  "allow_delete_ids": [],
+  "decision_summary": "Connect the ordinary signal on Top; avoid KEEP1 and preserve all existing copper. No vias are authorized.",
+  "constraint_sources": ["board.rules", "operator task scope"]
+}

@@ -1,0 +1,4 @@
+interface:
+  display_name: "EDA AI Agent"
+  short_description: "Plan bounded Altium edits and verify each routing step"
+  default_prompt: "Use eda-ai-agent to inspect the design, plan the next bounded task, preview and apply permitted edits, and report actual verification evidence."

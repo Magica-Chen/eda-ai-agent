@@ -1,0 +1,14 @@
+{
+  "schema": "eda-ai-agent.native-waypoints.v1",
+  "mode": "agent_only",
+  "operation_id": "replace-with-unique-id",
+  "units": "um",
+  "board_path": "C:\\EDA-tests\\tiny_eda_ai_test.PcbDoc",
+  "base_geometry_fingerprint": "COPY_FROM_NATIVE_CAPTURE",
+  "net": "REPLACE_WITH_REAL_NET",
+  "start": {"x": 0, "y": 0, "layer": "COPY_EXACT_NATIVE_LAYER_NAME"},
+  "waypoints": [{"x": 1000, "y": 0, "layer": "COPY_EXACT_NATIVE_LAYER_NAME"}],
+  "width_um": 250,
+  "clearance_um": 250,
+  "decision_summary": "TEMPLATE ONLY: replace coordinates with actual inspected pad/waypoint coordinates on a disposable test board."
+}

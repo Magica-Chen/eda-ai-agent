@@ -1,0 +1,28 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "eda-ai-agent"
+version = "0.1.0a1"
+description = "Altium-first, agent-led incremental EDA: guarded CLI, Skill and MCP reference implementation"
+readme = "README.md"
+requires-python = ">=3.11"
+license = {text = "Apache-2.0"}
+authors = [{name = "eda-ai-agent contributors"}]
+dependencies = []
+
+[project.scripts]
+eda-ai-agent = "eda_ai_agent.cli:main"
+
+[project.optional-dependencies]
+test = ["pytest>=8,<10"]
+# Optional alternative adapter, not required for the built-in stdio server.
+mcp-sdk = ["mcp>=2,<3"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]

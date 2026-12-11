@@ -1,0 +1,12 @@
+{
+  "ok": true,
+  "backend": "fixture",
+  "fingerprint": "c9767e7da03f45bdf3116cd1b8a5e53d60a1f6b37d4fad0a8477b7e61f1aacc9",
+  "geometry": "PASS_SUPPORTED_SUBSET",
+  "violations": [],
+  "unconnected_pad_pairs": [],
+  "native_drc": "NOT_RUN",
+  "signal_integrity": "NOT_RUN",
+  "manufacturability": "NOT_RUN",
+  "production_acceptance": "INCOMPLETE"
+}

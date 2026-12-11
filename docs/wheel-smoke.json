@@ -1,0 +1,10 @@
+{
+  "package": "eda_ai_agent-0.1.0a1-py3-none-any.whl",
+  "installation": "PASS_ISOLATED_TARGET_NO_DEPENDENCIES",
+  "fixture_end_to_end": "PASS",
+  "application_status": "APPLIED_FIXTURE_ONLY",
+  "target_connectivity": true,
+  "native_drc": "NOT_RUN",
+  "production_acceptance": "INCOMPLETE",
+  "native_altium": "NOT_RUN"
+}
