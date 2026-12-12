@@ -12,7 +12,9 @@ from .contracts import structure
 from .errors import EdaError, require
 from .storage import canonical, digest
 
-UPSTREAM = {key: PIN[key] for key in ("commit", "protocol_version", "script_version")}
+BRIDGE_PIN = {key: PIN[key] for key in ("commit", "protocol_version", "script_version")}
+# The v1 fixture envelope predates the owned bridge and never executes native code.
+LEGACY_FIXTURE_PIN = dict(BRIDGE_PIN, script_version="2026.12.10.1")
 EXPECTED = dict(
     capture="CAPTURED",
     compile="COMPILED",
@@ -121,7 +123,7 @@ def make_job(job_id, backend, target, patch, after_sha, durability, *, native_pl
         durability=durability,
         expected_after_sha256=after_sha,
         created_by=creator(),
-        upstream_pin=UPSTREAM,
+        upstream_pin=BRIDGE_PIN,
         acknowledgement="fixture_workspace" if backend == "fixture" else "exact_canonical_test_board",
         stop_policy="first_unexpected_status",
         **context,
@@ -131,7 +133,8 @@ def make_job(job_id, backend, target, patch, after_sha, durability, *, native_pl
 def validate_job(envelope, key=None, require_hmac=False):
     p = unseal("job.v1", envelope, key, require_hmac)
     require(
-        p["created_by"]["version"] == __version__ and p["upstream_pin"] == UPSTREAM,
+        p["created_by"]["version"] == __version__ and (p["upstream_pin"] == BRIDGE_PIN
+             or p["backend"] == "fixture" and p["upstream_pin"] == LEGACY_FIXTURE_PIN),
         "VERSION_MISMATCH",
         "Runtime release or upstream pin differs",
     )

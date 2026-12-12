@@ -7,7 +7,7 @@
     "constraints": {"$ref": "constraints.v1.json"},
     "coverage": {"$ref": "common.json#/$defs/coverage"},
     "board_path": {"type": "string"},
-    "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+    "backend": {"enum": ["contract_fake", "owned_altium"]},
     "source_commit": {"type": "string"},
     "native_drc": {"const": "NOT_RUN"},
     "units": {"const": "coord"},

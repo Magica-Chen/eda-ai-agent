@@ -24,17 +24,17 @@ from .fake_wire import FakeCommandError
 
 
 def layout_number(value):
-    # scripts/altium/Utils.pas:416-457, FloatToStr general format (15 significant digits).
+    # altium_scripts/EdaAiUtils.pas:96-137, FloatToStr general format (15 significant digits).
     return json.loads(format(value, ".15g"))
 
 
 def rows_angle(degrees):
-    # scripts/altium/RowsCore.pas:79-84, RowsPcb.pas:365-368.
+    # altium_scripts/EdaAiRowsCore.pas:36-39, altium_scripts/EdaAiRowsPcb.pas:289-292.
     return round(degrees * 10000.0)
 
 
 def size_on_layer(via, layer):
-    # scripts/altium/PCB.pas:29516-29534, RowsPadVia.pas:203-219,241-245.
+    # altium_scripts/EdaAiPCB.pas:3176-3194, altium_scripts/EdaAiRowsPadVia.pas:142-154,176-180.
     if layer == "BottomLayer":
         default = via["size_bottom"]
     elif layer.startswith("MidLayer"):
@@ -45,7 +45,7 @@ def size_on_layer(via, layer):
 
 
 def layout_primitive(kind, obj, layers):
-    # scripts/altium/PCB.pas:29467-29534. A child may have an empty net even
+    # altium_scripts/EdaAiPCB.pas:3127-3194. A child may have an empty net even
     # while its parent polygon names the net. Layout reports angles in degrees.
     out = dict(
         k=kind,
@@ -89,7 +89,7 @@ def layout_primitive(kind, obj, layers):
 
 
 def layout_copper(sections, objects):
-    # scripts/altium/PCB.pas:29356-29380 walks these kinds across AllLayers.
+    # altium_scripts/EdaAiPCB.pas:3016-3040 walks these kinds across AllLayers.
     copper = list(sections.get("copper", []))
     for kind in ("track", "arc", "via"):
         copper.extend(
@@ -99,7 +99,7 @@ def layout_copper(sections, objects):
 
 
 def pcb_row(kind, obj):
-    # scripts/altium/RowsPcb.pas:273-295,355-368. Unlike LmCopperSection,
+    # altium_scripts/EdaAiRowsPcb.pas:201-223,279-292. Unlike LmCopperSection,
     # rows resolve polygon nets and quantize arc angles from the native Double.
     row = dict(obj)
     if kind in ("track", "arc") and obj["poured"] and not obj["net"]:
@@ -114,7 +114,7 @@ def pcb_row(kind, obj):
 
 
 def component_text(components):
-    # scripts/altium/RowsPcb.pas:56-69,381-425,1008-1026. Each component owns
+    # altium_scripts/EdaAiRowsPcb.pas:23-30,306-348,915-933. Each component owns
     # a designator and a comment, including when the underlying value is empty.
     for comp in components:
         for i, (role, text, shown) in enumerate(
@@ -136,7 +136,7 @@ def component_text(components):
 
 
 def primitive_counts(sections, objects):
-    # scripts/altium/PCB.pas:29907-29921 reads the counter, independently of paging.
+    # altium_scripts/EdaAiPCB.pas:3561-3575 reads the counter, independently of paging.
     counts = Counter(obj["k"] for obj in sections.get("copper", []))
     counts.update({kind: len(objects[kind]) for kind in ("track", "arc", "via", "text")})
     counts.update(pad=len(sections["pads"]), component=len(sections["components"]["components"]))
@@ -145,7 +145,7 @@ def primitive_counts(sections, objects):
     ]
 
 
-# Utils.pas:1592-1671,2095-2192. Canonical tokens precede stack and mechanical aliases.
+# altium_scripts/EdaAiUtils.pas:709-786,1013-1106. Canonical tokens precede stack and mechanical aliases.
 CANONICAL_LAYERS = {
     token.upper(): token
     for token in (
@@ -176,7 +176,7 @@ def resolve_layer(board, name):
 
 
 def layer_user_name(board, token):
-    # RowsCore.pas:1502-1519 returns the stack layer name or empty on a missing entry.
+    # altium_scripts/EdaAiRowsCore.pas:1065-1082 returns the stack layer name or empty on a missing entry.
     return next(
         (layer["name"] for layer in [*board["layers"], *board["mech_layers"]] if layer["id"] == token),
         "",
@@ -184,9 +184,9 @@ def layer_user_name(board, token):
 
 
 def board_walk(peer, kind):
-    # RowsPcb.pas:1077-1111 traverses the board's First/NextPCBObject.
+    # altium_scripts/EdaAiRowsPcb.pas:984-1018 traverses the board's First/NextPCBObject.
     # Dict iteration represents that opaque order, independent of live IDs.
-    # RowsPadVia.pas:1759-1790,1931-1947 also suppresses repeated via addresses.
+    # altium_scripts/EdaAiRowsPadVia.pas:939-967,1098-1114 also suppresses repeated via addresses.
     seen = set()
     for key, obj in peer.rows[kind].items():
         if kind == "via":
@@ -197,7 +197,7 @@ def board_walk(peer, kind):
 
 
 def read_copper_rows(peer, kind, params, predicate):
-    # RowsPcb.pas:812-844,1252-1264; RowsPadVia.pas:2035-2083.
+    # altium_scripts/EdaAiRowsPcb.pas:720-752,1153-1165; altium_scripts/EdaAiRowsPadVia.pas:1198-1246.
     # Apply where and page offsets in walk order. Field order comes from the request.
     fields = params["fields"].split(",")
     offset, limit = params["offset"], params["limit"]
@@ -235,7 +235,7 @@ def read_copper_rows(peer, kind, params, predicate):
 
 
 def place_vias(peer, payload, fault):
-    # PCB.pas:10850-10926 checks each record independently; an unknown name skips it.
+    # altium_scripts/EdaAiPCB.pas:1300-1376 checks each record independently; an unknown name skips it.
     lines = payload.split("|")
     placed, bad_layers, bad_nets = 0, [], []
     board = peer.sections["board"]
@@ -247,7 +247,7 @@ def place_vias(peer, payload, fault):
         elif net not in peer.nets:
             bad_nets.append(net)
         elif fault != "partial" or i != len(lines) - 1:
-            # Utils.pas:18-21 and PCB.pas:10850-10853,10900-10903 use Round(Double * 10000).
+            # altium_scripts/EdaAiUtils.pas:9-12 and altium_scripts/EdaAiPCB.pas:1300-1303,1350-1353 use Round(Double * 10000).
             dims = [round(float(v) * 10000) for v in (x, y, size, hole)]
             peer._put(
                 "via",
@@ -263,7 +263,7 @@ def place_vias(peer, payload, fault):
 
 
 def row_changes(kind, row):
-    # RowsPcb.pas:653-689 and RowsCore.pas:79-90.
+    # altium_scripts/EdaAiRowsPcb.pas:565-601 and altium_scripts/EdaAiRowsCore.pas:36-43.
     result = {
         k: int(v) if k in GEOMETRY[kind] else v for k, v in row.items() if k != "id" and not k.startswith("?")
     }
@@ -274,9 +274,9 @@ def row_changes(kind, row):
 
 
 def create_copper_rows(peer, kind, rows, fault):
-    # RowsCreate.pas:1819-1881 resolves the batch's nets and layers first.
-    # RowsCore.pas:941,965-979,1066-1072 reindexes by string ID;
-    # RowsCreate.pas:1888-1892,1926-1948 creates and emits addresses in that order.
+    # altium_scripts/EdaAiRowsCreate.pas:49-111 resolves the batch's nets and layers first.
+    # altium_scripts/EdaAiRowsCore.pas:670,694-708,795-801 reindexes by string ID;
+    # altium_scripts/EdaAiRowsCreate.pas:118-122,156-178 creates and emits addresses in that order.
     rows = sorted(rows, key=lambda row: row["id"].casefold())
     board = peer.sections["board"]
     nets = {net.upper(): net for net in peer.nets}
@@ -288,7 +288,7 @@ def create_copper_rows(peer, kind, rows, fault):
         changes["net"] = nets[row["net"].upper()]
         changes["layer"] = resolve_layer(board, row["layer"])
         last = i == len(rows) - 1
-        # RowsCreate.pas:1887-1949. A failed setter still reaches AddPCBObject.
+        # altium_scripts/EdaAiRowsCreate.pas:117-179. A failed setter still reaches AddPCBObject.
         if last and fault == "partial":
             ids.append("-")
             failed += 1
@@ -312,8 +312,8 @@ def create_copper_rows(peer, kind, rows, fault):
 
 
 def delete_copper_rows(peer, kind, predicate, fault):
-    # RowsCreate.pas:2007-2062 removes the collected list in walk order, then walks
-    # again and returns only counts. This profile uses the board route (RowsPcb.pas:237-245).
+    # altium_scripts/EdaAiRowsCreate.pas:237-292 removes the collected list in walk order, then walks
+    # again and returns only counts. This profile uses the board route (altium_scripts/EdaAiRowsPcb.pas:173-181).
     table = peer.rows[kind]
 
     def matching():
@@ -336,15 +336,15 @@ def delete_copper_rows(peer, kind, predicate, fault):
 def write_copper_rows(peer, kind, rows, fault, matches):
     board = peer.sections["board"]
     requested = {row["id"]: row for row in rows}
-    # RowsPcb.pas:1370-1394 preflights all setter layer names before the find walk.
+    # altium_scripts/EdaAiRowsPcb.pas:1259-1283 preflights all setter layer names before the find walk.
     for address in sorted(requested):
         row = requested[address]
         if "layer" in row and resolve_layer(board, row["layer"]) is None:
             raise FakeCommandError(
                 "BAD_VALUE", f'row {address}: no layer named "{row["layer"]}"; nothing was changed'
             )
-    # RowsPcb.pas:228,735,794-807,1401-1423,1455-1463,1527 emits Found order.
-    # RowsPadVia.pas:2177-2198,2224-2235,2260-2263 joins Matches to Ids the same way.
+    # altium_scripts/EdaAiRowsPcb.pas:166,645,702-715,1290-1312,1344-1352,1416 emits Found order.
+    # altium_scripts/EdaAiRowsPadVia.pas:1334-1355,1381-1392,1417-1420 joins Matches to Ids the same way.
     found = {}
     repeats = 0
     for _, obj in board_walk(peer, kind):
@@ -366,7 +366,7 @@ def write_copper_rows(peer, kind, rows, fault, matches):
         current = pcb_row(kind, obj)
         if "layer" in old:
             old["layer"] = resolve_layer(board, old["layer"]) or ""
-        # RowsPcb.pas:128-133,258-266 compares guards modulo a complete turn.
+        # altium_scripts/EdaAiRowsPcb.pas:73-78,193-199 compares guards modulo a complete turn.
         for key in ("start_angle", "end_angle"):
             if key in old and key in current and (int(old[key]) - current[key]) % 3600000 == 0:
                 old[key] = str(current[key])
@@ -376,13 +376,13 @@ def write_copper_rows(peer, kind, rows, fault, matches):
     for i, (address, obj) in enumerate(found.items()):
         row = requested[address]
         changes = row_changes(kind, row)
-        # RowsPcb.pas:1465-1531 attempts each setter, increments written even if verify fails.
+        # altium_scripts/EdaAiRowsPcb.pas:1354-1420 attempts each setter, increments written even if verify fails.
         ok = fault not in ("partial", "setter_failure") or i != len(rows) - 1
         fields = list(changes)
         if not ok:
             changes.pop(fields[-1])
         if kind == "via":
-            # RowsPadVia.pas:517-534 addresses the top/bottom cells on a full stack.
+            # altium_scripts/EdaAiRowsPadVia.pas:431-448 addresses the top/bottom cells on a full stack.
             if "layer_sizes" in obj:
                 if "size" in changes:
                     obj["layer_sizes"]["TopLayer"] = changes.pop("size")
@@ -478,7 +478,7 @@ class FakeDocumentFiles(DocumentFiles):
 def document_command(peer, wire, p):
     path, files = peer.path, peer.document_files
     if wire == "application.get_edited_documents":
-        # Application.pas:1953-1984,2012-2049. Journal contains E and lost entries.
+        # altium_scripts/EdaAiApplication.pas:924-954,973-1009. Journal contains E and lost entries.
         age = files.age[ntpath.normcase(path)]
         entry = dict(
             file_path=path,
@@ -498,7 +498,7 @@ def document_command(peer, wire, p):
             journal_write_failures=0,
         )
     if wire == "application.save_document":
-        # Application.pas:1286-1339. Saved requires a strictly newer FileAge.
+        # altium_scripts/EdaAiApplication.pas:692-745. Saved requires a strictly newer FileAge.
         was, old = peer.modified, files.age[ntpath.normcase(path)]
         files.store(path, files.image())
         saved = files.age[ntpath.normcase(path)] > old
@@ -510,14 +510,14 @@ def document_command(peer, wire, p):
             reason="" if saved else "File did not get newer",
         )
     if wire == "application.close_document":
-        # Application.pas:333-394. KeptByProject is a SchDoc-only exception.
+        # altium_scripts/EdaAiApplication.pas:292-353. KeptByProject is a SchDoc-only exception.
         if peer.modified and not p["discard"]:
             raise FakeCommandError("MODIFIED", "Document has unsaved changes")
         discarded = p["discard"] and peer.modified
         peer.loaded, peer.focus, peer.modified = False, "", False
         return dict(file_path=path, closed=True, discarded=discarded, project_may_hold_edit=False)
     if wire == "application.run_process":
-        # bridge/reopen.py:35-51; Application.pas:396-442. Reload from disk.
+        # adapter.py reopen; altium_scripts/EdaAiApplication.pas:355-375. Reload from disk.
         image = deepcopy(files.saved(path))
         peer.sections, peer.probes = image["sections"], image["probes"]
         peer.rows = {kind: {} for kind in image["rows"]}
@@ -527,11 +527,11 @@ def document_command(peer, wire, p):
         peer.modified, peer.loaded = False, True
         return {"success": True}
     if wire == "application.set_active_document":
-        # Application.pas:1004-1099, bridge/reopen.py:42-51.
+        # altium_scripts/EdaAiApplication.pas:595-690, adapter.py reopen.
         peer.focus = path
         return dict(success=True, file_path=path)
     if wire == "pcb.save_copy_as":
-        # PCB.pas:30115-30228. Save under a temporary filename, restore live
+        # altium_scripts/EdaAiPCB.pas:3732-3845. Save under a temporary filename, restore live
         # filename and dirty flag, compare FileAge and report an actual backup.
         target = p["target_path"]
         key = ntpath.normcase(target)
@@ -549,7 +549,7 @@ def document_command(peer, wire, p):
             open_board_path=path,
         )
     if wire == "application.document_owners":
-        # Application.pas:1714-1747; Main.pas:41. A fresh claim is held for ten minutes.
+        # altium_scripts/EdaAiApplication.pas:792-825; altium_scripts/EdaAiMain.pas. A fresh claim is held for ten minutes.
         owners = (
             [
                 dict(
@@ -566,17 +566,17 @@ def document_command(peer, wire, p):
         )
         return dict(documents=owners, session="fake", idle_release_seconds=600)
     if wire == "application.claim_document":
-        # Application.pas:1750-1771. Claim replaces any previous owner.
+        # altium_scripts/EdaAiApplication.pas:827-848. Claim replaces any previous owner.
         old, peer.owner = peer.owner, "fake"
         return dict(document=path, session="fake", previous_owner=old)
     if wire == "application.release_document":
-        # Application.pas:1902-1950. A foreign owner's claim stays intact.
+        # altium_scripts/EdaAiApplication.pas:874-922. A foreign owner's claim stays intact.
         if peer.owner and peer.owner != "fake":
             raise FakeCommandError("NOT_YOURS", "Document belongs to another session")
         old, peer.owner = peer.owner, ""
         return dict(released=[path.upper()] if old else [], session="fake")
     if wire == "application.exit_active_command":
-        # Application.pas:1538-1581. PostProcess unwinds the editor, without saving.
+        # altium_scripts/EdaAiApplication.pas:747-790. PostProcess unwinds the editor, without saving.
         return dict(
             pcb_post_process=True,
             sch_post_process=True,
@@ -590,8 +590,8 @@ FAKE_WORKSPACE = r"C:\contract"
 
 
 def batch_drc(peer):
-    # PCB.pas:3012-3129,3227-3249. The shared HTML can survive a failed deletion.
-    # Altium's summary and rule table are captured in tests/fixtures/drc_batch_report_clean.html upstream.
+    # altium_scripts/EdaAiPCB.pas:583-689,781-803. The shared HTML can survive a failed deletion.
+    # The simulator emits the summary and rule tables read by the batch report parser.
     spec = peer.drc_runs.popleft() if peer.drc_runs else {}
     files = peer.document_files
     markers = spec.get("violations", [])
@@ -640,14 +640,14 @@ def batch_drc(peer):
         drc_confirmed=present,
         batch_returned=spec.get("batch_returned", present and not spec.get("stale")),
         report_present=present,
-        report_path=ntpath.join(FAKE_WORKSPACE, "drc_batch_report.html"),
+        report_path=ntpath.join(FAKE_WORKSPACE, "eda_ai_drc_batch_report.html"),
         violation_count=len(markers),
         violations=markers[:100],
     )
 
 
 def unrouted_nets(peer):
-    # PCB.pas:13717-13838. Only nets with existing connection objects enter reanalysis.
+    # altium_scripts/EdaAiPCB.pas:1427-1548. Only nets with existing connection objects enter reanalysis.
     rows = []
     for net in list(peer.ratsnest):
         if peer.ratsnest[net]:
@@ -717,8 +717,8 @@ class Stroke:
         if self.arc:
             points.extend(self.at(a) for a in (0, 90, 180, 270) if self.includes(a))
         xs, ys = zip(*points)
-        # PCB.pas:14842-14847 emits BoundingRectangle, including the mask on pads/vias
-        # (Utils.pas:2264-2268,2314-2318). PrimPrimDistance uses copper (PCB.pas:14681-14688).
+        # altium_scripts/EdaAiPCB.pas:1709-1714 emits BoundingRectangle, including the mask on pads/vias
+        # (altium_scripts/EdaAiUtils.pas). PrimPrimDistance uses copper (altium_scripts/EdaAiPCB.pas:1563-1568).
         w = self.half_width + self.mask_margin
         bounds = (min(xs) - w, min(ys) - w, max(xs) + w, max(ys) + w)
         if self.land:
@@ -737,7 +737,7 @@ def strokes_touch(a, b):
     if a.layer != b.layer and "MultiLayer" not in (a.layer, b.layer):
         return False
     if a.land or b.land:
-        # PCB.pas:14681-14688 uses PrimPrimDistance on copper, independent of mask.
+        # altium_scripts/EdaAiPCB.pas:1563-1568 uses PrimPrimDistance on copper, independent of mask.
         if a.arc or b.arc:
             raise FakeCommandError(
                 "UNSUPPORTED_MODEL", "Supply walk observations for arc-to-shaped-pad contact"
@@ -786,7 +786,7 @@ def strokes_touch(a, b):
 
 
 def rule_mask_expansion(peer, kind):
-    # PCB.pas:12400-12412: signed radial expansion and unary scope. The pinned
+    # altium_scripts/EdaAiPCB.pas: signed radial expansion and unary scope. The pinned
     # layout/rules.py:60-61,338,418-424,442-449 gives priority and the 4 mil default.
     for r in sorted(peer.sections["rules"]["rules"], key=lambda r: r["priority"]):
         desc = r["descriptor"].casefold()
@@ -806,7 +806,7 @@ def rule_mask_expansion(peer, kind):
 
 
 def mask_margin(peer, kind, obj, diameter, layers):
-    # PCB.pas:28995-29024 exports tenting per face, manual expansion per face or
+    # altium_scripts/EdaAiPCB.pas:2669-2694 exports tenting per face, manual expansion per face or
     # null for a rule, and the hole-edge switch. layout/drc.py:500-540 describes
     # the corresponding openings. Bound the union of copper and exposed openings.
     manual = obj.get("mask")
@@ -834,7 +834,7 @@ def walk_shapes(peer):
             and not (shape == "round" and sx == sy and not any(p["copper"][0][5:7]))
         ):
             raise FakeCommandError("UNSUPPORTED_MODEL", "Supply a wire observation for this pad stack")
-        # PCB.pas:29087-29110 publishes [layer,shape,sx,sy,corner,ox,oy].
+        # altium_scripts/EdaAiPCB.pas:2757-2780 publishes [layer,shape,sx,sy,corner,ox,oy].
         cell = p["copper"][0]
         if cell[1:4] != [shape, sx, sy] or (len(cell) > 7 and cell[7]):
             raise FakeCommandError("UNSUPPORTED_MODEL", "Supply a wire observation for effective copper")
@@ -865,7 +865,7 @@ def walk_shapes(peer):
             yield stroke
     for v in peer.rows["via"].values():
         p = (v["x"], v["y"])
-        # PCB.pas:14681-14688, Library.pas:19464-19467. The script checks no
+        # altium_scripts/EdaAiPCB.pas:1563-1568, altium_scripts/EdaAiLibrary.pas:213-216. The script checks no
         # via endpoints here; the editor supplies PrimPrimDistance. A partial
         # span needs an observed walk rather than a synthetic all-layer disc.
         if set((v["low_layer"], v["high_layer"])) != {"TopLayer", "BottomLayer"}:
@@ -881,9 +881,9 @@ def walk_shapes(peer):
             mask_margin=mask_margin(peer, "via", v, v["size"], {v["low_layer"], v["high_layer"]}),
         )
     for raw in peer.sections["copper"]:
-        # Library.pas:19452-19462 and PCB.pas:14668-14678 filter keepouts,
+        # altium_scripts/EdaAiLibrary.pas:201-211 and altium_scripts/EdaAiPCB.pas:1550-1560 filter keepouts,
         # artwork and non-copper regions. Polygon parents are absent from
-        # the walk iterator (PCB.pas:14791); the poured children are present.
+        # the walk iterator (altium_scripts/EdaAiPCB.pas:1658); the poured children are present.
         kind = raw["k"]
         if raw["keepout"] or raw["layer"] not in layers or kind == "polygon":
             continue
@@ -896,7 +896,7 @@ def walk_shapes(peer):
                 )
             land = contour_face(dict(outer=loop(raw["pts"]), holes=[loop(h) for h in raw["holes"]])).outer[0]
         elif kind == "fill" and raw["v"][4] % 90 == 0:
-            # PCB.pas:29540-29551 emits two corners and rotation; the pinned
+            # altium_scripts/EdaAiPCB.pas:3200-3211 emits two corners and rotation; the pinned
             # layout/read_altium.py:365-372 rotates around their midpoint.
             x, y, u, v, angle = raw["v"]
             land = pad_face(
@@ -908,7 +908,7 @@ def walk_shapes(peer):
 
 
 def copper_walk(peer, params):
-    # PCB.pas:14668-14892. First matched pad, native zero-distance touch independent of net,
+    # altium_scripts/EdaAiPCB.pas:1550-1759. First matched pad, native zero-distance touch independent of net,
     # MultiLayer/via spans, breadth-first order; bounding rectangles in mils, no address.
     shapes = list(walk_shapes(peer))
     seed = next((i for i, s in enumerate(shapes) if s.seed == params["filter"]), None)

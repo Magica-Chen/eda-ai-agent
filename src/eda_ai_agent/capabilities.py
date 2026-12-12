@@ -200,6 +200,6 @@ def registry():
             unavailable_features.extend(c.features or [c.name])
         elif not c.native_host:
             supported.extend(c.features or [c.name])
-    return {"ok": True, "project": "eda-ai-agent", "version": __version__, "backend": "fixture",
+    return {"ok": True, "project": "eda-ai-agent", "editor": "Altium-only", "version": __version__, "backend": "fixture",
             "policy": "agent_only", "native_altium_validated": False, "commands": commands,
             "supported": supported, "not_supported": unavailable_features}

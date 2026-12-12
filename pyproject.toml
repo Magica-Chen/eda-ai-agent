@@ -5,7 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "eda-ai-agent"
 dynamic = ["version"]
-description = "Altium-first, agent-led incremental EDA: guarded CLI, Skill and MCP reference implementation"
+description = "Altium-only, agent-led incremental EDA: guarded CLI, Skill and MCP reference implementation"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
@@ -23,15 +23,16 @@ mcp-sdk = ["mcp>=2,<3"]
 
 [tool.setuptools]
 include-package-data = false
-packages = ["eda_ai_agent", "eda_ai_agent.schemas", "eda_ai_agent.altium", "eda_ai_agent.config"]
-package-dir = {"" = "src", "eda_ai_agent.schemas" = "schemas", "eda_ai_agent.config" = "config"}
+packages = ["eda_ai_agent", "eda_ai_agent.schemas", "eda_ai_agent.altium", "eda_ai_agent.altium_scripts", "eda_ai_agent.config"]
+package-dir = {"" = "src", "eda_ai_agent.schemas" = "schemas", "eda_ai_agent.config" = "config", "eda_ai_agent.altium_scripts" = "altium_scripts"}
 
 [tool.setuptools.dynamic]
 version = {attr = "eda_ai_agent.__version__"}
 
 [tool.setuptools.package-data]
 "eda_ai_agent.schemas" = ["*.json"]
-"eda_ai_agent.config" = ["upstream-pin.json"]
+"eda_ai_agent.config" = ["bridge-provenance.json"]
+"eda_ai_agent.altium_scripts" = ["*.pas", "*.dfm", "*.PrjScr", "LICENSE", "NOTICE"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

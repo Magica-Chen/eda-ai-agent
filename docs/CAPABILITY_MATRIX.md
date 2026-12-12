@@ -1,5 +1,7 @@
 # Capability and evidence matrix
 
+The Altium-only native executor uses the script project and Python transport shipped in the wheel. Live qualification remains **NOT_RUN**. [Bridge provenance](../config/bridge-provenance.json)
+
 The implementation column follows the command registry. Offline contracts exercise fixture behavior, contract-fake native operations and refusal paths. Each implemented or partial command has a test selector in the coverage matrix. No live Altium qualification has been recorded. [Command coverage](TEST_MATRIX.md) · [Machine A validation](machine-a-validation.json)
 
 <!-- generated -->

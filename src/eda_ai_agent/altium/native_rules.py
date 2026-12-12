@@ -56,7 +56,7 @@ def domain_fields(record, fields):
     return {k: record[k] for k in fields.split() if k in record}
 
 
-# PCB.pas:606-626 and 1403-1437. Bridge envelope notes are audit-only.
+# altium_scripts/EdaAiPCB.pas:145-165 and 1403-1437. Bridge envelope notes are audit-only.
 RULE_HEADER = "name rule_kind descriptor enabled priority scope_1 scope_2 comment"
 
 
@@ -128,7 +128,7 @@ def normalize_rules(raw, section, classes, top):
             values = {"clearance": t["gap"]} if "gap" in t else {}
             evidence["per_object_clearance"] = "unknown"
         elif desc.startswith("hole to hole clearance"):
-            # layout/rules.py:39 identifies the rule by descriptor. PCB.pas:29720-29732
+            # layout/rules.py:39 identifies the rule by descriptor. altium_scripts/EdaAiPCB.pas:3380-3392
             # uses the ordinal to read a typed TCoord gap for several rule classes.
             kind, values, supported = (
                 "hole_clearance",

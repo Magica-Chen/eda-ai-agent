@@ -374,7 +374,7 @@
         "serial": {"type": "integer"},
         "counts": {"type": "array", "items": {"type": "integer"}},
         "parts": {"type": "array", "items": {"type": "array", "items": {"type": "number"}}},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "success": {"type": "boolean"},
         "next_step": {"type": "string"},
         "session_document": {
@@ -412,7 +412,7 @@
         "layers": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/layout-layer"}},
         "mech_layers": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/mech-layer"}},
         "split_planes": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/split-plane"}},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "success": {"type": "boolean"},
         "next_step": {"type": "string"},
         "session_document": {
@@ -445,7 +445,7 @@
         "units": {"const": "coord"},
         "coord_per_mil": {"const": 10000},
         "components": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/component"}},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "success": {"type": "boolean"},
         "next_step": {"type": "string"},
         "session_document": {
@@ -481,7 +481,7 @@
         "offset": {"type": "integer"},
         "more": {"type": "boolean"},
         "pads": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/layout-pad"}},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "success": {"type": "boolean"},
         "next_step": {"type": "string"},
         "session_document": {
@@ -517,7 +517,7 @@
         "offset": {"type": "integer"},
         "more": {"type": "boolean"},
         "copper": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/layout-copper"}},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "success": {"type": "boolean"},
         "next_step": {"type": "string"},
         "session_document": {
@@ -584,7 +584,7 @@
           }
         },
         "rooms": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/layout-room"}},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "success": {"type": "boolean"},
         "next_step": {"type": "string"},
         "session_document": {
@@ -634,7 +634,7 @@
             "additionalProperties": false
           }
         },
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "success": {"type": "boolean"},
         "next_step": {"type": "string"},
         "session_document": {
@@ -673,7 +673,7 @@
         "units": {"const": "coord"},
         "scanned": {"type": "integer"},
         "note": {"type": "string"},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "success": {"type": "boolean"},
         "next_step": {"type": "string"},
         "session_document": {
@@ -703,13 +703,14 @@
       "type": "object",
       "properties": {
         "pong": {"type": "boolean"},
+        "bridge_id": {"const": "eda-ai-agent.altium"},
         "altium_version": {"type": "string"},
         "script_version": {"type": "string"},
         "protocol_version": {"type": "integer"},
         "workspace_dir": {"type": "string"},
         "cast_errors": {"type": "integer"},
         "script_projects": {"type": "array", "items": {"type": "string"}},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "success": {"type": "boolean"},
         "next_step": {"type": "string"},
         "session_document": {
@@ -732,7 +733,7 @@
           "additionalProperties": false
         }
       },
-      "required": ["pong", "altium_version", "script_version", "protocol_version", "workspace_dir"],
+      "required": ["bridge_id", "pong", "altium_version", "script_version", "protocol_version", "workspace_dir"],
       "additionalProperties": false
     },
     "session": {
@@ -744,7 +745,7 @@
         "protocol_version": {"type": "integer"},
         "workspace_dir": {"type": "string"},
         "ping": {"$ref": "evidence-types.v1.json#/$defs/ping"},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "board_path": {"type": "string"},
         "commit": {"type": "string", "pattern": "^[0-9a-f]{40}$", "maxLength": 40},
         "instance": {
@@ -754,7 +755,7 @@
             "exe_path": {"oneOf": [{"type": "string"}, {"const": null}]},
             "running": {"type": "boolean"},
             "attached": {"type": "boolean"},
-            "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+            "backend": {"enum": ["contract_fake", "owned_altium"]},
             "ambiguous": {"type": "boolean"},
             "reason": {"type": "string"},
             "selected_by": {"oneOf": [{"type": "string"}, {"const": null}]},
@@ -792,7 +793,7 @@
         "electrical_layers": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/electrical-layer"}},
         "names": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/electrical-layer"}},
         "used_layers": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/electrical-layer"}},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "success": {"type": "boolean"},
         "next_step": {"type": "string"},
         "session_document": {
@@ -824,7 +825,7 @@
         "board_name": {"type": "string"},
         "layer_count": {"type": "integer"},
         "layers": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/stack-layer"}},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "success": {"type": "boolean"},
         "next_step": {"type": "string"},
         "session_document": {
@@ -856,7 +857,7 @@
         "board_path": {"type": "string"},
         "count": {"type": "integer"},
         "rules": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/design-rule"}},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "success": {"type": "boolean"},
         "next_step": {"type": "string"},
         "session_document": {
@@ -919,7 +920,7 @@
           "additionalProperties": false
         },
         "clearance_to_exposed_copper": {"oneOf": [{"type": "boolean"}, {"const": null}]},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "success": {"type": "boolean"},
         "next_step": {"type": "string"},
         "session_document": {
@@ -950,7 +951,7 @@
       "properties": {
         "count": {"type": "integer"},
         "pairs": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/drill-pair"}},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "success": {"type": "boolean"},
         "next_step": {"type": "string"},
         "session_document": {
@@ -981,7 +982,7 @@
       "properties": {
         "count": {"type": "integer"},
         "pairs": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/pair"}},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "success": {"type": "boolean"},
         "next_step": {"type": "string"},
         "session_document": {
@@ -1012,7 +1013,7 @@
       "properties": {
         "count": {"type": "integer"},
         "diff_pair_rules": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/pair-rule"}},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "success": {"type": "boolean"},
         "next_step": {"type": "string"},
         "session_document": {
@@ -1043,7 +1044,7 @@
       "properties": {
         "count": {"type": "integer"},
         "room_rules": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/room-rule"}},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "success": {"type": "boolean"},
         "next_step": {"type": "string"},
         "session_document": {
@@ -1246,7 +1247,7 @@
         "native_evidence": {
           "type": "object",
           "properties": {
-            "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+            "backend": {"enum": ["contract_fake", "owned_altium"]},
             "boundary_only": {"type": "boolean"},
             "classes": {
               "type": "object",
@@ -1485,7 +1486,7 @@
         "schema": {"const": "eda-ai-agent.board.v2"},
         "board_id": {"type": "string", "minLength": 1, "pattern": "\\S"},
         "origin": {"$ref": "common.json#/$defs/point"},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "native_setup": {"$ref": "evidence-types.v1.json#/$defs/native-setup"},
         "revision": {"type": "integer", "minimum": 0},
         "units": {"$ref": "common.json#/$defs/units"},
@@ -1542,7 +1543,7 @@
         "constraints": {"$ref": "evidence-types.v1.json#/$defs/constraints"},
         "coverage": {"$ref": "evidence-types.v1.json#/$defs/coverage"},
         "board_path": {"type": "string"},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "source_commit": {"type": "string"},
         "native_drc": {"const": "NOT_RUN"},
         "units": {"const": "coord"},
@@ -1642,7 +1643,7 @@
         "report_path": {"type": "string"},
         "violation_count": {"type": "integer"},
         "violations": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/marker"}},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "success": {"type": "boolean"},
         "next_step": {"type": "string"},
         "session_document": {
@@ -1720,7 +1721,7 @@
     "batch": {
       "type": "object",
       "properties": {
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "capture_fingerprint": {"$ref": "evidence-types.v1.json#/$defs/sha256"},
         "complete": {"type": "boolean"},
         "coverage": {"$ref": "evidence-types.v1.json#/$defs/rule-coverage"},
@@ -1783,7 +1784,7 @@
         "regions": {"type": "integer"},
         "fills": {"type": "integer"},
         "ms": {"type": "integer"},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "success": {"type": "boolean"},
         "next_step": {"type": "string"},
         "session_document": {
@@ -1824,7 +1825,7 @@
             "additionalProperties": false
           }
         },
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "success": {"type": "boolean"},
         "next_step": {"type": "string"},
         "session_document": {
@@ -2091,7 +2092,7 @@
         "ids": {"type": "array", "items": {"type": "string"}},
         "results": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/write-row-result"}},
         "note": {"type": "string"},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "success": {"type": "boolean"},
         "next_step": {"type": "string"},
         "session_document": {
@@ -2128,7 +2129,7 @@
         "results": {"type": "array", "items": {"$ref": "evidence-types.v1.json#/$defs/write-row-result"}},
         "note": {"type": "string"},
         "repeats": {"type": "integer"},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "success": {"type": "boolean"},
         "next_step": {"type": "string"},
         "session_document": {
@@ -2163,7 +2164,7 @@
         "removed": {"type": "integer"},
         "left": {"type": "integer"},
         "route": {"type": "string"},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "success": {"type": "boolean"},
         "next_step": {"type": "string"},
         "session_document": {
@@ -2196,7 +2197,7 @@
         "failed": {"type": "integer"},
         "unknown_nets": {"type": "string"},
         "unknown_layers": {"type": "string"},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "success": {"type": "boolean"},
         "next_step": {"type": "string"},
         "session_document": {
@@ -2237,7 +2238,7 @@
         "was_modified": {"type": "boolean"},
         "reason": {"type": "string"},
         "file_path": {"type": "string"},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "success": {"type": "boolean"},
         "next_step": {"type": "string"},
         "session_document": {
@@ -2493,7 +2494,7 @@
       "properties": {
         "job_id": {"$ref": "common.json#/$defs/operation-id"},
         "job_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "executor_version": {"type": "string", "minLength": 1},
         "upstream_pin": {
           "type": "object",
@@ -3218,7 +3219,7 @@
       "properties": {
         "job_id": {"$ref": "common.json#/$defs/operation-id"},
         "job_sha256": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "executor_version": {"type": "string", "minLength": 1},
         "upstream_pin": {
           "type": "object",

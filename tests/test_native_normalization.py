@@ -68,7 +68,7 @@ def test_copy_mismatched_destination_after_write_is_in_doubt(monkeypatch):
 @pytest.mark.parametrize("scenario", ["simple", "four_layer"])
 def test_capture_init_route(tmp_path, monkeypatch, scenario):
     f, adapter = peer(scenario)
-    service = Service(tmp_path, upstream_checkout="synthetic", board_path=PATH)
+    service = Service(tmp_path, board_path=PATH)
     monkeypatch.setattr(service, "_native_adapter", lambda: adapter)
     capture = service.execute(next(c for c in COMMANDS if c.name == "native.capture"), {})["capture"]
     board = capture["board"]
@@ -391,7 +391,7 @@ def test_native_room_without_pair_and_disabled_rules():
 def test_backend_tags_cannot_upgrade_fake_evidence():
     _, adapter = peer()
     raw = run(adapter.capture_raw())
-    raw["session"]["backend"] = "pinned_upstream"
+    raw["session"]["backend"] = "owned_altium"
     refusal("CAPTURE_INCONSISTENT", normalize_capture, raw)
 
 
@@ -401,7 +401,7 @@ def wire_rows(raw, kind):
 
 def test_realistic_capture_routes_clear_corridor_and_names_touching_obstacles(tmp_path, monkeypatch):
     f, adapter = peer("realistic")
-    service = Service(tmp_path, upstream_checkout="synthetic", board_path=PATH)
+    service = Service(tmp_path, board_path=PATH)
     monkeypatch.setattr(service, "_native_adapter", lambda: adapter)
     capture = service.execute(next(c for c in COMMANDS if c.name == "native.capture"), {})["capture"]
     board, raw = capture["board"], capture["raw_geometry"]

@@ -23,7 +23,7 @@ def cells(line):
 
 
 def row_integer(value):
-    # RowsCore.pas:43-61, 405-416. Decimal syntax is checked before conversion.
+    # altium_scripts/EdaAiRowsCore.pas:6-24,296-307. Decimal syntax is checked before conversion.
     return re.fullmatch(r"0|-?[1-9][0-9]{0,9}", value) and abs(int(value)) <= 2147483647
 
 
@@ -55,7 +55,7 @@ def check_rows(wire, p):
             "Invalid text capture projection",
         )
     if "units" in p:
-        # Utils.pas:85-93; RowsPcb.pas:1191-1197,1317-1323.
+        # altium_scripts/EdaAiUtils.pas:52-60; altium_scripts/EdaAiRowsPcb.pas:1092-1098,1206-1212.
         check(p["units"].strip().lower() in ("", "mil", "mils", "mm"), "BAD_UNITS", "Use mil or mm")
     if "poured" in p:
         check(

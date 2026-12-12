@@ -109,7 +109,10 @@ def clean_smoke(wheel, work, env):
         raise ValueError("Installed CLI version differs")
     # Compare the complete published resource set and bytes with the source release.
     resources = {f"eda_ai_agent.schemas/{p.name}": sha256(p) for p in (ROOT / "schemas").glob("*.json")}
-    resources["eda_ai_agent.config/upstream-pin.json"] = sha256(ROOT / "config/upstream-pin.json")
+    schema_count = len(resources)
+    resources["eda_ai_agent.config/bridge-provenance.json"] = sha256(ROOT / "config/bridge-provenance.json")
+    resources.update({f"eda_ai_agent.altium_scripts/{p.name}": sha256(p)
+                      for p in (ROOT / "altium_scripts").iterdir() if p.is_file()})
     run(
         python,
         "-I",
@@ -122,6 +125,8 @@ for key, expected in json.loads(sys.argv[1]).items():
     data = resources.files(package).joinpath(filename).read_bytes()
     if hashlib.sha256(data).hexdigest() != expected:
         raise ValueError("Changed resource: " + filename)
+from eda_ai_agent.altium.bridge import script_project
+assert script_project().is_file()
 """,
         json.dumps(resources),
     )
@@ -161,7 +166,7 @@ for key, expected in json.loads(sys.argv[1]).items():
         raise ValueError("Installed MCP handshake or capability call differs")
     if "qualify" not in run(python, "-I", "-m", "eda_ai_agent.machine_b", "--help"):
         raise ValueError("Machine B operator commands missing")
-    return len(resources) - 1
+    return schema_count
 
 
 def build(dist, report):
@@ -222,7 +227,7 @@ def build(dist, report):
                     "legacy_mcp_initialize_and_call",
                     "machine_b_help",
                     "schemas",
-                    "upstream_pin",
+                    "bridge_provenance",
                 ],
             )
     finally:

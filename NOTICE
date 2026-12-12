@@ -1,10 +1,13 @@
 eda-ai-agent
 Copyright 2026 eda-ai-agent contributors
 
-This independent project references the file-IPC architecture and optional
-runtime APIs of salitronic/eda-agent by George Saliba. It is not an official
-Altium product and is not endorsed by Altium or the referenced projects.
+This independent Altium-only project includes modified Apache-2.0 software.
 
-This release imports the independently installed upstream bridge on Machine B. See THIRD_PARTY_NOTICES.md for
-optional dependencies and provenance. Retain the notices of any upstream code
-that is subsequently incorporated or redistributed.
+eda-agent
+Copyright 2026 George Saliba <george.saliba@salitronic.com>
+
+This product includes software developed by George Saliba
+(https://github.com/salitronic/eda-agent).
+
+Additional source copyright notices credit Vincent Himpe in the relevant files.
+The script project and Python IPC transport have been modified by the eda-ai-agent contributors.

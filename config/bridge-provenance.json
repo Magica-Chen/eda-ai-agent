@@ -1,0 +1,59 @@
+{
+  "repository": "https://github.com/salitronic/eda-agent",
+  "commit": "ba0a11494a9f870b0640615fe6f0758451e41467",
+  "license": "Apache-2.0",
+  "bridge_id": "eda-ai-agent.altium",
+  "protocol_version": 2,
+  "script_version": "eda-ai-agent.1",
+  "native_qualification": "NOT_RUN",
+  "script_files": {
+    "EdaAiAgent.PrjScr": "14a5c351ddc27dc642326654ca117b987715a8ddb93d6d3e00d435bb7f49f43b",
+    "EdaAiApplication.pas": "719a6bfa517a6245cdcfb9ce7020233be1c2d5fd2547ba7d1f4e4c53e09ac81b",
+    "EdaAiHost.dfm": "00b3cf6bc2573b1adecc6115e10d7841a387d22329c293e1b79b2f0d42ec7452",
+    "EdaAiHost.pas": "26be6e18e965018fcc8c35280645e89d74ad04a1be43428329e2f17a35259072",
+    "EdaAiLibrary.pas": "55cfdcff9d745a660f9b138013fafa4897b8c01b8520e05d0a93c668c507eefc",
+    "EdaAiMain.pas": "74d5b9d6cf857f033e2f1deae7723e91dc5e2a36cd597ec06a2d68370e175423",
+    "EdaAiPCB.pas": "57e13aa8c1709022a6ab43960690a2002ab6c7b1cf562ae42166cc58c34a5ffa",
+    "EdaAiPCBGeneric.pas": "b217008c1ca180c5517bc9559538e7b3a678f2ca36c2be64ed00beb1b23b8e5e",
+    "EdaAiProject.pas": "f86fadbd5064546f345c3e36f342622e7125523183c6141b575d9aec55108b33",
+    "EdaAiRows.pas": "db4f2affe4ba1813f54443f345a5e654a55d4545cf377b24be237e3ebb2ea927",
+    "EdaAiRowsCore.pas": "f159943852611bcee82b4f4d1b9e1bb989708214f7bd1477181bb18dbb736442",
+    "EdaAiRowsCreate.pas": "4750d47416ebcc6674a594f58f9c2ff6f5fb8864e79de0cdd3635bf9391cf253",
+    "EdaAiRowsPadVia.pas": "4b82bc613591933b2090c9c3375e5cea2341758c466f36e5695e0635f0c2b3f7",
+    "EdaAiRowsPcb.pas": "02d30035727fdcaadf25c58ca3985d22321d69d39c7b7a8beb801d3fda5ca38b",
+    "EdaAiRowsPcbLib.pas": "b219072b802b3b286c293fddc1e10dad9c7a2ecd055374e682af4368e5af24d5",
+    "EdaAiStart.pas": "aa2f017a5de53dc708354c5133f14c7b322985a8912646e264abfe1bd4a9fe0b",
+    "EdaAiUtils.pas": "4ce9a07b30156291bbb130bdac8025774a776d9e3850b182d5fa3c54d53595d9",
+    "LICENSE": "94729c050bcce7e016b26cce37c92f2f70c9062aa30e1c33fe0660c752ee1bcb",
+    "NOTICE": "c794cc71ec66638e154004c4e4da5ed2b8c427cfef502dd316aa09749f674f32"
+  },
+  "python_files": {
+    "src/eda_ai_agent/altium/runtime.py": "872b3ea9583e48945c5552c1bc9d50b83c86c036a699d4afd5ec4235f8911fd5"
+  },
+  "upstream_sources": {
+    "src/eda_agent/bridge/altium_bridge.py": "runtime.py: v2 envelopes, BOM staging, bounded response polling, timeout withdrawal and async exchange",
+    "src/eda_agent/bridge/process_manager.py": "runtime.py: select the script form by Windows process identity",
+    "scripts/altium/Altium_API.PrjScr": "EdaAiAgent.PrjScr",
+    "scripts/altium/StatusForm.dfm": "EdaAiHost.dfm",
+    "scripts/altium/StatusForm.pas": "EdaAiHost.pas",
+    "scripts/altium/Dispatcher.pas": "EdaAiStart.pas",
+    "scripts/altium/Application.pas": "EdaAiApplication.pas",
+    "scripts/altium/Library.pas": "EdaAiLibrary.pas",
+    "scripts/altium/Main.pas": "EdaAiMain.pas",
+    "scripts/altium/PCB.pas": "EdaAiPCB.pas",
+    "scripts/altium/PCBGeneric.pas": "EdaAiPCBGeneric.pas",
+    "scripts/altium/Project.pas": "EdaAiProject.pas",
+    "scripts/altium/Rows.pas": "EdaAiRows.pas",
+    "scripts/altium/RowsCore.pas": "EdaAiRowsCore.pas",
+    "scripts/altium/RowsCreate.pas": "EdaAiRowsCreate.pas",
+    "scripts/altium/RowsPadVia.pas": "EdaAiRowsPadVia.pas",
+    "scripts/altium/RowsPcb.pas": "EdaAiRowsPcb.pas",
+    "scripts/altium/RowsPcbLib.pas": "EdaAiRowsPcbLib.pas",
+    "scripts/altium/Utils.pas": "EdaAiUtils.pas"
+  },
+  "modifications": [
+    "Select the 32 distinct ABI verbs and their shared Pascal helpers. Restrict row kinds, row inputs, the layout sections and private PCB reopen.",
+    "Use an owned Altium project, modeless timer form, workspace, request names, session IDs and host lock. Require bridge identity, script version, instance and matching request ID in both directions.",
+    "Keep the document, ownership, journal and geometry handlers. Remove the general dispatcher, launchers, other editor backends, dashboard and auto-recovery dependencies. Use standard-library Windows form/PID discovery."
+  ]
+}

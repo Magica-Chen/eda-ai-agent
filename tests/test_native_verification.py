@@ -364,10 +364,8 @@ def test_operator_commands_produce_source_bound_fake_evidence(tmp_path, monkeypa
     from eda_ai_agent import machine_b
 
     _, adapter, _, request, cap = operation(tmp_path)
-    monkeypatch.setattr(machine_b, "open_adapter", lambda checkout, board: adapter)
+    monkeypatch.setattr(machine_b, "open_adapter", lambda board: adapter)
     prefix = [
-        "--upstream-checkout",
-        "pinned",
         "--board-path",
         BOARD,
         "--state-dir",
@@ -405,7 +403,7 @@ def test_native_report_collection_reads_and_archives_local_workspace(tmp_path, m
     peer, _, host, _, cap = operation(tmp_path)
     tx = host.transactions
     disk = DocumentFiles()
-    path = tmp_path / "drc_batch_report.html"
+    path = tmp_path / "eda_ai_drc_batch_report.html"
     assert disk.report_metadata(tmp_path) is None
 
     def meta(workspace):

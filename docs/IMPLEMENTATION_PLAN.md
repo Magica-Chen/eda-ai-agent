@@ -8,7 +8,7 @@
 
 ## 1. Product decision
 
-Build an independent Altium-first CLI / Skill / MCP project. Preserve the proven Python-to-DelphiScript file-IPC approach from eda-agent, but own the task contracts, planning workflow, edit permissions, algorithm helpers, evidence and acceptance gates.
+Build an independent Altium-only CLI / Skill / MCP project. Preserve the proven Python-to-DelphiScript file-IPC approach from eda-agent, but own the task contracts, planning workflow, edit permissions, algorithm helpers, evidence and acceptance gates.
 
 The product is not merely a natural-language wrapper around existing Altium commands. Its differentiating behavior is the host AI's ability to understand a constrained design objective, examine the board, choose a strategy, request a bounded experiment, interpret the actual result and revise the strategy. Commands are the means of executing that reasoning, not the product's entire purpose.
 
@@ -104,7 +104,7 @@ Machine B: thin executor and transport adapter
 
 ### Source reuse boundary
 
-The pinned upstream source uses per-request files `request_<id>.json` and `response_<id>.json`, with protocol version 2. Keep the existing transport rather than inventing an incompatible request schema. The alpha imports the upstream package on Machine B; it does not vendor the upstream source or redistribute its engine [S1].
+The product owns its Python IPC transport, script project, request namespace and handshake. The runtime loads the Altium-only bridge from the installed wheel. The ABI retains the v2 document, geometry and reply semantics. [Bridge provenance](../config/bridge-provenance.json)
 
 The upstream `pcb_route_path` helper accepts explicit waypoints, constructs straight/45-degree legs and checks clashes before writing. This is compatible with agent-only incremental execution: the agent chose the route, and the helper performs bounded geometry. It is not the whole-board autorouter [S2].
 
@@ -275,7 +275,7 @@ Record host model identity, prompt/Skill revision, code commit, rule fingerprint
 
 ## 11. License and provenance policy
 
-Keep independent implementations separate from copied code. Importing the upstream bridge does not eliminate its license obligations. The selected upstream eda-agent code is Apache-2.0; the reference rule skill is MIT; easyeda-agent's license includes an Apache-2.0 exception for its beautify subtree [S6-S8]. Preserve required notices for any reused source.
+The release includes its modified Apache-2.0 bridge subset, source attribution, modification notices and provenance hashes. The routing kernel belongs to this project.
 
 This repository includes no PCBWorld engine, checkpoint weights or PCBRouteAgent source. Referencing their architecture is not a claim of dependency. Still audit transitive runtime packages and assets before distribution; "not an autorouter" is not a legal exemption.
 

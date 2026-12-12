@@ -8,7 +8,7 @@ from copy import deepcopy
 from . import __version__
 from .contracts import check_report
 from .errors import require
-from .jobs import UPSTREAM, op_id, seal
+from .jobs import op_id, seal
 from .storage import digest
 
 
@@ -17,7 +17,7 @@ def record_read(p, action, status, revision, check):
     receipt = dict(
         schema="eda-ai-agent.receipt.v1",
         operation_id=op_id(p, action),
-        backend={"pinned_upstream": "native"}.get(p["backend"], p["backend"]),
+        backend={"owned_altium": "native"}.get(p["backend"], p["backend"]),
         payload_fingerprint=digest([p["job_id"], action, revision]),
         after_fingerprint=revision,
         status="PRECHECKED" if action != "reconcile_report" else "ACCEPTED",
@@ -39,8 +39,8 @@ def reporting(backend, steps):
             if name in fields and status != "NOT_RUN":
                 # Preserve a failed check if another step checked the same property.
                 if fields[name] != "FAIL":
-                    fields[name] = status if backend == "pinned_upstream" or status != "PASS" else "UNKNOWN"
-    fields["release_acceptance"] = "INCOMPLETE" if backend == "pinned_upstream" else "BLOCKED"
+                    fields[name] = status if backend == "owned_altium" or status != "PASS" else "UNKNOWN"
+    fields["release_acceptance"] = "INCOMPLETE" if backend == "owned_altium" else "BLOCKED"
     return fields
 
 
@@ -145,7 +145,7 @@ def evidence_payload(job, status, steps, journal, before, after):
         job_sha256=job["sha256"],
         backend=p["backend"],
         executor_version=__version__,
-        upstream_pin=UPSTREAM,
+        upstream_pin=p["upstream_pin"],
         ping={},
         status=status,
         steps=steps,

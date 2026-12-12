@@ -94,7 +94,7 @@ def rpc(workspace, transport):
             )
             assert hello["protocolVersion"] == "2025-11-25"
             assert hello["instructions"] == (
-                "Agent-only fixture operations. Read capabilities. Never report fixture checks as Altium DRC. "
+                "Altium-only PCB planning and bounded edits. Read capabilities. Never report fixture checks as Altium DRC. "
                 "No native writes through this adapter."
             )
             send("notifications/initialized", notification=True)
@@ -496,7 +496,7 @@ def test_successful_service_results_cover_the_command_registry(tmp_path, monkeyp
         run(lambda name, args: call(service, name, args), workspace)
 
     _, adapter, host, patch, _ = operation(tmp_path / "executor")
-    native = Service(tmp_path / "issuer", upstream_checkout="configured", board_path=host.board_path)
+    native = Service(tmp_path / "issuer", board_path=host.board_path)
     monkeypatch.setattr(native, "_native_adapter", lambda: adapter)
     call(native, "native.session", {})
     cap = call(native, "native.capture", {})["capture"]

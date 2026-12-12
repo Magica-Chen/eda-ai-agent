@@ -145,7 +145,7 @@ def verify_step(before, after, step, desired, raw):
                 expected_row = {**old_row, **changes}
                 if "layer" in changes:
                     expected_row["layer_name"] = row["layer_name"]
-                # RowsPcb.pas:637,1532-1535. Selection can change on redraw.
+                # altium_scripts/EdaAiRowsPcb.pas:551,1421-1424. Selection can change on redraw.
                 proven(
                     all(row[k] == v for k, v in expected_row.items() if k != "selected"),
                     "Update changed additional row fields",

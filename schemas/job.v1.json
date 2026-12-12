@@ -16,7 +16,7 @@
           "enum": [
             "fixture",
             "contract_fake",
-            "pinned_upstream"
+            "owned_altium"
           ]
         },
         "created_by": {

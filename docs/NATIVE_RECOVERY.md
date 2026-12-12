@@ -4,11 +4,11 @@ The local Machine B executor owns one bound Altium board and a persistent state 
 
 ## Operator commands
 
-In PowerShell, set the checkout, board and state directory once. The example uses a disposable board.
+In PowerShell, set the board and state directory once. The example uses a disposable board.
 
 ```powershell
 $board = 'C:\Boards\rev_eda_ai_test.PcbDoc'
-$hostArgs = @('--upstream-checkout', 'C:\src\eda-agent', '--board-path', $board, '--state-dir', 'D:\EDA-State')
+$hostArgs = @('--board-path', $board, '--state-dir', 'D:\EDA-State')
 python -m eda_ai_agent.machine_b @hostArgs native patch --patch patch.json --capture capture.json --ack-board $board
 ```
 

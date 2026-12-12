@@ -2,7 +2,7 @@
 
 ## Machine A CLI and MCP
 
-Run the CLI with the workspace selected by the operator. File flags read JSON locally. MCP tools take inline arguments. Each CLI command also accepts the same arguments in a JSON object with `--args`. Configure native session and capture with `--upstream-checkout` and `--board-path` at launch. Machine A refuses native writes and recovery commands with `NATIVE_EXECUTOR_REQUIRED`. The table shows the Machine A flags and MCP tool names.
+Run the CLI with the workspace selected by the operator. File flags read JSON locally. MCP tools take inline arguments. Each CLI command also accepts the same arguments in a JSON object with `--args`. Configure native session and capture with `--board-path` at launch. Machine A refuses native writes and recovery commands with `NATIVE_EXECUTOR_REQUIRED`. The table shows the Machine A flags and MCP tool names.
 
 | CLI invocation | MCP tool | State |
 |---|---|---|
@@ -47,7 +47,7 @@ Run the CLI with the workspace selected by the operator. File flags read JSON lo
 
 ## Machine B operator commands
 
-Prepend `python -m eda_ai_agent.machine_b --upstream-checkout CHECKOUT --board-path BOARD --state-dir STATE` to each command below. Use the same absolute state directory for every workspace. Supply the exact board path for acknowledgement. Recovery takes the journaled operation ID as a positional argument. Save and reopen each take a fresh ID.
+Prepend `python -m eda_ai_agent.machine_b --board-path BOARD --state-dir STATE` to each command below. Use the same absolute state directory for every workspace. Supply the exact board path for acknowledgement. Recovery takes the journaled operation ID as a positional argument. Save and reopen each take a fresh ID.
 
 ```text
 native patch --patch PATCH --capture CAPTURE --ack-board BOARD

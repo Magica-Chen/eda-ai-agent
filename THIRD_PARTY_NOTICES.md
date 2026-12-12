@@ -1,6 +1,6 @@
 # Release dependency and source notices
 
-The core wheel uses the Python standard library and declares zero third-party runtime requirements. It contains the project's Python code, JSON schemas, upstream pin, license and notices. The optional SDK, tests and build tools are installed separately. The sdist also carries synthetic fixtures, the Skill, tests, operator scripts and documentation.
+The core wheel uses the Python standard library and declares zero third-party runtime requirements. It contains the project's Python code, JSON schemas, Altium script project and provenance, license and notices. The optional SDK, tests and build tools are installed separately. The sdist also carries synthetic fixtures, the Skill, tests, operator scripts and documentation.
 
 ## Resolved Python distributions
 
@@ -52,6 +52,6 @@ Windows adds pywin32 (SDK) and colorama (Click and pytest). They have Windows wh
 
 ## Altium bridge and design provenance
 
-Machine B imports the independently installed Apache-2.0 `salitronic/eda-agent` bridge by George Saliba from clean commit `ba0a11494a9f870b0640615fe6f0758451e41467`. This distribution carries zero vendored upstream files or local bridge patches. Keep the upstream license and notices with a separately transferred checkout. [Upstream pin](config/upstream-pin.json) · [Inspected source inventory](docs/UPSTREAM_INVENTORY.md)
+The Python file transport and selected DelphiScript routines derive from George Saliba’s Apache-2.0 project salitronic/eda-agent at ba0a11494a9f870b0640615fe6f0758451e41467. Source headers retain George Saliba and Vincent Himpe’s attributions. The release includes the upstream license and NOTICE and identifies the modified files in its provenance. [License](altium_scripts/LICENSE) · [NOTICE](altium_scripts/NOTICE) · [Bridge provenance](config/bridge-provenance.json)
 
 The routing kernel and graph helpers are independent Python implementations. PCBRouteAgent and PCBWorld informed the planning and feedback workflow. The rule-tracing and CLI references are described in the implementation plan. No PCBWorld Engine, KiCad engine, pretrained weights or customer designs are included. All shipped board inputs are synthetic JSON fixtures. [Design references](docs/IMPLEMENTATION_PLAN.md) · [Fixture provenance](fixtures/README.md)

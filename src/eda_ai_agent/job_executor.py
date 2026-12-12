@@ -150,7 +150,7 @@ async def execute(tx, job):
             row["receipt"] = dict(
                 schema="eda-ai-agent.receipt.v1",
                 operation_id=op_id(p, action),
-                backend="native" if p["backend"] == "pinned_upstream" else p["backend"],
+                backend="native" if p["backend"] == "owned_altium" else p["backend"],
                 payload_fingerprint=digest(spec),
                 ok=False,
                 status=row["status"],

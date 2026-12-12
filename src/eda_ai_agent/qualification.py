@@ -371,7 +371,7 @@ def derive(case, data, backend, board, key):
                 and receipt["ok"] is complete_pass
                 and receipt["status"] == ("NATIVE_CHECKED" if complete_pass else "REJECTED")
                 and receipt["payload_fingerprint"] == digest(dict(action="drc", ack_board=board))
-                and receipt["backend"] == {"pinned_upstream": "native"}.get(backend, backend),
+                and receipt["backend"] == {"owned_altium": "native"}.get(backend, backend),
                 "Batch diagnosis differs from the executor receipt",
             )
             checks.update(computed)
@@ -475,7 +475,7 @@ def replay_loss(data, cap):
         and recovered["after_fingerprint"] == final["fingerprint"]
         and recovered["backend"]
         == first["backend"]
-        == {"pinned_upstream": "native"}.get(cap["backend"], cap["backend"])
+        == {"owned_altium": "native"}.get(cap["backend"], cap["backend"])
         and first["before_fingerprint"] == recovered["before_fingerprint"] == cap["fingerprint"]
         and first["checkpoint_id"] == recovered["checkpoint_id"]
         and first["replayed"] is recovered["replayed"] is False
@@ -530,7 +530,7 @@ def replay(envelope, key=None, require_hmac=False):
     return derived
 
 
-def qualify(cases, board, ack, state, *, fake=False, checkout=None, case_dir=None, armed=(), key=None):
+def qualify(cases, board, ack, state, *, fake=False, case_dir=None, armed=(), key=None):
     from .native import open_adapter
     from .altium.qualification_fixtures import fixture_adapter
 
@@ -546,9 +546,8 @@ def qualify(cases, board, ack, state, *, fake=False, checkout=None, case_dir=Non
         "Supply distinct B01–B20 cases and matching operator steps",
     )
     active = any(c not in DEFERRED for c in cases)
-    require(fake or checkout or not active, "NATIVE_HOST_REQUIRED", "Supply the pinned upstream checkout")
-    adapter = open_adapter(checkout, board) if active and not fake else None
-    backend = adapter.backend if adapter else ("contract_fake" if fake else "pinned_upstream")
+    adapter = open_adapter(board) if active and not fake else None
+    backend = adapter.backend if adapter else ("contract_fake" if fake else "owned_altium")
     state = Path(state)
     if fake and active:
         state.mkdir(parents=True, exist_ok=True)

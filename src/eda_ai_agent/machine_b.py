@@ -2,7 +2,6 @@
 
 import argparse
 import json
-import os
 from pathlib import Path
 from uuid import uuid4
 
@@ -16,7 +15,6 @@ from .job_executor import run_job
 
 def parser():
     parser = argparse.ArgumentParser(prog="python -m eda_ai_agent.machine_b", allow_abbrev=False)
-    parser.add_argument("--upstream-checkout")
     parser.add_argument("--board-path")
     parser.add_argument("--state-dir")
     subs = parser.add_subparsers(required=True)
@@ -26,7 +24,6 @@ def parser():
     qualification.add_argument("--board", dest="board_path", required=True)
     qualification.add_argument("--state-dir", required=True)
     qualification.add_argument("--ack-board", required=True)
-    qualification.add_argument("--upstream-checkout", default=argparse.SUPPRESS)
     qualification.add_argument("--contract-fake", action="store_true")
     qualification.add_argument("--case-dir", type=Path)
     qualification.add_argument("--operator-step", action="append", default=[])
@@ -37,7 +34,7 @@ def parser():
         .add_subparsers(dest="action", required=True)
         .add_parser("run", allow_abbrev=False)
     )
-    for option in ("state-dir", "board-path", "upstream-checkout"):
+    for option in ("state-dir", "board-path"):
         job.add_argument("--" + option, default=argparse.SUPPRESS)
     job.add_argument("--job", required=True)
     job.add_argument("--ack-board", required=True)
@@ -91,9 +88,7 @@ def run_file(args):
             Service(state_dir), job, key=key, require_hmac=args["require_hmac"], redact=args["redact"]
         )
     else:
-        checkout = args["upstream_checkout"] or os.environ.get("EDA_AI_UPSTREAM_CHECKOUT")
-        require(checkout, "NATIVE_HOST_REQUIRED", "Configure the local pinned upstream checkout")
-        host = MachineBExecutor(open_adapter(checkout, args["board_path"] or ack), state_dir)
+        host = MachineBExecutor(open_adapter(args["board_path"] or ack), state_dir)
         evidence = run_job(
             host,
             job,
@@ -140,7 +135,6 @@ def run_qualification(args):
         args["ack_board"],
         args["state_dir"],
         fake=args["contract_fake"],
-        checkout=args["upstream_checkout"] or os.environ.get("EDA_AI_UPSTREAM_CHECKOUT"),
         case_dir=args["case_dir"],
         armed=args["operator_step"],
         key=key_bytes(args["hmac_key"]),
@@ -167,11 +161,11 @@ def main(argv=None):
             result = run_file(args)
         else:
             require(
-                all(args[k] for k in ("upstream_checkout", "board_path", "state_dir")),
+                all(args[k] for k in ("board_path", "state_dir")),
                 "NATIVE_HOST_REQUIRED",
-                "Supply the checkout, board path and state directory",
+                "Supply the board path and state directory",
             )
-            adapter = open_adapter(args.pop("upstream_checkout"), args.pop("board_path"))
+            adapter = open_adapter(args.pop("board_path"))
             executor = MachineBExecutor(adapter, args.pop("state_dir"))
             action = args.pop("action")
             if action == "patch":

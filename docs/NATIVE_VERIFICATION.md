@@ -4,7 +4,7 @@ The operator-local executor verifies each patch against the bound board while ho
 
 ## Operator commands
 
-Prepend `python -m eda_ai_agent.machine_b --upstream-checkout CHECKOUT --state-dir STATE --board-path BOARD`. Supply the exact resolved board path for `--ack-board`. Use the same absolute state directory for all executor invocations.
+Prepend `python -m eda_ai_agent.machine_b --state-dir STATE --board-path BOARD`. Supply the exact resolved board path for `--ack-board`. Use the same absolute state directory for all executor invocations.
 
 ```text
 native patch --patch PATCH --capture CAPTURE --ack-board BOARD
@@ -35,7 +35,7 @@ The aggregate uses `FAIL > UNKNOWN > NOT_RUN > PASS`. The executor reaches `ACCE
 
 ## DRC and rule coverage
 
-The executor requests `pcb.run_drc` in batch mode with `allow_modal=false`. Altium writes a shared `drc_batch_report.html` in the bridge workspace. Under a workspace report lock the executor reads file metadata before and after the call. A newly present file or changed (mtime in ns, byte size) is required. It reads the fresh file, checks stability and archives the exact bytes in an exclusive per-run HTML file beside the document journal. Evidence records the relative archive path, SHA-256, metadata, response flags and marker records.
+The executor requests `pcb.run_drc` in batch mode with `allow_modal=false`. Altium writes a shared `eda_ai_drc_batch_report.html` in the bridge workspace. Under a workspace report lock the executor reads file metadata before and after the call. A newly present file or changed (mtime in ns, byte size) is required. It reads the fresh file, checks stability and archives the exact bytes in an exclusive per-run HTML file beside the document journal. Evidence records the relative archive path, SHA-256, metadata, response flags and marker records.
 
 The executor checks batch mode, the bound document, reported path, HTML Filename, `drc_confirmed`, summary counts, a nonempty checked-rule table and its Total. It reads UTF-8 and Windows-1252 reports and hashes the original bytes. Altium's optional waived-violation count is preserved when present. The report supplies a warning count and the stop-limit message separately. Missing, stale, unconfirmed, malformed, inconsistent or stopped reports yield `UNKNOWN`. Visible markers from an earlier run cannot establish a fresh result.
 

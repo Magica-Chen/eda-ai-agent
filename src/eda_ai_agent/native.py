@@ -5,14 +5,14 @@ import ntpath
 import re
 from pathlib import Path
 from .altium.adapter import AltiumAdapter
-from .altium.bridge import PinnedUpstreamTransport
+from .altium.bridge import AltiumTransport
 from .altium.normalize import normalize_capture
 from .errors import EdaError, require
 from .storage import digest, exclusive, read_json
 
 
-def open_adapter(checkout, board):
-    return AltiumAdapter(PinnedUpstreamTransport(checkout), board)
+def open_adapter(board):
+    return AltiumAdapter(AltiumTransport(), board)
 
 
 async def capture(adapter):

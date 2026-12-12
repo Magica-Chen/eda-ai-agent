@@ -6,4 +6,7 @@ recursive-include fixtures *.json *.md
 recursive-include scripts *.py *.ps1
 recursive-include skills *.py *.md *.yaml *.json
 recursive-include tests *.py
+include tests/fixtures/altium-symbols-ba0a114.txt
+include tests/fixtures/delphiscript-externals.json
 include .github/workflows/ci.yml .gitattributes .gitignore
+recursive-include altium_scripts *.pas *.dfm *.PrjScr LICENSE NOTICE

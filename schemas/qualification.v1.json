@@ -5,7 +5,7 @@
     "report": {
       "type": "object",
       "properties": {
-        "backend": {"enum": ["pinned_upstream", "contract_fake"]},
+        "backend": {"enum": ["owned_altium", "contract_fake"]},
         "release_acceptance": {"enum": ["BLOCKED", "INCOMPLETE"]},
         "cases": {
           "type": "array",
@@ -38,7 +38,7 @@
               },
               "status": {
                 "enum": ["PASS", "SIMULATED_PASS", "FAIL", "NOT_RUN", "DEFERRED"],
-                "description": "Successful cases report SIMULATED_PASS on contract_fake and PASS on pinned_upstream."
+                "description": "Successful cases report SIMULATED_PASS on contract_fake and PASS on owned_altium."
               },
               "checks": {"$ref": "evidence-types.v1.json#/$defs/check-report"},
               "visual_inspection": {"enum": ["NOT_RUN"]},
@@ -96,7 +96,7 @@
                 "unsaved": {"type": "boolean"},
                 "last_edit": {"type": "string"},
                 "last_command": {"type": "string"},
-                "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+                "backend": {"enum": ["contract_fake", "owned_altium"]},
                 "success": {"type": "boolean"},
                 "next_step": {"type": "string"},
                 "session_document": {
@@ -444,7 +444,7 @@
           "type": "object",
           "properties": {
             "job_id": {"$ref": "job.v1.json#/properties/payload/properties/job_id"},
-            "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+            "backend": {"enum": ["contract_fake", "owned_altium"]},
             "created_by": {"$ref": "job.v1.json#/properties/payload/properties/created_by"},
             "upstream_pin": {"$ref": "job.v1.json#/properties/payload/properties/upstream_pin"},
             "target": {"$ref": "job.v1.json#/properties/payload/properties/target"},
@@ -792,7 +792,7 @@
             "exe_path": {"oneOf": [{"type": "string"}, {"const": null}]},
             "running": {"type": "boolean"},
             "attached": {"type": "boolean"},
-            "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+            "backend": {"enum": ["contract_fake", "owned_altium"]},
             "ambiguous": {"type": "boolean"},
             "reason": {"type": "string"},
             "selected_by": {"oneOf": [{"type": "string"}, {"const": null}]},
@@ -1219,7 +1219,7 @@
     "payload": {
       "type": "object",
       "properties": {
-        "backend": {"enum": ["pinned_upstream", "contract_fake"]},
+        "backend": {"enum": ["owned_altium", "contract_fake"]},
         "board": {"type": "string"},
         "cases": {
           "type": "array",

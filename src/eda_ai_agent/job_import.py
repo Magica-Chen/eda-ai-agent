@@ -9,7 +9,7 @@ from . import __version__
 from .contracts import check_report, validate_check_report, validate_receipt
 from .errors import EdaError, require
 from .job_evidence import record_read, report_files, reporting
-from .jobs import UPSTREAM, after_state, job_patch, match_capture, op_id, target_for
+from .jobs import after_state, job_patch, match_capture, op_id, target_for
 from .storage import digest
 
 
@@ -46,7 +46,7 @@ def _verify_evidence(job, e):
     )
     require(e["backend"] == p["backend"], "BACKEND_MISMATCH", "Evidence provenance differs")
     require(
-        e["executor_version"] == __version__ and e["upstream_pin"] == UPSTREAM,
+        e["executor_version"] == __version__ and e["upstream_pin"] == p["upstream_pin"],
         "VERSION_MISMATCH",
         "Executor release or pin differs",
     )
@@ -71,7 +71,7 @@ def _verify_evidence(job, e):
             r = validate_receipt(row["receipt"])
             require(
                 r["operation_id"] == op_id(p, row["action"])
-                and r["backend"] == {"pinned_upstream": "native"}.get(e["backend"], e["backend"]),
+                and r["backend"] == {"owned_altium": "native"}.get(e["backend"], e["backend"]),
                 "INVALID_EVIDENCE",
                 "Step receipt is not bound to this job",
             )

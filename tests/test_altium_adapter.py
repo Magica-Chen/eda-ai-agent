@@ -6,7 +6,7 @@ import pytest
 
 from eda_ai_agent.altium.abi import ABI, SECTIONS, Reopen
 from eda_ai_agent.altium.adapter import AltiumAdapter
-from eda_ai_agent.altium.bridge import PIN, PinnedUpstreamTransport, WireReply, verify_checkout
+from eda_ai_agent.altium.bridge import PIN, AltiumTransport, WireReply
 from eda_ai_agent.altium.fake import FakeAltiumTransport, FakeCommandError
 from eda_ai_agent.capabilities import COMMANDS
 from eda_ai_agent.errors import EdaError
@@ -260,7 +260,7 @@ def test_probe_fields_and_fake_provenance(pair):
 
 def test_frontend_reads_through_adapter(tmp_path, monkeypatch, pair):
     adapter, _ = pair
-    service = Service(tmp_path, upstream_checkout="test", board_path=PATH)
+    service = Service(tmp_path, board_path=PATH)
     monkeypatch.setattr(service, "_native_adapter", lambda: adapter)
     commands = {c.name: c for c in COMMANDS}
     session = service.execute(commands["native.session"], {})["session"]
@@ -277,44 +277,20 @@ def test_frontend_reads_through_adapter(tmp_path, monkeypatch, pair):
         assert service.execute(commands[name], {})["error"]["code"] == "NATIVE_EXECUTOR_REQUIRED"
 
 
-def test_checkout_guard_real_git(tmp_path, monkeypatch):
-    def git(*args):
-        return subprocess.check_output(["git", "-C", str(tmp_path), *args], text=True).strip()
-
-    git("init", "-q")
-    git(
-        "-c",
-        "user.name=test",
-        "-c",
-        "user.email=fixture",
-        "commit",
-        "-qm",
-        "pin",
-        "--allow-empty",
-    )
-    with pytest.raises(EdaError) as exc:
-        verify_checkout(tmp_path)
-    assert exc.value.code == "UPSTREAM_VERSION_MISMATCH"
-    monkeypatch.setitem(PIN, "commit", git("rev-parse", "HEAD"))
-    assert verify_checkout(tmp_path) == tmp_path
-    (tmp_path / "untracked").touch()
-    with pytest.raises(EdaError) as exc:
-        verify_checkout(tmp_path)
-    assert exc.value.code == "UPSTREAM_VERSION_MISMATCH"
-
-
-def test_pinned_singleton_wire_and_error_translation():
+def test_owned_transport_wire_and_error_translation():
     calls = []
 
     class Bridge:
         def get_altium_status(self):
             return {"pid": 123}
 
-        async def send_command_async(self, verb, params, timeout):
+        async def exchange(self, spec, params):
+            verb, timeout = spec.wire, spec.timeout
             calls.append(verb)
             if verb == "application.ping":
                 return dict(
                     protocol_version=2,
+                    bridge_id=PIN["bridge_id"],
                     script_version=PIN["script_version"],
                     pong=True,
                     altium_version="test",
@@ -328,7 +304,7 @@ def test_pinned_singleton_wire_and_error_translation():
             assert params["file_path"] == params["target_document"] == PATH and timeout == 60
             raise FakeCommandError("ALTIUM_TIMEOUT", "unknown outcome", request_withdrawn=None, extra=42)
 
-    transport = object.__new__(PinnedUpstreamTransport)
+    transport = object.__new__(AltiumTransport)
     transport._bridge = Bridge()
     adapter = AltiumAdapter(transport, PATH)
     assert run(adapter.session_info())["instance"] == {"pid": 123}
@@ -690,20 +666,6 @@ def test_rule_json_names_survive_unchanged(pair, name):
         "rule_name": name,
         "target_document": PATH,
     }
-
-
-def test_upstream_namespace_package_without_file_refused(tmp_path, monkeypatch):
-    from types import SimpleNamespace
-    from eda_ai_agent.altium import bridge
-
-    monkeypatch.setattr(bridge, "sys", SimpleNamespace(platform="win32", path=[]))
-    monkeypatch.setattr(bridge, "verify_checkout", lambda checkout: tmp_path)
-    monkeypatch.setattr(
-        bridge, "importlib", SimpleNamespace(import_module=lambda name: SimpleNamespace(__file__=None))
-    )
-    with pytest.raises(EdaError) as exc:
-        PinnedUpstreamTransport(tmp_path)
-    assert exc.value.code == "UPSTREAM_VERSION_MISMATCH" and bridge.sys.path == []
 
 
 @pytest.mark.parametrize("kind,geometry", [("track", TRACK), ("arc", ARC)])

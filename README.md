@@ -1,8 +1,8 @@
 # eda-ai-agent
 
-eda-ai-agent gives a host AI a CLI, a Skill and MCP tools for routing individual PCB connections. The host chooses a connection, layers, corridor and mutation budget. The runtime searches for a local route, checks its geometry and records the result of each bounded edit.
+eda-ai-agent is an Altium-only tool. It gives a host AI a CLI, a Skill and MCP tools for routing individual PCB connections. The host chooses a connection, layers, corridor and mutation budget. The runtime searches for a local route, checks its geometry and records the result of each bounded edit.
 
-**Release 0.2.0a1.** Machine A runs the fixture and contract-fake workflows. Machine B runs the native executor against a pinned Altium bridge. Live Altium qualification and interactive Claude Code/Codex sessions are **NOT_RUN**. A fake qualification campaign reports simulated passing checks as `UNKNOWN` and release acceptance as `BLOCKED`. The validation report records the actual OS, SDK, test count and clean wheel installation. [Capability matrix](docs/CAPABILITY_MATRIX.md) · [Validation report](docs/machine-a-validation.json) · [Artifact hashes](ARTIFACT_MANIFEST.json)
+**Release 0.2.0a1.** Machine A runs the fixture and contract-fake workflows. Machine B runs the native executor with the Python bridge and DelphiScript project included in this release. Live Altium qualification and interactive Claude Code/Codex sessions are **NOT_RUN**. A fake qualification campaign reports simulated passing checks as `UNKNOWN` and release acceptance as `BLOCKED`. The validation report records the actual OS, SDK, test count and clean wheel installation. [Capability matrix](docs/CAPABILITY_MATRIX.md) · [Validation report](docs/machine-a-validation.json) · [Artifact hashes](ARTIFACT_MANIFEST.json)
 
 ## Quick start on Machine A
 
@@ -58,4 +58,4 @@ python scripts/release_manifest.py
 python scripts/release_manifest.py --check
 ```
 
-To build and run just the clean-install smoke, use `python scripts/build_release.py`. It writes the sdist and universal wheel to `dist/` and the result to `docs/wheel-smoke.json`. The manifest pins their SHA-256 hashes, source files, schema versions and upstream revision. CI publishes the archives and their matching reports together. [Release smoke](docs/wheel-smoke.json) · [Dependency inventory](THIRD_PARTY_NOTICES.md) · [License](LICENSE)
+To build and run just the clean-install smoke, use `python scripts/build_release.py`. It writes the sdist and universal wheel to `dist/` and the result to `docs/wheel-smoke.json`. The manifest pins their SHA-256 hashes, source files, schema versions and bridge provenance. CI publishes the archives and their matching reports together. [Release smoke](docs/wheel-smoke.json) · [Dependency inventory](THIRD_PARTY_NOTICES.md) · [License](LICENSE)

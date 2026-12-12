@@ -1,6 +1,6 @@
 ---
 name: eda-ai-agent
-description: Inspect an Altium planning workspace, propose and check bounded signal routes, apply fixture edits, and exchange native jobs with the Machine B operator through the eda-ai-agent CLI or MCP service.
+description: Use the Altium-only CLI or MCP to inspect a planning workspace, propose and check bounded signal routes, apply fixture edits, and exchange native jobs with the Machine B operator through the eda-ai-agent CLI or MCP service.
 ---
 
 # eda-ai-agent

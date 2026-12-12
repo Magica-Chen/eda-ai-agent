@@ -50,7 +50,7 @@ def board_path(value):
         and ":" not in str(path)[len(path.drive) :],
         "Expected an absolute .PcbDoc path",
     )
-    # Application.pas:747-753 rejects a tilde followed by any decimal digit.
+    # altium_scripts/EdaAiApplication.pas:464-470 rejects a tilde followed by any decimal digit.
     valid(not re.search(r"~[0-9]", value), "Use the long Windows board path")
     if path.drive.startswith("\\\\"):
         server, share = path.drive[2:].lower().split("\\", 1)
@@ -166,7 +166,7 @@ def create_rows(path, kind, rows):
     valid(kind in ("track", "arc"), "Only tracks and arcs support row creation")
     encoded = []
     records = batch(rows)
-    # RowsCore.pas:941,1066-1072 sorts string IDs before RowsCreate.pas:1888-1948 emits addresses.
+    # altium_scripts/EdaAiRowsCore.pas:670,795-801 sorts string IDs before altium_scripts/EdaAiRowsCreate.pas:118-178 emits addresses.
     width = len(str(len(records)))
     for i, row in enumerate(records, 1):
         valid(row.keys() == {*GEOMETRY[kind], "layer", "net"}, "Incomplete or unknown creation fields")
@@ -317,10 +317,10 @@ _VERBS = [
         "pong protocol_version script_version altium_version workspace_dir",
         target="session",
         keys="",
-        source="Application.pas:7-69",
+        source="altium_scripts/EdaAiApplication.pas:5-67",
     ),
     entry(
-        "application.get_open_documents", "[]", target="session", keys="", source="Application.pas:127-197"
+        "application.get_open_documents", "[]", target="session", keys="", source="altium_scripts/EdaAiApplication.pas:100-170"
     ),
     entry(
         "application.get_active_document",
@@ -328,7 +328,7 @@ _VERBS = [
         lambda path: {"front": True},
         target="session",
         keys="front",
-        source="Application.pas:199-283, src/eda_agent/bridge/altium_bridge.py:862-866",
+        source="altium_scripts/EdaAiApplication.pas:172-256, src/eda_ai_agent/altium/runtime.py (front read)",
     ),  # {} when no editor document
     entry(
         "pcb.focus_board",
@@ -337,7 +337,7 @@ _VERBS = [
         target="loaded",
         effect="write",
         keys="board_path",
-        source="PCB.pas:18691-18725",
+        source="altium_scripts/EdaAiPCB.pas:1837-1871",
     ),
     entry(
         "pcb.get_layout_model",
@@ -347,41 +347,41 @@ _VERBS = [
         timeout=120,
         keys="section offset limit",
         upstream_only="kinds layer trace selected",
-        source="PCB.pas:29986-30069",
+        source="altium_scripts/EdaAiPCB.pas:3618-3700",
     ),
-    entry("pcb.get_design_rules", "rules count board_path", units="mixed", keys="", source="PCB.pas:533-638"),
+    entry("pcb.get_design_rules", "rules count board_path", units="mixed", keys="", source="altium_scripts/EdaAiPCB.pas:72-177"),
     entry(
         "pcb.get_rule_properties",
         "name rule_kind enabled priority descriptor",
         lambda p, name: {"name": native_name(name)},
         units="mixed",
         keys="name",
-        source="PCB.pas:1375-1438",
+        source="altium_scripts/EdaAiPCB.pas:480-543",
     ),
     entry(
         "pcb.find_dominant_rule",
         "found rule_kind",
         dominant,
         keys="object1 ?object2 ?rule_name ?rule_kind",
-        source="PCB.pas:24158-24220",
+        source="altium_scripts/EdaAiPCB.pas:2133-2195",
     ),
-    entry("pcb.get_drill_pairs", "pairs count", keys="", source="PCB.pas:24586-24611"),
-    entry("pcb.get_differential_pairs", "pairs count", units="mil", keys="", source="PCB.pas:19466-19586"),
-    entry("pcb.get_diff_pair_rules", "diff_pair_rules count", keys="", source="PCB.pas:13075-13121"),
-    entry("pcb.get_room_rules", "room_rules count", units="mil", keys="", source="PCB.pas:15187-15257"),
+    entry("pcb.get_drill_pairs", "pairs count", keys="", source="altium_scripts/EdaAiPCB.pas:2219-2244"),
+    entry("pcb.get_differential_pairs", "pairs count", units="mil", keys="", source="altium_scripts/EdaAiPCB.pas:1873-1993"),
+    entry("pcb.get_diff_pair_rules", "diff_pair_rules count", keys="", source="altium_scripts/EdaAiPCB.pas:1379-1425"),
+    entry("pcb.get_room_rules", "room_rules count", units="mil", keys="", source="altium_scripts/EdaAiPCB.pas:1765-1835"),
     entry(
         "pcb.layer_info",
         "board_path library electrical_layers names",
         keys="",
         upstream_only="names used_layers",
-        source="PCB.pas:8758-8869",
+        source="altium_scripts/EdaAiPCB.pas:1068-1179",
     ),
     entry(
         "pcb.get_layer_stackup",
         "layers layer_count board_name",
         units="mil",
         keys="",
-        source="PCB.pas:7101-7177",
+        source="altium_scripts/EdaAiPCB.pas:891-967",
     ),
     entry(
         "rows.read_rows",
@@ -390,7 +390,7 @@ _VERBS = [
         units="coord",
         keys="doc kind fields where offset limit ?units ?poured",
         upstream_only="net owner designator pattern layer bounds profile",
-        source="Rows.pas:105-120, RowsPcb.pas:56-69,1191-1224, RowsPadVia.pas:1975-2010",
+        source="altium_scripts/EdaAiRows.pas:6-42, altium_scripts/EdaAiRowsPcb.pas:23-30,1092-1125, altium_scripts/EdaAiRowsPadVia.pas:1138-1173",
     ),
     entry(
         "rows.create_rows",
@@ -400,7 +400,7 @@ _VERBS = [
         units="coord",
         keys="doc kind rows",
         upstream_only="rows_file table_file profile",
-        source="Rows.pas:193-210, RowsCreate.pas:1781-1818, RowsCore.pas:734-740,1376-1389",
+        source="altium_scripts/EdaAiRows.pas:6-42, altium_scripts/EdaAiRowsCreate.pas:11-48, altium_scripts/EdaAiRowsCore.pas:574-580,1004-1017",
     ),
     entry(
         "rows.write_rows",
@@ -410,7 +410,7 @@ _VERBS = [
         units="coord",
         keys="doc kind rows undo verify ?units",
         upstream_only="net owner designator pattern poured layer bounds rows_file table_file profile",
-        source="Rows.pas:134-178, RowsPcb.pas:1315-1350, RowsPadVia.pas:2118-2150, RowsCore.pas:734-740,1376-1389",
+        source="altium_scripts/EdaAiRows.pas:6-42, altium_scripts/EdaAiRowsPcb.pas:1204-1239, altium_scripts/EdaAiRowsPadVia.pas:1275-1307, altium_scripts/EdaAiRowsCore.pas:574-580,1004-1017",
     ),
     entry(
         "rows.delete_rows",
@@ -420,7 +420,7 @@ _VERBS = [
         units="coord",
         keys="doc kind where",
         upstream_only="net owner designator pattern poured layer bounds all profile",
-        source="Rows.pas:211-228, RowsCreate.pas:1957-2017",
+        source="altium_scripts/EdaAiRows.pas:6-42, altium_scripts/EdaAiRowsCreate.pas:187-247",
     ),
     entry(
         "pcb.place_vias",
@@ -429,7 +429,7 @@ _VERBS = [
         effect="write",
         units="mil text",
         keys="board_path vias",
-        source="PCB.pas:6358-6366,10758-10927",
+        source="altium_scripts/EdaAiPCB.pas:882-889,1208-1377",
     ),
     entry(
         "pcb.run_drc",
@@ -438,7 +438,7 @@ _VERBS = [
         effect="write",
         timeout=120,
         keys="allow_modal",
-        source="PCB.pas:3178-3249",
+        source="altium_scripts/EdaAiPCB.pas:732-803",
     ),
     entry(
         "pcb.get_unrouted_nets",
@@ -446,7 +446,7 @@ _VERBS = [
         lambda p: {"reanalyze": True},
         effect="write",
         keys="reanalyze",
-        source="PCB.pas:13753-13838",
+        source="altium_scripts/EdaAiPCB.pas:1463-1548",
     ),
     entry(
         "pcb.connected_copper",
@@ -455,7 +455,7 @@ _VERBS = [
         units="mil",
         timeout=120,
         keys="object_type filter max include_objects select clear_selection",
-        source="PCB.pas:14714-14755,14861-14892",
+        source="altium_scripts/EdaAiPCB.pas:1581-1622,1728-1759",
     ),
     entry(
         "application.get_edited_documents",
@@ -463,7 +463,7 @@ _VERBS = [
         file,
         keys="file_path",
         upstream_only="project_path",
-        source="Application.pas:2012-2048",
+        source="altium_scripts/EdaAiApplication.pas:973-1009",
     ),
     entry(
         "application.save_document",
@@ -472,7 +472,7 @@ _VERBS = [
         effect="write",
         timeout=60,
         keys="file_path",
-        source="Application.pas:1286-1339",
+        source="altium_scripts/EdaAiApplication.pas:692-745",
     ),
     entry(
         "application.close_document",
@@ -481,7 +481,7 @@ _VERBS = [
         effect="write",
         timeout=120,
         keys="file_path discard",
-        source="Application.pas:333-394",
+        source="altium_scripts/EdaAiApplication.pas:292-353",
     ),
     entry(
         "pcb.save_copy_as",
@@ -491,21 +491,21 @@ _VERBS = [
         timeout=120,
         keys="board_path target_path ?backup_path",
         upstream_only="check_only",
-        source="PCB.pas:9686-9711,30115-30228",
+        source="altium_scripts/EdaAiPCB.pas:1181-1206,3732-3845",
     ),
     entry(
         "application.exit_active_command",
         "pcb_post_process sch_post_process dirty_before dirty_after",
         effect="write",
         keys="",
-        source="Application.pas:1538-1581",
+        source="altium_scripts/EdaAiApplication.pas:747-790",
     ),
     entry(
         "application.document_owners",
         "documents session",
         target="session",
         keys="",
-        source="Application.pas:1714-1747",
+        source="altium_scripts/EdaAiApplication.pas:792-825",
     ),
     entry(
         "application.claim_document",
@@ -513,7 +513,7 @@ _VERBS = [
         file,
         effect="write",
         keys="file_path",
-        source="Application.pas:1750-1771",
+        source="altium_scripts/EdaAiApplication.pas:827-848",
     ),
     entry(
         "application.release_document",
@@ -521,7 +521,7 @@ _VERBS = [
         file,
         effect="write",
         keys="file_path",
-        source="Application.pas:1902-1950",
+        source="altium_scripts/EdaAiApplication.pas:874-922",
     ),
 ]
 ABI = {v.wire: v for v in _VERBS}
@@ -536,7 +536,7 @@ ABI[Reopen.OPEN] = entry(
     target="closed",
     effect="write",
     keys="process_name parameters",
-    source="Application.pas:396-442",
+    source="altium_scripts/EdaAiApplication.pas:355-375",
 )
 ABI[Reopen.ACTIVATE] = entry(
     "application.set_active_document",
@@ -546,7 +546,7 @@ ABI[Reopen.ACTIVATE] = entry(
     effect="write",
     keys="file_path",
     upstream_only="project_path",
-    source="Application.pas:1004-1099",
+    source="altium_scripts/EdaAiApplication.pas:595-690",
 )
 
 # Private restore profile. Public close() cannot accept a discard flag.
@@ -557,7 +557,7 @@ ABI[Reopen.DISCARD_CLOSE] = entry(
     effect="write",
     timeout=120,
     keys="file_path discard",
-    source="Application.pas:333-394",
+    source="altium_scripts/EdaAiApplication.pas:292-353",
 )
 
 # Ownership is indexed by the supplied path even when the editor has closed

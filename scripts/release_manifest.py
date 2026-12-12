@@ -55,7 +55,7 @@ def manifest(dist, report):
         artifacts=artifacts,
         reports={name: sha256(ROOT / name) for name in sorted(REPORTS)},
         tests=validation["counts"],
-        upstream_pin=read_json(ROOT / "config/upstream-pin.json"),
+        bridge_provenance=read_json(ROOT / "config/bridge-provenance.json"),
         schemas=sorted(p.stem for p in (ROOT / "schemas").glob("*.json")),
         command_contracts=sorted(read_json(ROOT / "schemas/commands.v1.json")["$defs"]),
         native_validation="NOT_RUN",

@@ -171,7 +171,7 @@ def test_deferred_and_operator_setup_are_noninteractive(monkeypatch, tmp_path):
         for c in qualify(list(DEFERRED), BOARD, BOARD, tmp_path)["payload"]["report"]["cases"]
     )
     ids = ["B01", "B10", "B11", "B13"]
-    report = qualify(ids, BOARD, BOARD, tmp_path, checkout="configured")["payload"]["report"]
+    report = qualify(ids, BOARD, BOARD, tmp_path)["payload"]["report"]
     assert all(c["status"] == "NOT_RUN" and "--operator-step" in c["instruction"] for c in report["cases"])
     assert not peer.calls
     with pytest.raises(EdaError, match="Acknowledge"):
@@ -400,7 +400,7 @@ def test_operator_cases_use_bound_adapter_and_external_job(monkeypatch, tmp_path
     inputs.mkdir()
     (inputs / "B20.job.json").write_text(json.dumps(job))
     envelope = qualify(
-        ["B20"], BOARD, BOARD, tmp_path / "machine-b", checkout="configured", case_dir=inputs
+        ["B20"], BOARD, BOARD, tmp_path / "machine-b", case_dir=inputs
     )
     result = replay(envelope)
     assert result["cases"][0]["status"] == "SIMULATED_PASS" and result["release_acceptance"] == "BLOCKED"
@@ -417,7 +417,7 @@ def test_operator_cases_use_bound_adapter_and_external_job(monkeypatch, tmp_path
     # With a functioning DRC, the negative case must fail. A new run below
     # exercises a lost native DRC response with independently archived HTML.
     def drc_case():
-        e = qualify(["B13"], BOARD, BOARD, tmp_path / "machine-b", checkout="configured", armed=["B13"])
+        e = qualify(["B13"], BOARD, BOARD, tmp_path / "machine-b", armed=["B13"])
         return replay(e)["cases"][0]
 
     assert drc_case()["status"] == "FAIL"
@@ -426,7 +426,7 @@ def test_operator_cases_use_bound_adapter_and_external_job(monkeypatch, tmp_path
     assert failed["status"] == "SIMULATED_PASS"
     assert next(c for c in failed["checks"]["checks"] if c["name"] == "native_drc")["status"] == "NOT_RUN"
     peer.fail_next("application.ping", "version_mismatch")
-    mismatch = qualify(["B01"], BOARD, BOARD, tmp_path / "machine-b", checkout="configured", armed=["B01"])
+    mismatch = qualify(["B01"], BOARD, BOARD, tmp_path / "machine-b", armed=["B01"])
     assert replay(mismatch)["cases"][0]["status"] == "SIMULATED_PASS"
 
 
@@ -480,7 +480,7 @@ def test_registered_search_algorithms(service, task):
 @pytest.mark.parametrize("name", ["native.capture", "native.session"])
 def test_native_probe_fault(tmp_path, monkeypatch, name):
     peer, adapter = fixture_adapter("B03", BOARD)
-    svc = Service(tmp_path, upstream_checkout="configured", board_path=BOARD)
+    svc = Service(tmp_path, board_path=BOARD)
     monkeypatch.setattr(svc, "_native_adapter", lambda: adapter)
     if name == "native.capture":
         peer.fail_next("pcb.get_layout_model", "lost_response")
@@ -578,7 +578,7 @@ def rehash_case(p):
 
 @pytest.mark.parametrize(
     "backend,expected,wrong",
-    [("contract_fake", "SIMULATED_PASS", "PASS"), ("pinned_upstream", "PASS", "SIMULATED_PASS")],
+    [("contract_fake", "SIMULATED_PASS", "PASS"), ("owned_altium", "PASS", "SIMULATED_PASS")],
 )
 def test_replay_binds_success_label_to_backend(backend, expected, wrong):
     from eda_ai_agent.jobs import seal
@@ -586,7 +586,7 @@ def test_replay_binds_success_label_to_backend(backend, expected, wrong):
 
     # B01 succeeds when the adapter detects the mismatched version in this test transcript.
     ping = dict(
-        pong=True, altium_version="test", script_version="mismatch", protocol_version=0,
+        pong=True, bridge_id="eda-ai-agent.altium", altium_version="test", script_version="mismatch", protocol_version=0,
         workspace_dir=r"C:\EDA-tests", backend=backend,
     )
     event = dict(verb="application.ping", params={}, raw=ping)
@@ -645,7 +645,7 @@ def test_clean_batch_cannot_be_replayed_as_unavailable(tmp_path, monkeypatch):
 
     _, adapter = fixture_adapter("B13", BOARD)
     monkeypatch.setattr(native, "open_adapter", lambda *args: adapter)
-    original = qualify(["B13"], BOARD, BOARD, tmp_path, checkout="configured", armed=["B13"])
+    original = qualify(["B13"], BOARD, BOARD, tmp_path, armed=["B13"])
     p = original["payload"]
     row = p["report"]["cases"][0]
     assert row["status"] == "FAIL"
@@ -801,7 +801,7 @@ def test_b20_cli_replays_and_imports_signed_evidence(tmp_path, monkeypatch, caps
     qualification = tmp_path / "campaign.json"
     code = machine_b.main([
         "qualify", "--board", BOARD, "--ack-board", BOARD, "--cases", "B20", "--case-dir", str(tmp_path),
-        "--upstream-checkout", "configured", "--state-dir", str(tmp_path / "executor"),
+        "--state-dir", str(tmp_path / "executor"),
         "--hmac-key", str(key), "--evidence-out", str(qualification),
     ])
     run = json.loads(capsys.readouterr().out)

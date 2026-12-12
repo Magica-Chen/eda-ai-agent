@@ -13,7 +13,7 @@ from .storage import strict_loads
 from .errors import EdaError
 
 
-INSTRUCTIONS = ("Agent-only fixture operations. Read capabilities. Never report fixture checks as Altium DRC. "
+INSTRUCTIONS = ("Altium-only PCB planning and bounded edits. Read capabilities. Never report fixture checks as Altium DRC. "
                 "No native writes through this adapter.")
 
 

@@ -148,7 +148,7 @@ def marker_key(v):
             "Malformed marker primitive",
         )
         primitives.append((p["type"], p["net"]))
-    # PCB.pas:3032-3107 leaves both primitive records empty for board-level markers.
+    # altium_scripts/EdaAiPCB.pas:594-667 leaves both primitive records empty for board-level markers.
     description = ""
     if any(t for t, _ in primitives):
         valid(v["layer"].strip(), "Marker has no layer")
@@ -173,7 +173,7 @@ def confirm_batch_source(raw, path, workspace):
         and raw["drc_confirmed"]
         and raw["report_present"]
         and same_path(raw["board_path"], path)
-        and same_path(raw["report_path"], ntpath.join(workspace, "drc_batch_report.html")),
+        and same_path(raw["report_path"], ntpath.join(workspace, "eda_ai_drc_batch_report.html")),
         "Unconfirmed batch source",
     )
 
@@ -250,7 +250,7 @@ def violation_delta(before, after):
         return result
     old_count, new_count = (r["response"]["violation_count"] for r in (before, after))
     if max(old_count, new_count) > 100:
-        # PCB.pas:3119-3129 caps embedded details only. Use complete HTML counts for
+        # altium_scripts/EdaAiPCB.pas:679-689 caps embedded details only. Use complete HTML counts for
         # rules checked in both runs; an unlisted rule did not receive a baseline check.
         old_rules, new_rules = rule_counts(before), rule_counts(after)
         increases = {

@@ -116,7 +116,7 @@ def pad_stack(p, identity):
     return stack
 
 
-# Canonical tokens from Utils.pas:1626-1631,1648-1693. MultiLayer and
+# Canonical tokens from altium_scripts/EdaAiUtils.pas:743-748,765-806. MultiLayer and
 # unknown tokens may carry electrical geometry.
 def non_copper_layer(layer):
     if layer in {
@@ -135,7 +135,7 @@ def non_copper_layer(layer):
 
 
 def add_text(board, rows):
-    # RowsPcb.pas:56-69,381-425. Text exposes its drawn bounds but no net.
+    # altium_scripts/EdaAiRowsPcb.pas:23-30,306-348. Text exposes its drawn bounds but no net.
     observations = [{k: v for k, v in row.items() if k != "id"} for row in rows]
     board["native_setup"]["text"] = sorted(observations, key=digest)
     seen = Counter()
@@ -168,7 +168,7 @@ def addressed_rows(raw, kind, address):
 
 def row_key(kind, row):
     if kind == "via":
-        # RowsPadVia.pas:241-249 reports the top-layer size even for a buried via.
+        # altium_scripts/EdaAiRowsPadVia.pas:176-184 reports the top-layer size even for a buried via.
         return kind, row["net"], (row["low_layer"], row["high_layer"]), (row["x"], row["y"], row["hole"])
     geom = [row[k] for k in GEOMETRY[kind]]
     if kind == "arc":
@@ -186,8 +186,8 @@ def layout_key(item):
         x, y, _, hole = v
         return kind, net, (item["low"], item["high"]), (x, y, hole)
     if kind == "arc":
-        # RowsCore.pas:81-84 uses Round(Double * 10000), ties to even.
-        # RowsPcb.pas:128-133 compares wire angles modulo a full turn.
+        # altium_scripts/EdaAiRowsCore.pas:36-39 uses Round(Double * 10000), ties to even.
+        # altium_scripts/EdaAiRowsPcb.pas:73-78 compares wire angles modulo a full turn.
         v[3:5] = [round(a * 10000) % 3600000 for a in v[3:5]]
     return kind, net, item["layer"], tuple(v)
 

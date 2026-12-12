@@ -22,7 +22,7 @@ class Result:
 
     def require_native_evidence(self):
         require(
-            self.backend == "pinned_upstream",
+            self.backend == "owned_altium",
             "NATIVE_EVIDENCE_REQUIRED",
             "Contract data cannot qualify Altium",
         )
@@ -71,8 +71,8 @@ CAPTURE_PROBES = {
 
 
 def parse(verb, params, raw):
-    # Application.pas:127-197 returns the array itself. Bridge envelope notes
-    # preserve lists unchanged (altium_bridge.py:804-823).
+    # altium_scripts/EdaAiApplication.pas:100-170 returns the array itself. Bridge envelope notes
+    # preserve lists unchanged (runtime.py (request withdrawal and reply decoding).
     if verb.response == "[]":
         response(
             isinstance(raw, list)
@@ -152,7 +152,7 @@ def parse_reply(key, params, raw, path):
             isinstance(raw, dict)
             and all(
                 type(raw.get(k)) is type(PIN[k]) and raw[k] == PIN[k]
-                for k in ("script_version", "protocol_version")
+                for k in ("bridge_id", "script_version", "protocol_version")
             ),
             "VERSION_MISMATCH",
             "Pinned script and protocol are required",
@@ -233,7 +233,7 @@ class AltiumAdapter:
         return deepcopy(self._session)
 
     async def _check_identity(self, mode):
-        # A normal list request may restore the bridge session's own document.
+        # The editor focus can change during the document-list read.
         # Observe the real front first and check it again after listing.
         if mode == "focused":
             await self._check_front()
@@ -505,7 +505,7 @@ class AltiumAdapter:
         if not same_path(active, self._path):
             # A free document can be absent from the project list even while loaded.
             # Without a project, targeted activation looks up the resident board
-            # and never opens the disk file (StatusForm.pas:3129-3146).
+            # and never opens the disk file (altium_scripts/EdaAiHost.pas:682-699).
             before_step("recover_activate")
             try:
                 await self._dispatch(Reopen.ACTIVATE)

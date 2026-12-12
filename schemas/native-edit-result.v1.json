@@ -3,7 +3,7 @@
   "$id": "https://eda-ai-agent.invalid/schemas/native-edit-result.v1.json",
   "type":"object","properties":{
     "ok":{"type":"boolean"},"operation_id":{"$ref":"common.json#/$defs/operation-id"},
-    "backend":{"enum":["contract_fake","pinned_upstream"]},"native_drc":{"$ref":"common.json#/$defs/status"},
+    "backend":{"enum":["contract_fake","owned_altium"]},"native_drc":{"$ref":"common.json#/$defs/status"},
     "durable_requested":{"type":"boolean"},"verification":{"type":"object"},"release_acceptance":{"enum":["BLOCKED","INCOMPLETE"]},
     "steps":{"type":"array","items":{"type":"object","properties":{
       "index":{"type":"integer","minimum":0},"verb":{"type":"string"},

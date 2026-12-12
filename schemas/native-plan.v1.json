@@ -4,7 +4,7 @@
   "type":"object",
   "properties":{
     "operation_id":{"$ref":"common.json#/$defs/operation-id"},
-    "backend":{"enum":["contract_fake","pinned_upstream"]},
+    "backend":{"enum":["contract_fake","owned_altium"]},
     "board_path":{"type":"string"},
     "base_fingerprint":{"type":"string","pattern":"^[0-9a-f]{64}$"},
     "constraint_fingerprint":{"type":"string","pattern":"^[0-9a-f]{64}$"},

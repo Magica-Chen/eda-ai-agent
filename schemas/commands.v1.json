@@ -361,7 +361,7 @@
           "type": "object", "additionalProperties": false,
           "required": ["backend", "board_path", "commit", "native_validation", "instance", "ping", "pong", "script_version", "protocol_version", "altium_version", "workspace_dir"],
           "properties": {
-            "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+            "backend": {"enum": ["contract_fake", "owned_altium"]},
             "board_path": {"type": "string"}, "commit": {"type": "string"},
             "native_validation": {"const": "NOT_RUN"}, "instance": {"type": "object"},
             "ping": {"type": "object"}, "pong": {"const": true}, "script_version": {"type": "string"}, "protocol_version": {"type": "integer"},
@@ -400,6 +400,7 @@
       "properties": {
         "ok": {"const": true},
         "project": {"type": "string", "minLength": 1},
+        "editor": {"const": "Altium-only"},
         "version": {"type": "string", "minLength": 1},
         "backend": {"enum": ["fixture"]},
         "policy": {"enum": ["agent_only"]},
@@ -442,6 +443,7 @@
       "required": [
         "ok",
         "project",
+        "editor",
         "version",
         "backend",
         "policy",
@@ -559,7 +561,7 @@
         "board_path": {"type": "string", "minLength": 1},
         "raw_geometry": {"type": "object", "additionalProperties": true},
         "geometry_fingerprint": {"type": "string", "pattern": "^[0-9a-f]{64}$", "minLength": 64, "maxLength": 64},
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "units": {"enum": ["upstream_mil", "coord"]},
         "native_drc": {"enum": ["NOT_RUN"]},
         "rule_fingerprint": {"enum": ["NOT_IMPLEMENTED"]},

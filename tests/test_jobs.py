@@ -148,7 +148,7 @@ def test_job_refusals_precede_native_dispatch(tmp_path, change, code):
     elif change == "expect":
         p["steps"][2]["expect"] = "APPLIED_UNVERIFIED"
     elif change == "backend":
-        p["backend"] = "pinned_upstream"
+        p["backend"] = "owned_altium"
     elif change == "path":
         p["target"]["path_hint"] = r"C:\elsewhere\rev_eda_ai_test.PcbDoc"
     if change != "hash":
@@ -247,7 +247,7 @@ def test_evidence_refusals_leave_workspace_unchanged(tmp_path, change, code):
     elif change == "capture":
         e["after"]["board"]["revision"] += 1
     elif change == "backend":
-        e["backend"] = "pinned_upstream"
+        e["backend"] = "owned_altium"
     elif change == "reports":
         e["reports"][0]["content_base64"] = "YQ=="
     elif change == "order":
@@ -263,12 +263,11 @@ def test_machine_b_job_cli_windows_binding(tmp_path, monkeypatch, capsys):
     _, _, adapter, host, job = exchange(tmp_path)
     calls = []
 
-    def local_adapter(checkout, board):
-        calls.append((checkout, board))
+    def local_adapter(board):
+        calls.append(board)
         return adapter
 
     monkeypatch.setattr(machine_b, "open_adapter", local_adapter)
-    monkeypatch.setenv("EDA_AI_UPSTREAM_CHECKOUT", r"D:\pinned-bridge")
     filename = tmp_path / "job.json"
     filename.write_text(json.dumps(job))
     args = ["job", "run", "--job", str(filename), "--state-dir", str(tmp_path / "b"), "--ack-board", BOARD]
@@ -276,7 +275,7 @@ def test_machine_b_job_cli_windows_binding(tmp_path, monkeypatch, capsys):
     result = json.loads(capsys.readouterr().out)
     assert result["status"] == "COMPLETED"
     assert json.loads(filename.with_suffix(".evidence.json").read_text())["payload"]["redacted"]
-    assert calls == [(r"D:\pinned-bridge", BOARD)]
+    assert calls == [BOARD]
 
 
 def test_fixture_exchange_and_legacy_wrapper(tmp_path, board, task):
@@ -297,6 +296,21 @@ def test_fixture_exchange_and_legacy_wrapper(tmp_path, board, task):
     del legacy["payload"]["job"]
     legacy["sha256"] = digest(legacy["payload"])
     assert Service(tmp_path / "legacy").run_bundle(legacy)["ok"]
+
+
+def test_pre_owned_bridge_fixture_job_replays_with_its_original_pin(tmp_path, board, task):
+    from eda_ai_agent.exchange import run_fixture
+    from eda_ai_agent.job_import import verify_evidence
+
+    issuer = Service(tmp_path / "issuer")
+    issuer.init(board)
+    job = issuer.export_bundle(issuer.propose(task)["candidate"])["payload"]["job"]
+    payload = deepcopy(job["payload"])
+    payload["upstream_pin"]["script_version"] = "2026.12.10.1"
+    job = seal("job.v1", payload, b"fixture-key")
+    evidence = run_fixture(Service(tmp_path / "receiver"), job, key=b"fixture-key")
+    assert evidence["payload"]["upstream_pin"] == payload["upstream_pin"]
+    assert verify_evidence(job, evidence["payload"]) == "verified"
 
 
 def test_arc_after_digest_accepts_equivalent_native_angle_spelling(tmp_path):
@@ -391,7 +405,7 @@ def test_job_postcheck_overrules_native_success(tmp_path, monkeypatch, action, c
     failed = steps[-1]
     assert failed["status"] == "REJECTED" and failed["error"]["code"] == code
     assert failed["receipt"]["ok"] is False and failed["receipt"]["status"] == "REJECTED"
-    assert reporting("pinned_upstream", steps)[check] == outcome
+    assert reporting("owned_altium", steps)[check] == outcome
     assert not svc.bundle_evidence_import(evidence)["advanced"]
 
 
@@ -402,7 +416,7 @@ def test_rejected_step_cannot_promote_pass(status):
 
     receipt = {"checks": check_report({"native_readback": "PASS"}, "native")}
     assert (
-        reporting("pinned_upstream", [{"status": status, "receipt": receipt}])["native_readback"] != "PASS"
+        reporting("owned_altium", [{"status": status, "receipt": receipt}])["native_readback"] != "PASS"
     )
 
 

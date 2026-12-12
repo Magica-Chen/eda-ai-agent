@@ -128,7 +128,7 @@ class FakeAltiumTransport:
         queue = self._faults[wire]
         fault = queue.popleft() if queue else None
         if fault in ("modal", "modal_consumed"):
-            # altium_bridge.py:1568-1584, 2019-2052, 2129-2132.
+            # runtime.py (request withdrawal and reply decoding).
             raise FakeCommandError(
                 "ALTIUM_TIMEOUT",
                 "Altium is showing a modal dialog",
@@ -148,7 +148,7 @@ class FakeAltiumTransport:
             if not same_path(params["target_document"], self.path):
                 raise FakeCommandError("WRONG_DOCUMENT", "Wire target mismatch")
             if not self.loaded:
-                # StatusForm.pas:3132-3146, no project supplied.
+                # altium_scripts/EdaAiHost.pas:685-699, no project supplied.
                 raise FakeCommandError("NOT_OPEN", "Named document is not loaded")
         result = self._handle(wire, params, fault)
         if fault == "lost_response":
@@ -159,10 +159,11 @@ class FakeAltiumTransport:
         return WireReply(self.backend, payload)
 
     def _handle(self, wire, p, fault):
-        # Application.pas:7-68, 107-287, 333-393, 1004-1099, 1286-1338, 1714-1777, 1902-1950
+        # altium_scripts/EdaAiApplication.pas:5-66,86-259,292-352,595-690,692-744,792-848,874-922
         if wire == "application.ping":
             return dict(
                 pong=True,
+                bridge_id=PIN["bridge_id"],
                 protocol_version=self.protocol_version,
                 script_version=self.script_version,
                 workspace_dir=FAKE_WORKSPACE,
@@ -170,8 +171,8 @@ class FakeAltiumTransport:
                 script_projects=[],
             )
         if wire == "application.get_open_documents":
-            # Application.pas:142-186 uses raw DM_FullPath even when a free
-            # board is resident. Main.pas:2300-2312 documents the bare-name case.
+            # altium_scripts/EdaAiApplication.pas:115-159 uses raw DM_FullPath even when a free
+            # board is resident. altium_scripts/EdaAiMain.pas documents the bare-name case.
             if self.free_document:
                 return (
                     [
@@ -313,7 +314,7 @@ class FakeAltiumTransport:
         return {**data, **self.sections[section]}
 
     def _rows(self, wire, p, fault):
-        # RowsCore.pas:641-659, RowsCreate.pas:1942-1950, RowsPcb.pas:1452-1488.
+        # altium_scripts/EdaAiRowsCore.pas:501-519, altium_scripts/EdaAiRowsCreate.pas:172-180, altium_scripts/EdaAiRowsPcb.pas:1341-1377.
         kind = p["kind"]
         if wire in ("rows.read_rows", "rows.delete_rows"):
             where = cells(p["where"])

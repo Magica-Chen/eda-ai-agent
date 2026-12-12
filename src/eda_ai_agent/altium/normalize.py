@@ -65,7 +65,7 @@ def normalize_capture(raw):
 
 
 def layer_evidence(raw):
-    # PCB.pas:7135-7177,8714-8755,8858-8869. Only handler fields
+    # altium_scripts/EdaAiPCB.pas:925-967,1028-1065,1168-1179. Only handler fields
     # describe the stack. Dispatch and bridge notes remain in raw_geometry.
     source = raw["layer_info"]
     info = domain_fields(
@@ -89,7 +89,7 @@ def _normalize(raw):
     session = raw["session"]
     backend, path = session["backend"], session["board_path"]
     complete(
-        backend in ("contract_fake", "pinned_upstream") and session["commit"] == PIN["commit"],
+        backend in ("contract_fake", "owned_altium") and session["commit"] == PIN["commit"],
         "Unknown native capture provenance",
     )
     # Raw bridge diagnostics may vary between reads without changing the board stamp.

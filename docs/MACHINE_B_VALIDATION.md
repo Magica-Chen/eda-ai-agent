@@ -4,14 +4,13 @@ Start with the [handover and transfer checks](MACHINE_B_HANDOVER.md). All live c
 
 ## Phase 0 · Install and offline contracts
 
-Use a connected **Windows x64 staging machine** with the same CPython minor as B (examples use 3.12). From the extracted release source, point `$transfer` to the verified release directory. Build the three wheelhouses outside the source tree. The test extra needs pytest, jsonschema and their dependencies. The offline build also needs setuptools and wheel.
+Use a connected **Windows x64 staging machine** with the same CPython minor as B (examples use 3.12). From the extracted release source, point `$transfer` to the verified release directory. Build the contract and optional SDK wheelhouses outside the source tree. The test extra needs pytest, jsonschema and their dependencies. The offline build also needs setuptools and wheel.
 
 ```powershell
 $transfer = 'C:\EDA\transfer'
 $wheel = "$transfer\dist\eda_ai_agent-0.2.0a1-py3-none-any.whl"
 py -3.12 -m pip download --only-binary=:all: --dest "$transfer\houses\contracts" -c config/contract-constraints.txt "${wheel}[test]" setuptools wheel
 py -3.12 -m pip download --only-binary=:all: --dest "$transfer\houses\sdk" -c config/mcp-constraints.txt "${wheel}[mcp-sdk]"
-py -3.12 -m pip wheel --wheel-dir "$transfer\houses\bridge" C:\src\eda-agent
 Push-Location "$transfer\houses"
 Get-ChildItem -File -Recurse -Filter *.whl | ForEach-Object {
   [pscustomobject]@{File=(Resolve-Path -Relative $_.FullName); SHA256=(Get-FileHash $_.FullName -Algorithm SHA256).Hash}
@@ -19,7 +18,7 @@ Get-ChildItem -File -Recurse -Filter *.whl | ForEach-Object {
 Pop-Location
 ```
 
-Start with empty house directories. Use the clean pinned upstream checkout for the bridge build. Transfer the staging hash list with relative filenames and compare it on B before installation. The SDK house is optional. Upstream declares `mcp>=1,<2`; this release's optional frontend requires `mcp>=2,<3`. Keep the bridge and SDK v2 environments separate. [Test/build pins](../config/contract-constraints.txt) · [SDK pins](../config/mcp-constraints.txt) · [Dependency inventory](../THIRD_PARTY_NOTICES.md)
+Start with empty wheelhouse directories. Transfer the SHA-256 list and compare it on B before installation. [Test/build pins](../config/contract-constraints.txt) · [SDK pins](../config/mcp-constraints.txt) · [Dependency inventory](../THIRD_PARTY_NOTICES.md)
 
 On B, keep the original archives, wheelhouses, credentials, logs and PCB files outside the extracted source. The offline validator scans the working tree and rebuilds into its own `dist/`. Use a fresh work directory and fresh results folder for each validation attempt. From the transfer directory, after the hash gate:
 
@@ -46,20 +45,17 @@ $sdkPython = "$work\sdk\Scripts\python.exe"
 & $sdkPython scripts/validate_machine_a.py --require-sdk --report "$work\offline-sdk\validation.json"
 ```
 
-Install the executor and upstream dependencies in the native venv. From the extracted source use:
+The native executor needs the release wheel, Windows Python and the licensed desktop Altium session. Install the wheel and print the verified script project path with the same interpreter:
 
 ```powershell
 py -3.12 -m venv "$work\native"
 $python = "$work\native\Scripts\python.exe"
 $wheel = "$transfer\dist\eda_ai_agent-0.2.0a1-py3-none-any.whl"
-& $python -m pip install --no-index --find-links "$transfer\houses\bridge" $wheel eda-agent
-& $python -m pip check
-$env:EDA_AI_UPSTREAM_CHECKOUT = 'C:\src\eda-agent'
-git -C $env:EDA_AI_UPSTREAM_CHECKOUT rev-parse HEAD
-git -C $env:EDA_AI_UPSTREAM_CHECKOUT status --porcelain --untracked-files=all
+& $python -m pip install --no-index --no-deps $wheel
+& $python -I -c "from eda_ai_agent.altium.bridge import script_project; print(script_project())"
 ```
 
-Require the exact commit in `config/upstream-pin.json` and empty status output. Archive the two environments’ `pip freeze --all` listings and the bridge and release versions. Attach the pinned script project in the licensed interactive Altium session using File → Run Script → Altium_API → Dispatcher.pas → StartMCPServer. Save the original fixture and open a separate execution copy. Keep the original and evidence outside the executor's write scope. [Bridge attachment and identity](UPSTREAM_INVENTORY.md#transport-host-and-target-document)
+In Altium open the printed **EdaAiAgent.PrjScr**. Choose **File → Run Script → EdaAiAgent → EdaAiStart.pas → StartEdaAiAgent**. Leave the modeless EDA AI Agent Altium form open. The operator needs write access to C:\ProgramData\eda-ai-agent\workspace. A clean shutdown releases the exclusive host lock. If Altium crashes, close all instances using this bridge, preserve the workspace and journal, and remove only the stale eda_ai_host.lock before restarting the form. Each start receives a fresh request namespace. Capture session identity and the exact wheel hash with the evidence. Save the original fixture and open a disposable execution copy.
 
 ## Phase 1 · Read and establish the baseline
 
@@ -71,7 +67,7 @@ $state = 'C:\EDA\executor-state'
 $cases = "$work\inputs"
 New-Item -ItemType Directory -Path $cases -Force | Out-Null
 $key = 'C:\EDA-private\operator.key'
-.\scripts\validate_machine_b.ps1 -VenvDir "$work\native" -UpstreamCheckout $env:EDA_AI_UPSTREAM_CHECKOUT -BoardPath $board -EvidenceDir "$work\probe-01"
+.\scripts\validate_machine_b.ps1 -VenvDir "$work\native" -BoardPath $board -EvidenceDir "$work\probe-01"
 ```
 
 The probe reads session identity and writes `session.json` and `before.json` locally. Verify the front document, instance, Altium build, protocol and script; inspect raw layout pages, coverage, pad identities and rules. Preserve both logs if a read fails. To capture another baseline, rerun the probe for that open copy and a fresh output directory.
@@ -160,7 +156,7 @@ eda-ai-agent --workspace work/B20 bundle evidence_replay --evidence B20.evidence
 eda-ai-agent --workspace work/B20 bundle evidence_import --evidence B20.evidence.json --hmac-key operator.key --require-hmac
 ```
 
-The qualification envelope supports read-only replay. Only the nested job evidence can advance the matching export in A's workspace. Require `backend=pinned_upstream`, B20 case `PASS`, a completed job, verified proof and the expected import result. Retain the job ID, payload digest and before/after state. Standalone `job run` offers `--redact` for a diagnostic copy and `--include-reports` for private full evidence. Qualification files can contain names, paths and HTML and have no redaction flag. [Job exchange](JOB_BUNDLES.md)
+The qualification envelope supports read-only replay. Only the nested job evidence can advance the matching export in A's workspace. Require `backend=owned_altium`, B20 case `PASS`, a completed job, verified proof and the expected import result. Retain the job ID, payload digest and before/after state. Standalone `job run` offers `--redact` for a diagnostic copy and `--include-reports` for private full evidence. Qualification files can contain names, paths and HTML and have no redaction flag. [Job exchange](JOB_BUNDLES.md)
 
 ## Record the acceptance decision
 

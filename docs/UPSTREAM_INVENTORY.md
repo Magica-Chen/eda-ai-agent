@@ -1,7 +1,7 @@
-# Pinned Altium API inventory for the first routing candidate
+# Altium bridge provenance and historical source inventory
 
-This inventory covers `salitronic/eda-agent` at `ba0a11494a9f870b0640615fe6f0758451e41467`.
-Citations are checkout-relative unless prefixed **local**. The scope gate describes source support. Machine-B qualification remains **NOT_RUN**.
+This inventory covers `salitronic/eda-agent` at `ba0a11494a9f870b0640615fe6f0758451e41467`. The product now ships its own Python transport and 15 Pascal units in the wheel. [Vendored files and hashes](../config/bridge-provenance.json) · [Current ABI and script attachment](ADAPTER_ABI.md)
+Citations are checkout-relative unless prefixed **local**. The scope gate describes source support. Machine-B qualification remains **NOT_RUN**. The attach paths, names and versions below describe the historical source at this commit. The owned bridge is eda-ai-agent.altium, script eda-ai-agent.1, protocol 2.
 Python tool names below refer to registered async functions. For example, the PCB, row and waypoint functions are nested under registration functions.
 (`src/eda_agent/tools/pcb.py:1405-1417`, `src/eda_agent/tools/rows.py:490-519`, `src/eda_agent/tools/copper_edit.py:74-77`)
 

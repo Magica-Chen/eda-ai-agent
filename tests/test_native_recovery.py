@@ -126,9 +126,9 @@ def operator_command(tmp_path, monkeypatch, capsys):
     from eda_ai_agent import machine_b
 
     def run(adapter, action, *arguments):
-        monkeypatch.setattr(machine_b, "open_adapter", lambda checkout, board: adapter)
+        monkeypatch.setattr(machine_b, "open_adapter", lambda board: adapter)
         code = machine_b.main([
-            "--upstream-checkout", "configured", "--board-path", BOARD, "--state-dir", str(tmp_path),
+            "--board-path", BOARD, "--state-dir", str(tmp_path),
             "native", action, *arguments, "--ack-board", BOARD,
         ])
         result = json.loads(capsys.readouterr().out)
@@ -438,14 +438,12 @@ def test_machine_b_operator_entry_point(tmp_path, monkeypatch, capsys):
     from eda_ai_agent import machine_b
 
     peer, adapter, _, request, base = operation(tmp_path)
-    monkeypatch.setattr(machine_b, "open_adapter", lambda checkout, board: adapter)
+    monkeypatch.setattr(machine_b, "open_adapter", lambda board: adapter)
     cp_file = tmp_path / "input.json"
     cp_file.write_text(json.dumps(base))
     patch_file = tmp_path / "patch.json"
     patch_file.write_text(json.dumps(request))
     options = [
-        "--upstream-checkout",
-        "upstream",
         "--board-path",
         BOARD,
         "--state-dir",

@@ -179,10 +179,9 @@ def check_decision_args(summary, task_id=""):
 
 
 class Service(PlanningService, ExchangeService):
-    def __init__(self, workspace: str | Path, *, upstream_checkout=None, board_path=None, hmac_key=None, require_hmac=False):
+    def __init__(self, workspace: str | Path, *, board_path=None, hmac_key=None, require_hmac=False):
         self.root = Path(workspace).resolve()
         self.file = self.root / "state.json"
-        self.upstream_checkout = upstream_checkout
         self.board_path = board_path
         self.hmac_key = hmac_key
         self.require_hmac = require_hmac
@@ -240,8 +239,8 @@ class Service(PlanningService, ExchangeService):
         return {"ok": True, "document": upgrade(document, board)}
 
     def _check_native_host(self, requested_board=None):
-        require(self.upstream_checkout and self.board_path and ntpath.isabs(self.board_path),
-                "NATIVE_HOST_REQUIRED", "Configure the host checkout and absolute board path at launch")
+        require(self.board_path and ntpath.isabs(self.board_path),
+                "NATIVE_HOST_REQUIRED", "Configure an absolute Altium board path at launch")
         if requested_board is not None:
             require(ntpath.normcase(ntpath.normpath(requested_board)) ==
                     ntpath.normcase(ntpath.normpath(self.board_path)),
@@ -250,15 +249,15 @@ class Service(PlanningService, ExchangeService):
     def _native_adapter(self):
         from .native import open_adapter
         self._check_native_host()
-        return open_adapter(self.upstream_checkout, self.board_path)
+        return open_adapter(self.board_path)
 
     def native_session(self):
         return {"ok": True, "session": asyncio.run(self._native_adapter().session_info())}
 
     def native_capture(self):
         from .native import capture
-        require(self.upstream_checkout and self.board_path and ntpath.isabs(self.board_path),
-                "NATIVE_SESSION_REQUIRED", "Select a native checkout and absolute board path at launch")
+        require(self.board_path and ntpath.isabs(self.board_path),
+                "NATIVE_SESSION_REQUIRED", "Select an absolute Altium board path at launch")
         return {"ok": True, "capture": asyncio.run(capture(self._native_adapter()))}
 
     def native_compile(self, patch, capture):

@@ -81,18 +81,18 @@ def test_configured_native_preview_checks_document_before_opening_port(tmp_path,
 
     opened = []
 
-    def open_port(checkout, board):
-        opened.append(checkout)
+    def open_port(board):
+        opened.append(board)
         raise AssertionError("Legacy preview opened the native adapter")
 
     monkeypatch.setattr(native, "open_adapter", open_port)
     req = request()
-    tools = Tools(Service(tmp_path, upstream_checkout="pinned", board_path=req["board_path"]))
+    tools = Tools(Service(tmp_path, board_path=req["board_path"]))
     wrong = {**req, "board_path": r"C:\EDA\other_eda_ai_test.PcbDoc"}
     assert tools.call("eda_native_preview", {"request": wrong})["error"]["code"] == "WRONG_BOARD"
     assert tools.call("eda_native_apply", {"request": req})["error"]["code"] == "NATIVE_EXECUTOR_REQUIRED"
     production = {**req, "board_path": r"C:\customer\production.PcbDoc"}
-    production_service = Service(tmp_path, upstream_checkout="pinned", board_path=production["board_path"])
+    production_service = Service(tmp_path, board_path=production["board_path"])
     with pytest.raises(EdaError) as refused:
         production_service.native_preview(production)
     assert refused.value.code == "TEST_BOARD_REQUIRED" and opened == []

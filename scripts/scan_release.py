@@ -1,7 +1,9 @@
 """Scan the working tree and release archive members without printing matched content."""
 
 import argparse
+import hashlib
 import io
+import json
 import os
 from pathlib import Path, PurePosixPath
 import re
@@ -77,7 +79,12 @@ def sources(root):
 
 def inspect_member(name, size, read):
     path = PurePosixPath(name)
-    if set(PurePosixPath(path.name.lower().rstrip("~")).suffixes) & BOARD:
+    project = path.parts[-2:] == ("altium_scripts", "EdaAiAgent.PrjScr")
+    if project:
+        provenance = json.loads((ROOT / "config/bridge-provenance.json").read_bytes())
+        with read() as source:
+            project = hashlib.file_digest(source, "sha256").hexdigest() == provenance["script_files"][path.name]
+    if not project and set(PurePosixPath(path.name.lower().rstrip("~")).suffixes) & BOARD:
         return "design file"
     filename = path.name.lower()
     if filename == ".env" or filename.startswith(".env.") or path.suffix.lower() in {".pem", ".pfx", ".key"}:
@@ -100,7 +107,15 @@ def inspect_member(name, size, read):
                     return binary
                 content = tail + chunk
                 for label, regex in PATTERNS.items():
-                    if regex.search(content):
+                    checked = content
+                    if label == "email address" and (
+                        "altium_scripts" in path.parts or path.name in {"LICENSE", "NOTICE", "runtime.py"}
+                    ):
+                        # Retain the two original, public copyright notices in redistributed sources.
+                        for author, contact in (("George Saliba", "george.saliba" + "@salitronic.com"),
+                                                ("Vincent Himpe", "vincent.himpe" + "@gmail.com")):
+                            checked = checked.replace(f"{author} <{contact}>", author)
+                    if regex.search(checked):
                         return label
                 tail = content[-512:]
     except UnicodeDecodeError:

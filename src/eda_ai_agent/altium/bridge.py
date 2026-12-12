@@ -1,59 +1,37 @@
-"""The only production path into the independently installed upstream checkout."""
-
+"""Owned Altium transport, packaged script provenance and error translation."""
 from __future__ import annotations
 
-import importlib
-import subprocess
+import hashlib
 import sys
 from dataclasses import dataclass
 from importlib.resources import files
 from pathlib import Path
 
 from .document_files import DocumentFiles
+from .runtime import FileBridge, WORKSPACE
 from ..storage import strict_loads
 from ..errors import EdaError, require
 
 
-def load_pin():
+def resources(package, source):
     try:
-        directory = files("eda_ai_agent.config")
+        return files(package)
     except ModuleNotFoundError:
-        directory = Path(__file__).resolve().parents[3] / "config"
-    return strict_loads(directory.joinpath("upstream-pin.json").read_text(encoding="utf-8"))
+        return Path(__file__).resolve().parents[3] / source
 
 
-PIN = load_pin()
+PIN = strict_loads(resources("eda_ai_agent.config", "config").joinpath("bridge-provenance.json").read_bytes())
 
 
-def verify_checkout(checkout):
-    repo = Path(checkout).resolve()
-
-    def git(*args):
-        return subprocess.run(
-            ["git", "-C", str(repo), *args],
-            stdin=subprocess.DEVNULL,
-            check=True,
-            capture_output=True,
-            text=True,
-            timeout=15,
-        ).stdout.strip()
-
-    try:
-        root, revision, dirty = (
-            git("rev-parse", "--show-toplevel"),
-            git("rev-parse", "HEAD"),
-            git("status", "--porcelain", "--untracked-files=all"),
-        )
-    except (OSError, subprocess.SubprocessError) as exc:
-        raise EdaError("UPSTREAM_NOT_INSTALLED", "Supply the pinned upstream checkout") from exc
-    require(
-        Path(root).resolve() == repo and revision == PIN["commit"] and not dirty,
-        "UPSTREAM_VERSION_MISMATCH",
-        "A clean pinned checkout is required",
-        expected=PIN["commit"],
-        actual=revision,
-    )
-    return repo
+def script_project():
+    directory = resources("eda_ai_agent.altium_scripts", "altium_scripts")
+    for name, expected in PIN["script_files"].items():
+        try:
+            actual = hashlib.sha256(directory.joinpath(name).read_bytes()).hexdigest()
+        except OSError:
+            actual = None
+        require(actual == expected, "SCRIPT_INTEGRITY_FAILURE", "Packaged Altium script differs", file=name)
+    return directory.joinpath("EdaAiAgent.PrjScr")
 
 
 @dataclass(frozen=True)
@@ -62,30 +40,14 @@ class WireReply:
     data: dict | list
 
 
-class PinnedUpstreamTransport:
+class AltiumTransport:
     document_files = DocumentFiles()
-    backend = "pinned_upstream"
+    backend = "owned_altium"
 
-    def __init__(self, checkout):
+    def __init__(self):
         require(sys.platform == "win32", "WINDOWS_REQUIRED", "Altium requires a Windows host")
-        repo = verify_checkout(checkout)
-        src = repo / "src"
-        sys.path.insert(0, str(src))
-        try:
-            for name in ("eda_agent", "eda_agent.bridge"):
-                module = importlib.import_module(name)
-                origin = getattr(module, "__file__", None)
-                require(
-                    origin is not None and Path(origin).resolve().is_relative_to(src),
-                    "UPSTREAM_VERSION_MISMATCH",
-                    "Another upstream install was imported",
-                    module=name,
-                )
-            self._bridge = module.get_bridge()
-        except ImportError as exc:
-            raise EdaError("UPSTREAM_NOT_INSTALLED", "Install the pinned upstream dependencies") from exc
-        finally:
-            sys.path.remove(str(src))
+        script_project()
+        self._bridge = FileBridge(PIN, WORKSPACE)
 
     def instance_info(self):
         return self._bridge.get_altium_status()
@@ -94,14 +56,15 @@ class PinnedUpstreamTransport:
         return Path(path).is_file()
 
     async def _exchange(self, verb, params):
-        data = await self._bridge.send_command_async(verb.wire, params, timeout=verb.timeout)
-        return WireReply(self.backend, data)
+        return WireReply(self.backend, await self._bridge.exchange(verb, params))
 
 
 def native_failure(exc, wire, write):
     code = getattr(exc, "code", None)
     details = getattr(exc, "details", {}) or {}
     recovery = details.get("recovery") if isinstance(details, dict) else None
+    if isinstance(exc, EdaError) and code in ("NATIVE_HOST_REQUIRED", "NATIVE_NOT_SENT", "VERSION_MISMATCH"):
+        return exc
     if code == "PROTOCOL_VERSION_MISMATCH":
         mapped = "VERSION_MISMATCH"
     elif code == "ALTIUM_TIMEOUT" or isinstance(exc, TimeoutError):

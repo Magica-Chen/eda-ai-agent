@@ -24,7 +24,6 @@ class Parser(argparse.ArgumentParser):
 
 
 def host_options(p):
-    p.add_argument("--upstream-checkout", default=argparse.SUPPRESS, help="Operator-selected native checkout")
     p.add_argument("--board-path", default=argparse.SUPPRESS, help="Operator-selected native board")
 
 
@@ -34,7 +33,7 @@ def hmac_options(p):
 
 
 def parser():
-    root = Parser(prog="eda-ai-agent", allow_abbrev=False)
+    root = Parser(prog="eda-ai-agent", description="Altium-only PCB planning and bounded editing.", allow_abbrev=False)
     root.add_argument("--version", action="version", version=__version__)
     root.add_argument("--workspace", default=".eda-ai-agent")
     root.set_defaults(hmac_key=None, require_hmac=False)
@@ -96,7 +95,6 @@ def main(argv=None):
         args = parser().parse_args(argv)
         service = Service(
             args.workspace, hmac_key=args.hmac_key, require_hmac=args.require_hmac,
-            upstream_checkout=getattr(args, "upstream_checkout", None),
             board_path=getattr(args, "board_path", None),
         )
         if getattr(args, "transport", None):

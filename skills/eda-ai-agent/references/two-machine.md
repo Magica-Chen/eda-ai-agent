@@ -1,7 +1,7 @@
 # Two-machine execution
 
 Machine A owns source development, host AI, CLI/MCP orchestration and offline
-contracts. Machine B owns the real Altium session, pinned upstream bridge and
+contracts. Machine B owns the real Altium session, packaged Altium bridge and
 thin execution host. Machine B does not need a model or coding-agent installation.
 
 ## Stage A
@@ -27,7 +27,7 @@ Fixture replay bundles demonstrate integrity and idempotency but are not native
 execution bundles.
 
 An authenticated live relay is planned, not present. Never assume SSH or remote
-MCP is available, and never expose the upstream bridge unauthenticated. Keep its
+MCP is available, and never expose the Altium bridge unauthenticated. Keep its
 file IPC local to B.
 
 Use GitHub for source/releases, not private board payloads by default. Keep

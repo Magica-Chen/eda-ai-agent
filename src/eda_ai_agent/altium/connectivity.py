@@ -39,7 +39,7 @@ def object_box(kind, obj):
         cells = [c for c in obj["stack"] if not c.get("removed")]
         if not cells or any(c["shape"] == "custom" for c in cells):
             return None
-        # PCB.pas:29087-29110,14842-14847. Centre matching requires concentric
+        # altium_scripts/EdaAiPCB.pas:2757-2780,1709-1714. Centre matching requires concentric
         # faces; asymmetric mask openings and a displaced bore can shift the box.
         if (
             len({tuple(c["offset"]) for c in obj["stack"]}) != 1
@@ -83,7 +83,7 @@ def index_objects(board, raw_pads, raw_copper):
 
 
 def walk_nets(raw, net):
-    # PCB.pas:14820-14856 counts and names precisely the returned BFS prefix, even when capped.
+    # altium_scripts/EdaAiPCB.pas:1687-1723 counts and names precisely the returned BFS prefix, even when capped.
     known(raw.get("success") is not False and not raw.get("error"), "Native copper walk was refused")
     rows = raw["objects"]
     known(type(raw["total"]) is int and 0 < len(rows) == raw["total"], "Incomplete copper walk")
@@ -119,7 +119,7 @@ def map_object(row, object_index):
     x = (left + right) // 2 if masked else left
     candidates = (item for bucket in range(x - 1, x + 2) for item in index.get((key, bucket), ()))
     if masked:
-        # Utils.pas:2264-2268,2314-2318. Symmetric unoffset copper retains its centre
+        # altium_scripts/EdaAiUtils.pas. Symmetric unoffset copper retains its centre
         # under mask expansion. Require the centre itself to identify one object.
         matches = [
             (ident, box)
@@ -129,7 +129,7 @@ def map_object(row, object_index):
         known(len(matches) == 1, "Walk object has no unique center match")
         ident, (x0, y0, x1, y1) = matches[0]
         dx, dy = right - left - (x1 - x0), top - bottom - (y1 - y0)
-        # PCB.pas:14721,14842-14847 emits four integer TCoordRect edges.
+        # altium_scripts/EdaAiPCB.pas:1588,1709-1714 emits four integer TCoordRect edges.
         # Each rounded extent can differ by one TCoord from its ideal diameter.
         known(abs(dx - dy) <= 2 and min(dx, dy) >= -2, "Walk bounds do not show uniform mask expansion")
         return ident
@@ -151,8 +151,8 @@ def walk_context(capture, patch):
     layers = board["layers"]
     span = {layers[0]["id"], layers[-1]["id"]}
     sections = capture["raw_geometry"]["sections"]
-    # Library.pas:19464-19467 classifies every via as spanning layers.
-    # PCB.pas:14681-14688 uses this predicate before PrimPrimDistance.
+    # altium_scripts/EdaAiLibrary.pas:213-216 classifies every via as spanning layers.
+    # altium_scripts/EdaAiPCB.pas:1563-1568 uses this predicate before PrimPrimDistance.
     # A blind via elsewhere cannot contribute to an uncapped walk unless visited.
     blind = {o["id"] for o in board["vias"] if set(o["span"]) != span}
     raw_copper = [r for page in sections["copper"] for r in page["copper"]]

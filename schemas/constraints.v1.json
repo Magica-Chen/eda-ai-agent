@@ -8,7 +8,7 @@
     "native_evidence": {
       "type": "object",
       "properties": {
-        "backend": {"enum": ["contract_fake", "pinned_upstream"]},
+        "backend": {"enum": ["contract_fake", "owned_altium"]},
         "boundary_only": {"type": "boolean"},
         "classes": {"type": "object"},
         "pairs": {"type": "array", "items": {
