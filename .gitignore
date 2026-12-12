@@ -17,3 +17,6 @@ native-evidence/
 *.gerber
 .env
 *:Zone.Identifier
+
+# Pointer file the upstream eda-agent MCP server writes into its cwd on Linux
+/C:*

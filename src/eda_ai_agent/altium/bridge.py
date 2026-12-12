@@ -30,7 +30,12 @@ def verify_checkout(checkout):
 
     def git(*args):
         return subprocess.run(
-            ["git", "-C", str(repo), *args], check=True, capture_output=True, text=True, timeout=15
+            ["git", "-C", str(repo), *args],
+            stdin=subprocess.DEVNULL,
+            check=True,
+            capture_output=True,
+            text=True,
+            timeout=15,
         ).stdout.strip()
 
     try:

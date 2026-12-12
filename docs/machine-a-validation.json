@@ -4,10 +4,10 @@
   "stage": "A_OFFLINE",
   "status": "PASS",
   "source": {
-    "base_commit": "5be590c58ce1c6a1e131a938d0b187c4a191bc3e",
+    "base_commit": "6e372414b3718bcfeeab9c0174bcee6183a5c437",
     "description": "Exact working files identified by source_tree_sha256"
   },
-  "source_tree_sha256": "97c74f9ca010f57413552b89f338faa4660c86f988aef3862b9b7dadbd42d770",
+  "source_tree_sha256": "129c2f96a64321f549251e47998110383653a355a09ea2d605dbc76d9dd2d2be",
   "python": "3.12.11",
   "platform": "linux",
   "native_altium": "NOT_RUN",
@@ -20,16 +20,16 @@
   "build_and_clean_install": "PASS",
   "data_scan": "PASS",
   "counts": {
-    "tests": 1283,
+    "tests": 1284,
     "errors": 0,
     "failures": 0,
     "skipped": 0,
-    "passed": 1283
+    "passed": 1284
   },
   "artifacts": {
-    "eda_ai_agent-0.2.0a1.tar.gz": "8031a8795a1b70cb089a90e023e3ca21238a5313daecf9a380841ffd4716c7e6",
-    "eda_ai_agent-0.2.0a1-py3-none-any.whl": "6ea9955e7e911992db619d3a9ce9a09722c50c8ae85e773d1ff3a4484db05a90"
+    "eda_ai_agent-0.2.0a1.tar.gz": "84d3a3da343a3788327b53334a9fe2aaf18d00089c4340fb0a002aebb9b7ef02",
+    "eda_ai_agent-0.2.0a1-py3-none-any.whl": "d0a9a2e68545a141954234270eb2225cb2971aa88a208601a8a1c684af15809f"
   },
   "windows_execution": "NOT_RUN",
-  "elapsed_seconds": 188.775
+  "elapsed_seconds": 186.5
 }

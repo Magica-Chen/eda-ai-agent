@@ -78,6 +78,7 @@ def creator():
         try:
             info["git_commit"] = subprocess.run(
                 ["git", "-C", str(root), "rev-parse", "--verify", "HEAD"],
+                stdin=subprocess.DEVNULL,
                 check=True,
                 capture_output=True,
                 text=True,

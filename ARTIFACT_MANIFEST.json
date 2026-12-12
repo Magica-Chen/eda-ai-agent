@@ -2,14 +2,14 @@
   "project": "eda-ai-agent",
   "version": "0.2.0a1",
   "source": {
-    "base_commit": "5be590c58ce1c6a1e131a938d0b187c4a191bc3e",
+    "base_commit": "6e372414b3718bcfeeab9c0174bcee6183a5c437",
     "description": "Exact working files identified by source_tree_sha256"
   },
-  "source_tree_sha256": "97c74f9ca010f57413552b89f338faa4660c86f988aef3862b9b7dadbd42d770",
+  "source_tree_sha256": "129c2f96a64321f549251e47998110383653a355a09ea2d605dbc76d9dd2d2be",
   "files": {
     ".gitattributes": "d60f352d0db1404c70afb4bb8b2ca3fd1c610572aa40720e8a0b7baa7885418c",
     ".github/workflows/ci.yml": "8f0f27032ef056487a20977740387dbff6bb4b2703ef7fd5fd64dfac3f371e38",
-    ".gitignore": "50f77a6334191c8e204f99d5cbabb2069e00a855d34364930e89f1187202cccd",
+    ".gitignore": "51ab89b60b0bfd70410ef72f3582dedfbf8a0c5951ef6b169fb7a01290d17d6e",
     "LICENSE": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30",
     "MANIFEST.in": "687be573908a861754897fe7348354fb29462a8662f2cd20d1370586522d08ab",
     "NOTICE": "1d4e9cba8bc16d10c90648143fa72b49b9a6d43ee83d29c334afbdc0d4b633b4",
@@ -93,7 +93,7 @@
     "src/eda_ai_agent/altium/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "src/eda_ai_agent/altium/abi.py": "704d64920b2be69f9c651d9f7c1fe51141207d9df244010a406af73a3ebbfe73",
     "src/eda_ai_agent/altium/adapter.py": "e1f6a9c9d2a0e007b32ecafa9ffa8be900e46a9abcb77defbc9db08073e3d83e",
-    "src/eda_ai_agent/altium/bridge.py": "fed5125f763844895f685d987f77359543252c740172fd7c5bef82cc4b9363af",
+    "src/eda_ai_agent/altium/bridge.py": "fb8ddf171c37ac4a55bc943ffd166bcd0ee791f8442c48952e7fe44571ff7186",
     "src/eda_ai_agent/altium/connectivity.py": "1bf29b086018e148c2577a999d3e2d14d51b882398751d864049b4c800669637",
     "src/eda_ai_agent/altium/document_files.py": "13b9fd7a829fe00407dab86fa857eebe06178d1b23b53dd55898e724b7219cf0",
     "src/eda_ai_agent/altium/drc.py": "bc6f8a9a726d275c739075aac4160644422b47befab84c09f74e5e731095ea6f",
@@ -122,7 +122,7 @@
     "src/eda_ai_agent/job_evidence.py": "41b66ed17411a614024e50bc9959a773bd3e73feaf229060af3dc2dd4f2fe0d2",
     "src/eda_ai_agent/job_executor.py": "9c2c2ddcacd322a6d09dad705ae56afb51394e53a5face4b76f47d5f4f6bc4e6",
     "src/eda_ai_agent/job_import.py": "14d9ece0ef47693508d16d7aef2654274123ffa58ba4734234e456ade834d971",
-    "src/eda_ai_agent/jobs.py": "771f411c5de8538b42bb00fd9f0b8da1b4b4b4de1d1b8a12a6a1bea3100fcb72",
+    "src/eda_ai_agent/jobs.py": "dab38cd72b9567cb30906bf9e06cb7ef2cbb1e1918b3bfefda11216a858b8e8a",
     "src/eda_ai_agent/legacy.py": "adc36f9408becf1e50b1d1d1ebfbc862a43384fc31c40ba8dc7327566107c09a",
     "src/eda_ai_agent/machine_b.py": "f596e004d0c33f29ac61f101da42995f09a97cf1f0b2b48beacf1b2b06f2a3bb",
     "src/eda_ai_agent/mcp_sdk.py": "6ed1440a184a6ed9385af5e2553cb13d537f81478bce7f15c13b3c7bd2f76117",
@@ -157,7 +157,7 @@
     "tests/test_planning.py": "104f9bf8ac66ac3c64f983468cae05b3c453b710028f2f61fb065fce78c12a46",
     "tests/test_qualification.py": "3577b2a7451254a087ca389ba48cc4f2f8a266daabae8a97fda8438fd42bdf0b",
     "tests/test_regressions.py": "cb199d6a886c72f6a170481dbffdd282cd75cc6d838f36a088717cc462c2dea1",
-    "tests/test_release.py": "acd0d82b7137301f08d7110bd8a382a4096346ec22151225e4d424789ceafd4d",
+    "tests/test_release.py": "1a8c7914a149b90d7f9e7bfd7d904ed9b01d5650cf6859645c92b0359ff9d31c",
     "tests/test_rich_geometry.py": "0813ca4c339efe93005eb736be868ffbd3b03a05d8c4dcafde085df4e2f89ac9",
     "tests/test_routing.py": "ec0c75c93f414e26070e8032b5e05e68fbef323da3a9e4c6ad6d36c79e515028",
     "tests/test_service.py": "719edf7ba25703c3b87a1a86cc66cae443c04e1b20e7b16bc5430ea057098036",
@@ -167,20 +167,20 @@
     "tests/test_zero_clearance.py": "994f35afbfae86f464f835cb253217bdc3990e354a9e645e217e8e35aa41483d"
   },
   "artifacts": {
-    "eda_ai_agent-0.2.0a1.tar.gz": "8031a8795a1b70cb089a90e023e3ca21238a5313daecf9a380841ffd4716c7e6",
-    "eda_ai_agent-0.2.0a1-py3-none-any.whl": "6ea9955e7e911992db619d3a9ce9a09722c50c8ae85e773d1ff3a4484db05a90"
+    "eda_ai_agent-0.2.0a1.tar.gz": "84d3a3da343a3788327b53334a9fe2aaf18d00089c4340fb0a002aebb9b7ef02",
+    "eda_ai_agent-0.2.0a1-py3-none-any.whl": "d0a9a2e68545a141954234270eb2225cb2971aa88a208601a8a1c684af15809f"
   },
   "reports": {
-    "docs/machine-a-validation.json": "261f7b73e412d0d0122c58bd6c7cf6a13555e5ef143e42f4dba6431c8de90f30",
-    "docs/machine-a-validation.xml": "0e35bc15e0f751103b4c46dc37943520d45f75ff1ec2b6818fa3d13ce01ef6b1",
-    "docs/wheel-smoke.json": "d895ca1bf1867a5f829a7b898ece75181aa9a9dee4a9211158654da53d006249"
+    "docs/machine-a-validation.json": "f077253fc22cabd65697eedc9a5bfc6a2139b99a58ba4558ad52d0666f4d6a48",
+    "docs/machine-a-validation.xml": "453cc20786603f754435cb579e51bb58e2097577cc3f30f1be29d99cfd5e14f4",
+    "docs/wheel-smoke.json": "2a579dcc61f34d3ee23d8f5bb922e1d5869900dabc6ce7c2a4cae39ebcdf4759"
   },
   "tests": {
-    "tests": 1283,
+    "tests": 1284,
     "errors": 0,
     "failures": 0,
     "skipped": 0,
-    "passed": 1283
+    "passed": 1284
   },
   "upstream_pin": {
     "repository": "salitronic/eda-agent",

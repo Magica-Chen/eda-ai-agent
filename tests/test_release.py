@@ -72,6 +72,34 @@ def test_every_dependency_is_inventoried():
                 assert group in packages.get(canonicalize_name(name), {}).get("groups", []), (path, name)
 
 
+def test_runtime_subprocesses_set_stdin_explicitly():
+    # The Windows SDK server can have a pending read on its stdio transport
+    # while a tool handler launches a child. The child needs its own stdin.
+    launchers = {"run", "Popen", "check_output", "check_call", "call"}
+    violations = []
+    for path in sorted((ROOT / "src").rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        names = set()
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Import):
+                for alias in node.names:
+                    if alias.name == "subprocess":
+                        names.update(f"{alias.asname or alias.name}.{name}" for name in launchers)
+            elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module == "subprocess":
+                for alias in node.names:
+                    if alias.name == "*":
+                        names.update(launchers)
+                    elif alias.name in launchers:
+                        names.add(alias.asname or alias.name)
+
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Call) and ast.unparse(node.func) in names:
+                stdin = next((kw.value for kw in node.keywords if kw.arg == "stdin"), None)
+                if stdin is None or isinstance(stdin, ast.Constant) and stdin.value is None:
+                    violations.append(f"{path.relative_to(ROOT)}:{node.lineno}")
+    assert not violations, f"Subprocess inherits server stdin at {', '.join(violations)}"
+
+
 def test_release_version_and_cli(capsys):
     from eda_ai_agent import cli
 
